@@ -89,9 +89,22 @@ export function formatShipmentRow(doc) {
     items: o.items || 0,
     weight: o.weight || '—',
     landedCostUsd: o.landedCostUsd || 0,
+    // Exact XAF total when worksheet/cost parts exist (list must match modal).
+    landedCostXaf: (() => {
+      const sheetTotal = Math.round(Number(o.tracking?.landedCostSheet?.grandTotalXaf) || 0);
+      if (sheetTotal > 0) return sheetTotal;
+      const parts =
+        (Number(o.goodsCost) || 0) +
+        (Number(o.shippingCost) || 0) +
+        (Number(o.dutiesCost) || 0) +
+        (Number(o.clearingCost) || 0);
+      if (parts > 0) return Math.round(parts);
+      return Math.round((Number(o.landedCostUsd) || 0) * 600);
+    })(),
     goodsCost: o.goodsCost || 0,
     shippingCost: o.shippingCost || 0,
     dutiesCost: o.dutiesCost || 0,
+    clearingCost: o.clearingCost || 0,
     salesRevenue: o.salesRevenue || 0,
     container: o.container || o.trackingNumber || '',
     trackingNumber: o.trackingNumber || '',

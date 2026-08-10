@@ -19,6 +19,34 @@ export function lineTotalXaf(line = {}) {
   );
 }
 
+/** Split total across weights without rounding drift (sum always equals total). */
+export function allocateAmountByWeights(total, weights = []) {
+  const n = weights.length;
+  if (n === 0) return [];
+  const T = Math.max(0, Math.round(Number(total) || 0));
+  if (T === 0) return Array(n).fill(0);
+
+  const safeWeights = weights.map((w) => Math.max(0, Number(w) || 0));
+  const sumW = safeWeights.reduce((s, w) => s + w, 0);
+  if (sumW <= 0) {
+    const base = Math.floor(T / n);
+    const out = Array(n).fill(base);
+    let rem = T - base * n;
+    for (let i = 0; rem > 0; i += 1, rem -= 1) out[i % n] += 1;
+    return out;
+  }
+
+  const exact = safeWeights.map((w) => (T * w) / sumW);
+  const floors = exact.map((x) => Math.floor(x));
+  let rem = T - floors.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((x, i) => ({ i, frac: x - Math.floor(x) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  const out = [...floors];
+  for (let k = 0; k < rem; k += 1) out[order[k].i] += 1;
+  return out;
+}
+
 export function applyLandedCostEstimates(rows = [], ratesInput = {}) {
   const rates = { ...DEFAULT_LANDED_RATES, ...ratesInput };
   const insurancePct = Number(rates.insurancePct) || 0;
@@ -26,12 +54,12 @@ export function applyLandedCostEstimates(rows = [], ratesInput = {}) {
   const vatPct = Number(rates.vatPct) || 0;
   const freightTotal = Math.max(0, Math.round(Number(rates.freightTotalXaf) || 0));
   const clearingTotal = Math.max(0, Math.round(Number(rates.clearingXaf) || 0));
-  const purchaseTotal = rows.reduce((s, r) => s + (Number(r.purchaseCostXaf) || 0), 0) || 1;
+  const purchases = rows.map((row) => Math.max(0, Math.round(Number(row.purchaseCostXaf) || 0)));
+  const freights = allocateAmountByWeights(freightTotal, purchases);
 
-  const nextRows = rows.map((row) => {
-    const purchase = Math.max(0, Math.round(Number(row.purchaseCostXaf) || 0));
-    const share = purchase / purchaseTotal;
-    const freight = Math.round(freightTotal * share);
+  const nextRows = rows.map((row, i) => {
+    const purchase = purchases[i];
+    const freight = freights[i] || 0;
     const insurance = Math.round(purchase * (insurancePct / 100));
     const duty = Math.round((purchase + freight) * (dutyPct / 100));
     const vat = Math.round((purchase + freight + insurance + duty) * (vatPct / 100));
@@ -61,21 +89,29 @@ export function applyLandedCostEstimates(rows = [], ratesInput = {}) {
 export function computeWorksheetTotals(rows = [], rates = {}, extraFees = []) {
   const clearing = Math.max(0, Math.round(Number(rates.clearingXaf) || 0));
   const extraTotal = extraFees.reduce((s, f) => s + (Number(f.amountXaf) || 0), 0);
-  const linesSubtotal = rows.reduce((s, r) => s + lineTotalXaf(r), 0);
+  const goodsCostXaf = rows.reduce((s, r) => s + (Number(r.purchaseCostXaf) || 0), 0);
+  const freightFromRates = Math.max(0, Math.round(Number(rates.freightTotalXaf) || 0));
+  const freightFromLines = rows.reduce((s, r) => s + (Number(r.freightXaf) || 0), 0);
+  const freightCostXaf =
+    rates.freightTotalXaf != null && rates.freightTotalXaf !== ''
+      ? freightFromRates
+      : freightFromLines;
+  const taxCostXaf = rows.reduce(
+    (s, r) =>
+      s +
+      (Number(r.insuranceXaf) || 0) +
+      (Number(r.dutyXaf) || 0) +
+      (Number(r.vatXaf) || 0),
+    0
+  );
+  const otherCostXaf = rows.reduce((s, r) => s + (Number(r.otherXaf) || 0), 0);
   return {
-    goodsCostXaf: rows.reduce((s, r) => s + (Number(r.purchaseCostXaf) || 0), 0),
-    freightCostXaf: rows.reduce((s, r) => s + (Number(r.freightXaf) || 0), 0),
-    taxCostXaf: rows.reduce(
-      (s, r) =>
-        s +
-        (Number(r.insuranceXaf) || 0) +
-        (Number(r.dutyXaf) || 0) +
-        (Number(r.vatXaf) || 0),
-      0
-    ),
+    goodsCostXaf,
+    freightCostXaf,
+    taxCostXaf,
     clearingXaf: clearing,
     extraFeesXaf: extraTotal,
-    grandTotalXaf: linesSubtotal + clearing + extraTotal
+    grandTotalXaf: goodsCostXaf + freightCostXaf + taxCostXaf + otherCostXaf + clearing + extraTotal
   };
 }
 

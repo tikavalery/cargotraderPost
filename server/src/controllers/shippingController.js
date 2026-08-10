@@ -424,9 +424,14 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
 
   const t = worksheet.totals;
   doc.goodsCost = t.goodsCostXaf;
-  doc.shippingCost = t.freightCostXaf;
+  // Always book the freight total entered in the calculator (not rounded line sum).
+  doc.shippingCost = Math.max(
+    0,
+    Math.round(Number(worksheet.rates?.freightTotalXaf ?? t.freightCostXaf) || 0)
+  );
   doc.dutiesCost = t.taxCostXaf;
   doc.clearingCost = t.clearingXaf + t.extraFeesXaf;
+  // Keep USD field for legacy stats, but list/UI prefer exact XAF (grandTotalXaf on sheet).
   doc.landedCostUsd = Math.round((t.grandTotalXaf || 0) / 600);
   doc.insurancePct = Number(worksheet.rates.insurancePct) || doc.insurancePct;
   doc.dutyPct = Number(worksheet.rates.dutyPct) || doc.dutyPct;

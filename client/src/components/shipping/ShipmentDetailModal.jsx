@@ -234,7 +234,9 @@ export default function ShipmentDetailModal({
   const landedCostDisplay =
     worksheetTotals?.grandTotalXaf != null
       ? formatXaf(worksheetTotals.grandTotalXaf)
-      : formatUsdAmount(displayShipment.landedCostUsd);
+      : displayShipment.landedCostXaf != null && displayShipment.landedCostXaf > 0
+        ? formatXaf(displayShipment.landedCostXaf)
+        : formatUsdAmount(displayShipment.landedCostUsd);
 
   return (
     <>
