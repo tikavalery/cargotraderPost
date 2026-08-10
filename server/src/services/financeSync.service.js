@@ -22,7 +22,7 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
       .select('purchaseId purchaseValue purchasePrice quantity')
       .lean(),
     Shipment.find({ business: businessId })
-      .select('_id shipmentId goodsCost shippingCost dutiesCost salesRevenue')
+      .select('shipmentId shippingCost dutiesCost salesRevenue')
       .lean(),
     SalesReturn.find({ business: businessId, status: 'Completed' }).select('returnId refundAmount').lean(),
     Item.find({
@@ -49,13 +49,9 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
         }
       ]
     })
-      .select('itemId _id purchasePrice purchaseValue qty shipment')
+      .select('itemId _id purchasePrice purchaseValue qty')
       .lean()
   ]);
-
-  const shipmentsWithGoodsCost = new Set(
-    shipments.filter((s) => s.goodsCost > 0).map((s) => String(s._id))
-  );
 
   for (const t of txns) activeLinkedIds.add(`pos-${t.transactionId}`);
   for (const sale of sales) {
@@ -66,7 +62,7 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     if (purchaseAmount(p)) activeLinkedIds.add(`purchase-${p.purchaseId}`);
   }
   for (const s of shipments) {
-    if (s.goodsCost > 0) activeLinkedIds.add(`ship-goods-${s.shipmentId}`);
+    // Goods/COGS is booked at purchase (or inventory) — not again from shipment.goodsCost
     if (s.shippingCost > 0) activeLinkedIds.add(`ship-freight-${s.shipmentId}`);
     if (s.dutiesCost > 0) activeLinkedIds.add(`ship-duties-${s.shipmentId}`);
     if (s.salesRevenue > 0) activeLinkedIds.add(`ship-sales-${s.shipmentId}`);
@@ -75,7 +71,6 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     if (r.refundAmount) activeLinkedIds.add(`sales-return-${r.returnId}`);
   }
   for (const item of stockItems) {
-    if (item.shipment && shipmentsWithGoodsCost.has(String(item.shipment))) continue;
     if (itemCogsAmount(item)) activeLinkedIds.add(itemCogsLinkedId(item));
   }
 
@@ -251,7 +246,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       .select('purchaseId purchaseDate createdAt itemName purchaseValue purchasePrice quantity')
       .lean(),
     Shipment.find({ business: businessId })
-      .select('_id shipmentId goodsCost shippingCost dutiesCost salesRevenue updatedAt createdAt')
+      .select('shipmentId shippingCost dutiesCost salesRevenue updatedAt createdAt')
       .lean(),
     SalesReturn.find({ business: businessId, status: 'Completed' })
       .select('returnId originalTransactionId storeName refundAmount reason createdAt')
@@ -281,16 +276,13 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         }
       ]
     })
-      .select('itemId name sku purchasePrice purchaseValue qty purchaseDate createdAt shipment')
+      .select('itemId name sku purchasePrice purchaseValue qty purchaseDate createdAt')
       .lean()
   ]);
 
   const existing = new Map(existingRows.map((e) => [e.linkedId, e]));
   const bulkOps = [];
   const activeLinkedIds = new Set();
-  const shipmentsWithGoodsCost = new Set(
-    shipments.filter((s) => s.goodsCost > 0).map((s) => String(s._id))
-  );
 
   for (const t of txns) {
     const linkedId = `pos-${t.transactionId}`;
@@ -353,8 +345,6 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
   }
 
   for (const item of stockItems) {
-    // Shipment goodsCost already books COGS for cargo on that shipment
-    if (item.shipment && shipmentsWithGoodsCost.has(String(item.shipment))) continue;
     const amount = itemCogsAmount(item);
     if (!amount) continue;
     const linkedId = itemCogsLinkedId(item);
@@ -378,19 +368,9 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     const date = s.updatedAt || s.createdAt;
     const shipmentEntries = [];
 
-    if (s.goodsCost > 0) {
-      shipmentEntries.push(buildUpsert(businessId, `ship-goods-${s.shipmentId}`, {
-        type: 'expense',
-        date,
-        description: `Shipment goods · ${s.shipmentId}`,
-        source: 'Shipping',
-        category: 'Goods / COGS',
-        amount: s.goodsCost,
-        currency: 'XAF',
-        reference: s.shipmentId,
-        shipmentId: s.shipmentId
-      }));
-    }
+    // Do not book shipment.goodsCost as Goods/COGS — that amount is already
+    // recorded when the purchase (or inventory stock) is saved. Landed-cost
+    // save should only add incremental shipping/customs costs.
     if (s.shippingCost > 0) {
       shipmentEntries.push(buildUpsert(businessId, `ship-freight-${s.shipmentId}`, {
         type: 'expense',
