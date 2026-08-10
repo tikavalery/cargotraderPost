@@ -203,7 +203,7 @@ export default function NewShipmentModal({
     trackingNumber: form.container,
     eta: form.eta,
     items: Number(form.items) || 0,
-    weight: form.weight,
+    weight: String(form.weight || '').trim(),
     goodsCostUsd: Number(form.goodsValue),
     freightCostUsd: Number(form.freight),
     landedCostUsd: preview,
@@ -317,17 +317,11 @@ export default function NewShipmentModal({
               </div>
 
               {isEdit && (
-                <div className="form-grid-2">
-                  <div>
-                    <label className="form-label" htmlFor="ship-form-status">Status</label>
-                    <select id="ship-form-status" className="form-input" value={form.status} onChange={set('status')}>
-                      {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="form-label" htmlFor="ship-form-weight">Cargo Weight</label>
-                    <input id="ship-form-weight" className="form-input" placeholder="e.g. 2.4 MT" value={form.weight} onChange={set('weight')} />
-                  </div>
+                <div>
+                  <label className="form-label" htmlFor="ship-form-status">Status</label>
+                  <select id="ship-form-status" className="form-input" value={form.status} onChange={set('status')}>
+                    {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
                 </div>
               )}
 
@@ -370,6 +364,16 @@ export default function NewShipmentModal({
                     </p>
                   )}
                 </div>
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ship-form-weight">Cargo Weight</label>
+                <input
+                  id="ship-form-weight"
+                  className="form-input"
+                  placeholder="e.g. 142 kg or 2.4 MT"
+                  value={form.weight}
+                  onChange={set('weight')}
+                />
               </div>
 
               {isEdit && isCompletedStatus && (

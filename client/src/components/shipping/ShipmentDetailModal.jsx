@@ -61,6 +61,12 @@ export default function ShipmentDetailModal({
     setActiveTab('items');
   }, [shipmentId, open]);
 
+  // Keep header stats (weight, carrier, etc.) in sync after edit without resetting tabs.
+  useEffect(() => {
+    if (!open || !shipment) return;
+    setLiveShipment(shipment);
+  }, [open, shipment]);
+
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
     return () => clearTimeout(id);
