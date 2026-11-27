@@ -7,7 +7,6 @@ import InventorySummaryCard from '../components/dashboard/InventorySummaryCard';
 import WarehouseSummaryCard from '../components/dashboard/WarehouseSummaryCard';
 import ShippingSummaryCard from '../components/dashboard/ShippingSummaryCard';
 import FinanceSummaryCard from '../components/dashboard/FinanceSummaryCard';
-import PlanStatusCard from '../components/dashboard/PlanStatusCard';
 import { useLanguage, useT } from '../i18n/LanguageContext';
 
 function formatShortDate(lang) {
@@ -50,8 +49,6 @@ export default function DashboardPage() {
         )}
 
         <DashboardKpiRow kpis={data?.kpis} loading={isLoading} />
-
-        <PlanStatusCard />
 
         <div className="dash-summary-stack">
           <InventorySummaryCard inventory={data?.inventory} loading={isLoading} />
