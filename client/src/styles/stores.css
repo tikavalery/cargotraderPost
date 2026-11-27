@@ -410,9 +410,9 @@
 }
 
 /*
-  Tablet / laptop / desktop: collapse navy + tabs + filter into one ~36px strip
-  (~1/5 of the former stacked chrome) so the inventory table owns the viewport.
-  Phones (≤640px) keep the existing multi-band layout below.
+  Tablet / laptop / desktop: store identity and actions on the first navy row,
+  tabs and filters on a second row. A single 40px strip overlaps these controls.
+  Phones (≤640px) keep the layout below.
 */
 @media (min-width: 641px) {
   .store-inventory-panel {
@@ -420,20 +420,22 @@
   }
 
   .store-inventory-panel .store-inv-chrome {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'summary tabs actions';
-    align-items: stretch;
-    min-height: 36px;
-    max-height: 40px;
-    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'summary actions'
+      'tabs tabs';
+    align-items: center;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
   }
 
   .store-inventory-panel .fw-modal-summary {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
     height: auto;
-    padding: 0 10px;
+    padding: 10px 12px 10px 16px;
     gap: 8px;
     flex-wrap: nowrap;
     align-items: center;
@@ -449,9 +451,9 @@
   .store-inventory-panel .store-inv-identity {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 6px 10px;
     min-width: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .store-inventory-panel .store-inv-identity .badge {
@@ -475,14 +477,20 @@
   }
 
   .store-inventory-panel .fw-modal-wh-name {
-    font-size: 13px;
+    font-size: 14px;
     letter-spacing: -0.2px;
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .store-inventory-panel .fw-modal-wh-loc {
     margin-top: 0;
-    font-size: 10px;
+    font-size: 12px;
+    flex: 1 1 140px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -491,17 +499,20 @@
 
   .store-inventory-panel .store-inv-header-btns {
     flex-shrink: 0;
-    flex-wrap: nowrap;
-    gap: 4px;
-    padding: 0 8px 0 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 8px 14px 8px 8px;
     align-self: center;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .store-inventory-panel .store-inv-header-btns .btn-secondary,
   .store-inventory-panel .store-inv-header-btns .btn-add {
-    padding: 3px 8px;
-    font-size: 11px;
-    gap: 4px;
+    padding: 7px 12px;
+    font-size: 12px;
+    gap: 6px;
     border-radius: 6px;
     box-shadow: none;
     transform: none;
@@ -509,9 +520,9 @@
   }
 
   .store-inventory-panel .store-inv-header-btns .store-inv-icon-btn {
-    padding: 3px 7px;
+    padding: 7px 9px;
     gap: 0;
-    min-width: 26px;
+    min-width: 32px;
     justify-content: center;
   }
 
@@ -521,28 +532,30 @@
 
   .store-inventory-panel .fw-modal-tabs {
     min-width: 0;
-    min-height: 0;
+    min-height: 44px;
     height: auto;
-    padding: 0 6px;
-    gap: 6px;
-    flex-wrap: nowrap;
+    padding: 6px 14px;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    align-items: center;
     border-bottom: none;
     background: rgba(255, 255, 255, 0.06);
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
-    border-right: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   .store-inventory-panel .fw-tab-row {
     height: auto;
-    align-self: stretch;
+    align-self: center;
     min-width: 0;
+    flex-wrap: wrap;
   }
 
   .store-inventory-panel .fw-tab-btn {
-    padding: 0 10px;
-    font-size: 11px;
-    gap: 5px;
-    color: rgba(255, 255, 255, 0.65);
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 6px;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.72);
     border-bottom-width: 2px;
   }
 
@@ -569,10 +582,12 @@
 
   .store-inventory-panel .fw-modal-tabs-right {
     padding: 0;
-    gap: 6px;
-    flex: 1 1 auto;
+    gap: 8px;
+    flex: 1 1 280px;
     flex-shrink: 1;
-    min-width: 0;
+    min-width: 200px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .store-inventory-panel .store-inv-hint {
@@ -580,13 +595,15 @@
   }
 
   .store-inventory-panel .store-inv-category {
-    height: 26px;
-    padding: 0 8px;
-    font-size: 11px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.22);
     color: #fff;
-    max-width: 130px;
+    flex: 0 1 170px;
+    min-width: 130px;
+    max-width: 190px;
   }
 
   .store-inventory-panel .store-inv-category option {
@@ -595,17 +612,17 @@
   }
 
   .store-inventory-panel .fw-search-wrap {
-    flex: 1 1 180px;
-    min-width: 140px;
-    max-width: 360px;
+    flex: 1 1 200px;
+    min-width: 160px;
+    max-width: 320px;
   }
 
   .store-inventory-panel .fw-search-input {
-    height: 26px;
+    height: 32px;
     width: 100%;
     max-width: none;
-    font-size: 11px;
-    padding: 0 8px 0 26px;
+    font-size: 12px;
+    padding: 0 10px 0 28px;
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.22);
     color: #fff;
