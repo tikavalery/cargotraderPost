@@ -31,11 +31,9 @@
 }
 
 .dash-page-header {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  display: flex; justify-content: flex-end; align-items: flex-start; gap: 16px;
   flex-wrap: wrap; margin-bottom: 18px;
 }
-.dash-page-header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; }
-.dash-page-sub { font-size: 12px; color: var(--text-light); margin-top: 4px; }
 .dash-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dash-date-badge {
   font-size: 12px;

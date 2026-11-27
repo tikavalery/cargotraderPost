@@ -1,1 +1,1 @@
-web: npm start
+web: node server/scripts/railway-start.js

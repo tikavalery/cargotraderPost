@@ -1,12 +1,13 @@
 # Railway deploys the Express API + Prisma from this monorepo.
-# Frontend (React) is deployed separately on Vercel — do not build the client here.
+# Frontend (Next.js) is deployed separately on Vercel — do not build the client here.
+# Root package.json build/start + Procfile must match these commands (Railpack reads them).
 
 [build]
 builder = "NIXPACKS"
 buildCommand = "npm install --prefix server && npm run build --prefix server"
 
 [deploy]
-startCommand = "npm run start:railway --prefix server"
+startCommand = "node server/scripts/railway-start.js"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

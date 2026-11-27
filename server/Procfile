@@ -1,1 +1,1 @@
-web: npm run db:migrate && npm start
+web: node scripts/railway-start.js

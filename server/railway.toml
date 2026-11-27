@@ -5,7 +5,7 @@ builder = "NIXPACKS"
 buildCommand = "npm install && npx prisma generate"
 
 [deploy]
-startCommand = "npm run start:railway"
+startCommand = "node scripts/railway-start.js"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

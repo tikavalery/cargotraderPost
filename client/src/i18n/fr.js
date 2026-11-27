@@ -556,7 +556,6 @@ const fr = {
 
   // Dashboard
   'CargoTrader — Comprehensive Dashboard': 'CargoTrader — Tableau de bord complet',
-  'Dashboard — Comprehensive Summary View': 'Tableau de bord — Vue d’ensemble',
   'Search inventory, shipments, sales…': 'Rechercher inventaire, expéditions, ventes…',
   'Unable to load dashboard.': 'Impossible de charger le tableau de bord.',
   Retry: 'Réessayer',

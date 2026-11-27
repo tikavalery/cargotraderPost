@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import AppShell from '../layout/AppShell';
-import { useAuth } from '../context/AuthContext';
 import { useDashboard } from '../hooks/useDashboard';
 import DashboardKpiRow from '../components/dashboard/DashboardKpiRow';
 import InventorySummaryCard from '../components/dashboard/InventorySummaryCard';
@@ -10,15 +9,6 @@ import ShippingSummaryCard from '../components/dashboard/ShippingSummaryCard';
 import FinanceSummaryCard from '../components/dashboard/FinanceSummaryCard';
 import PlanStatusCard from '../components/dashboard/PlanStatusCard';
 import { useLanguage, useT } from '../i18n/LanguageContext';
-
-function formatToday(lang) {
-  return new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-}
 
 function formatShortDate(lang) {
   return new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -29,14 +19,10 @@ function formatShortDate(lang) {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
   const t = useT();
   const { lang } = useLanguage();
   const [financePeriod, setFinancePeriod] = useState('month');
   const { data, isLoading, isError, refetch } = useDashboard(financePeriod);
-
-  const businessName = user?.businessName || 'ThriftShip Cameroon';
-  const location = user?.country ? `${user.country}` : 'Yaoundé, CM';
 
   return (
     <AppShell
@@ -51,10 +37,6 @@ export default function DashboardPage() {
       <div className="content dash-content">
         <div className="dash-page">
         <header className="dash-page-header">
-          <div>
-            <h1>{t('Dashboard — Comprehensive Summary View')}</h1>
-            <p className="dash-page-sub">{businessName} · {location} · {formatToday(lang)}</p>
-          </div>
           <div className="dash-header-actions">
             <span className="dash-date-badge">{formatShortDate(lang)}</span>
           </div>
