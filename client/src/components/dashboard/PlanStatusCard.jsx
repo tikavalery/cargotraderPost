@@ -1,10 +1,14 @@
-import { Link } from 'react-router-dom';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { STATIC_PLANS, formatBillingDate } from '../../constants/plans';
 import { useT } from '../../i18n/LanguageContext';
 
-/** Compact plan status + AI usage for the main dashboard. */
+function scrollToPlanChoices(event) {
+  event.preventDefault();
+  document.getElementById('pricing-cards')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** Plan status and AI usage. On the pricing page, upgrade actions scroll to the plan choices. */
 export default function PlanStatusCard() {
   const t = useT();
   const { plan, planId, isPastDue, loading } = useSubscription();
@@ -36,9 +40,9 @@ export default function PlanStatusCard() {
             </p>
           )}
         </div>
-        <Link to="/pricing" className="btn btn-secondary btn-sm">
+        <a href="#pricing-cards" className="btn btn-secondary btn-sm" onClick={scrollToPlanChoices}>
           {planId === 'enterprise' ? t('Manage plan') : t('Upgrade / change plan')}
-        </Link>
+        </a>
       </div>
 
       {hasAi && (
@@ -59,11 +63,11 @@ export default function PlanStatusCard() {
             </strong>
           )}
           {atAiLimit && (
-            <Link to="/pricing" className="dash-plan-ai-upgrade">
+            <a href="#pricing-cards" className="dash-plan-ai-upgrade" onClick={scrollToPlanChoices}>
               {planId === 'professional'
                 ? t('Upgrade to Professional Plus (20,000 AI/month)')
                 : t('Upgrade to Enterprise for unlimited AI')}
-            </Link>
+            </a>
           )}
         </div>
       )}
@@ -71,7 +75,7 @@ export default function PlanStatusCard() {
       {!hasAi && !isPastDue && planId === 'free' && (
         <p className="dash-plan-ai-hint">
           {t('AI Purchase Assistant is available on Professional (6,000/month) and Professional Plus (20,000/month).')}{' '}
-          <Link to="/pricing">{t('View plans')}</Link>
+          <a href="#pricing-cards" onClick={scrollToPlanChoices}>{t('View plans')}</a>
         </p>
       )}
     </section>

@@ -3,6 +3,7 @@ import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import PlanUpgradeBanner from '../../components/plan/PlanUpgradeBanner';
 import DowngradeConfirmModal from '../../components/billing/DowngradeConfirmModal';
+import PlanStatusCard from '../../components/dashboard/PlanStatusCard';
 import PricingCurrentPlanBadge from '../../components/pricing/PricingCurrentPlanBadge';
 import PricingPlanCard from '../../components/pricing/PricingPlanCard';
 import { useSubscription } from '../../context/SubscriptionContext';
@@ -276,6 +277,8 @@ export default function PricingPlansPage() {
           />
         </header>
 
+        <PlanStatusCard />
+
         <div className="pricing-toggle-wrap">
           <div className="pricing-toggle" role="group" aria-label={t('Billing interval')}>
             <button
@@ -296,7 +299,7 @@ export default function PricingPlansPage() {
           </div>
         </div>
 
-        <div className="pricing-cards">
+        <div className="pricing-cards" id="pricing-cards">
           {orderedPlans.map((plan) => (
             <PricingPlanCard
               key={plan.id}

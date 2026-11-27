@@ -14,7 +14,15 @@
   align-items: flex-start;
   gap: 28px;
   flex-wrap: wrap;
-  margin-bottom: 32px;
+  margin-bottom: 20px;
+}
+
+.pricing-page .dash-plan-status {
+  margin: 0 0 22px;
+}
+
+.pricing-page #pricing-cards {
+  scroll-margin-top: 16px;
 }
 
 .pricing-hero-copy {
