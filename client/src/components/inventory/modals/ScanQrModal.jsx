@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
 import { parseScanPayload } from '../../../utils/parseScanPayload';
+import {
+  describeCameraError,
+  startQrScanner,
+  stopQrScanner
+} from '../../../utils/startQrScanner';
 import ModalShell from './ModalShell';
 
 export default function ScanQrModal({ open, onClose, onScan, loading = false }) {
@@ -9,87 +13,108 @@ export default function ScanQrModal({ open, onClose, onScan, loading = false }) 
   const scannerRef = useRef(null);
   const handledRef = useRef(false);
   const onScanRef = useRef(onScan);
+  const loadingRef = useRef(loading);
   const [manual, setManual] = useState('');
-  const [status, setStatus] = useState('Point your camera at the product QR code');
+  const [status, setStatus] = useState('Starting camera…');
   const [cameraReady, setCameraReady] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
 
   useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
+
+  useEffect(() => {
     if (!open) {
       setManual('');
-      setStatus('Point your camera at the product QR code');
+      setStatus('Starting camera…');
       setCameraReady(false);
       handledRef.current = false;
       return undefined;
     }
 
-    let scanner;
     let cancelled = false;
+    let scanner = null;
 
-    const start = async () => {
-      try {
-        scanner = new Html5Qrcode(scannerId);
-        scannerRef.current = scanner;
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
-          async (decoded) => {
-            if (handledRef.current || loading) return;
-            const code = parseScanPayload(decoded);
-            if (!code) return;
-            handledRef.current = true;
-            setStatus('Looking up product…');
-            const ok = await onScanRef.current(code);
-            if (!ok) {
-              handledRef.current = false;
-              setStatus('Product not found — try another code');
-            }
-          },
-          () => {}
-        );
-        if (!cancelled) {
-          setCameraReady(true);
-          setStatus('Camera ready — align the QR code in the frame');
-        }
-      } catch {
-        if (!cancelled) {
-          setStatus('Camera unavailable — enter the SKU or scan value below');
-        }
+    const onDecode = async (decoded) => {
+      if (cancelled || handledRef.current || loadingRef.current) return;
+      const code = parseScanPayload(decoded);
+      if (!code) return;
+      handledRef.current = true;
+      setStatus('Looking up product…');
+      const ok = await onScanRef.current(code);
+      if (cancelled) return;
+      if (!ok) {
+        handledRef.current = false;
+        setStatus('Product not found — try another code, or type the SKU and press Find Product');
       }
     };
 
-    start();
+    const timer = window.setTimeout(async () => {
+      if (cancelled || !document.getElementById(scannerId)) return;
+      setCameraReady(false);
+      setStatus('Starting camera…');
+      try {
+        scanner = await startQrScanner(scannerId, onDecode);
+        if (cancelled) {
+          await stopQrScanner(scanner);
+          scanner = null;
+          return;
+        }
+        scannerRef.current = scanner;
+        setCameraReady(true);
+        setStatus('Scanning — hold the QR code inside the frame');
+      } catch (err) {
+        console.warn('[scan] camera start failed', err);
+        if (!cancelled) {
+          setCameraReady(false);
+          setStatus(describeCameraError(err));
+        }
+      }
+    }, 60);
 
     return () => {
       cancelled = true;
-      const active = scannerRef.current;
+      window.clearTimeout(timer);
+      const active = scanner || scannerRef.current;
+      scanner = null;
       scannerRef.current = null;
-      if (active?.isScanning) {
-        active.stop().catch(() => {});
-      }
+      stopQrScanner(active);
     };
-  }, [open, scannerId, loading]);
+  }, [open, scannerId, retryKey]);
 
   const submitManual = async () => {
-    if (loading || !manual.trim()) return;
+    if (loading) return;
+    const typed = manual.trim();
+    if (!typed) {
+      if (!cameraReady) {
+        setRetryKey((key) => key + 1);
+        return;
+      }
+      setStatus('Hold the QR code inside the frame. Scanning is automatic.');
+      return;
+    }
     handledRef.current = true;
     setStatus('Looking up product…');
-    const ok = await onScanRef.current(manual.trim());
+    const ok = await onScanRef.current(typed);
     if (!ok) {
       handledRef.current = false;
       setStatus('Product not found — check the code and try again');
     }
   };
 
+  const typed = manual.trim();
+  const primaryLabel = !typed && !cameraReady ? 'Start camera' : 'Find Product';
+
   return (
     <ModalShell
       open={open}
       onClose={onClose}
       title="Scan Product QR Code"
-      subtitle="Use your phone or computer camera to find a product in inventory"
+      subtitle="The camera scans on its own. You can also type a SKU and press Find Product."
       size="inv-modal-lg"
       footer={
         <>
@@ -100,7 +125,7 @@ export default function ScanQrModal({ open, onClose, onScan, loading = false }) 
             type="button"
             className="btn-scan"
             onClick={submitManual}
-            disabled={loading || !manual.trim()}
+            disabled={loading}
           >
             {loading ? (
               <>
@@ -108,7 +133,7 @@ export default function ScanQrModal({ open, onClose, onScan, loading = false }) 
               </>
             ) : (
               <>
-                <i className="fas fa-search" /> Find Product
+                <i className={primaryLabel === 'Start camera' ? 'fas fa-camera' : 'fas fa-search'} /> {primaryLabel}
               </>
             )}
           </button>
@@ -134,8 +159,8 @@ export default function ScanQrModal({ open, onClose, onScan, loading = false }) 
           />
         </div>
         <p className="inv-qr-hint">
-          Scanned codes match product labels generated in inventory (SKU format:{' '}
-          <code>afritrade:item/YOUR-SKU</code>).
+          Point the camera at the label. Scanned codes match product labels
+          (SKU format: <code>afritrade:item/YOUR-SKU</code>).
         </p>
       </div>
     </ModalShell>

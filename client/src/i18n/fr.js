@@ -369,6 +369,15 @@ const fr = {
     'Caméra indisponible — saisissez le SKU manuellement ci-dessous',
   'Enter SKU manually…': 'Saisir le SKU manuellement…',
   Find: 'Trouver',
+  'Start camera': 'Démarrer la caméra',
+  'Camera permission denied. Allow camera access in the browser, then press Start camera.':
+    'Permission de caméra refusée. Autorisez la caméra dans le navigateur, puis appuyez sur Démarrer la caméra.',
+  'The camera only works on a secure (HTTPS) page. Type the SKU and press Find Product.':
+    'La caméra ne fonctionne que sur une page sécurisée (HTTPS). Saisissez le SKU et appuyez sur Trouver.',
+  'No camera was found. Type the SKU and press Find Product.':
+    'Aucune caméra trouvée. Saisissez le SKU et appuyez sur Trouver.',
+  'Camera did not start. Press Start camera, or type the SKU and press Find Product.':
+    'La caméra n’a pas démarré. Appuyez sur Démarrer la caméra, ou saisissez le SKU et appuyez sur Trouver.',
   'Sale Complete!': 'Vente terminée !',
   Receipt: 'Reçu',
   'Print Receipt': 'Imprimer le reçu',

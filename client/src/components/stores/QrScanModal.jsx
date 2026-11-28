@@ -1,59 +1,80 @@
 import { useEffect, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
 import { parseScanPayload } from '../../utils/parseScanPayload';
+import {
+  describeCameraError,
+  startQrScanner,
+  stopQrScanner
+} from '../../utils/startQrScanner';
 import { useT } from '../../i18n/LanguageContext';
 
 const SCANNER_ID = 'pos-qr-reader';
 
 export default function QrScanModal({ open, onClose, onScan }) {
   const t = useT();
-  const scannerRef = useRef(null);
+  const onScanRef = useRef(onScan);
+  const onCloseRef = useRef(onClose);
   const [manual, setManual] = useState('');
   const [status, setStatus] = useState('');
+  const [cameraReady, setCameraReady] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
 
+    let cancelled = false;
+    let scanner = null;
     setStatus(t('Point your camera at the item QR code'));
     setManual('');
+    setCameraReady(false);
 
-    let scanner;
-    const start = async () => {
+    const timer = window.setTimeout(async () => {
+      if (cancelled || !document.getElementById(SCANNER_ID)) return;
       try {
-        scanner = new Html5Qrcode(SCANNER_ID);
-        scannerRef.current = scanner;
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decoded) => {
-            const code = parseScanPayload(decoded);
-            if (code) {
-              onScan(code);
-              onClose();
-            }
-          },
-          () => {}
-        );
-      } catch {
-        setStatus(t('Camera unavailable — use manual SKU entry below'));
+        scanner = await startQrScanner(SCANNER_ID, (decoded) => {
+          const code = parseScanPayload(decoded);
+          if (!code || cancelled) return;
+          onScanRef.current(code);
+          onCloseRef.current();
+        });
+        if (cancelled) {
+          await stopQrScanner(scanner);
+          scanner = null;
+          return;
+        }
+        setCameraReady(true);
+        setStatus(t('Point your camera at the item QR code'));
+      } catch (err) {
+        console.warn('[scan] camera start failed', err);
+        if (!cancelled) {
+          setCameraReady(false);
+          setStatus(t(describeCameraError(err)));
+        }
       }
-    };
-    start();
+    }, 60);
 
     return () => {
-      if (scannerRef.current?.isScanning) {
-        scannerRef.current.stop().catch(() => {});
-      }
-      scannerRef.current = null;
+      cancelled = true;
+      window.clearTimeout(timer);
+      stopQrScanner(scanner);
     };
-  }, [open, onClose, onScan, t]);
+  }, [open, retryKey, t]);
 
   const handleManual = () => {
     const code = parseScanPayload(manual);
     if (code) {
-      onScan(code);
-      onClose();
+      onScanRef.current(code);
+      onCloseRef.current();
+      return;
     }
+    if (!cameraReady) setRetryKey((key) => key + 1);
   };
 
   if (!open) return null;
@@ -80,7 +101,7 @@ export default function QrScanModal({ open, onClose, onScan }) {
               onKeyDown={(e) => e.key === 'Enter' && handleManual()}
             />
             <button type="button" className="pos-btn-scan" onClick={handleManual}>
-              {t('Find')}
+              {manual.trim() || cameraReady ? t('Find') : t('Start camera')}
             </button>
           </div>
         </div>

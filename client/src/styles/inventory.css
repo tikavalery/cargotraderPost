@@ -1785,12 +1785,24 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
 }
 
 .inv-qr-camera {
+  position: relative;
   width: 100%;
-  min-height: 280px;
+  aspect-ratio: 4 / 3;
+  min-height: 240px;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: #0a0f18;
   border: 1px solid var(--border);
+}
+
+/* html5-qrcode sets an inline width and no height. Without a real height the
+   decode loop measures a 0px preview and never reads the code. */
+.inv-qr-camera video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: fill;
+  display: block;
+  background: #000;
 }
 
 .inv-qr-camera.ready {
