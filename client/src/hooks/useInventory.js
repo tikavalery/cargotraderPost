@@ -8,7 +8,7 @@ export const UNGROUPED_FILTER = '__ungrouped__';
 
 export function itemGroupLabel(item) {
   const g = item?.group?.trim();
-  return g || 'Ungrouped';
+  return g || 'None';
 }
 
 export function useInventoryItems(filters) {

@@ -376,9 +376,9 @@ export default function ItemsTable({
                         <Td label="Group">
                           <span
                             className={`inv-group-label${item.group?.trim() ? '' : ' inv-group-label--empty'}`}
-                            title={itemGroupLabel(item)}
+                            title={t(itemGroupLabel(item))}
                           >
-                            {itemGroupLabel(item)}
+                            {t(itemGroupLabel(item))}
                           </span>
                         </Td>
                         <Td label="Qty">
