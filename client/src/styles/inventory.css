@@ -449,6 +449,16 @@ html.sidebar-rail-collapsed { --sidebar-w: 68px; }
     min-width: 112px;
   }
 
+  .inv-items-page .inv-page-sticky .inv-sort-label {
+    font-size: 10px;
+  }
+
+  .inv-items-page .inv-page-sticky .inv-sort-select {
+    flex: 0 0 148px;
+    min-width: 148px;
+    width: 148px;
+  }
+
   .inv-items-page .inv-page-sticky .inv-manage-groups-btn {
     flex: 0 0 auto;
   }
@@ -690,6 +700,24 @@ html.sidebar-rail-collapsed { --sidebar-w: 68px; }
 .toolbar .filter-select:focus { background: #fff; box-shadow: 0 0 0 2px rgba(232, 93, 38, 0.12); }
 .inv-action-bar .inv-group-filter,
 .toolbar .inv-group-filter { min-width: 148px; }
+.inv-sort-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.inv-sort-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.inv-action-bar .inv-sort-select,
+.toolbar .inv-sort-select {
+  min-width: 200px;
+}
 .inv-group-label {
   display: inline-block;
   max-width: 140px;

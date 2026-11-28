@@ -27,6 +27,7 @@ import ClerkStoreNotice from '../../components/ClerkStoreNotice';
 import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
+import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 
 export default function IndividualItemsPage() {
   const { inventoryReadOnly, canViewCost } = usePermissions();
@@ -38,6 +39,7 @@ export default function IndividualItemsPage() {
   const [category, setCategory] = useState('');
   const [location, setLocation] = useState('');
   const [group, setGroup] = useState('');
+  const [sort, setSort] = useState(DEFAULT_INVENTORY_SORT);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -63,9 +65,9 @@ export default function IndividualItemsPage() {
   const filters = useMemo(
     () =>
       scanMatch
-        ? { search: '', category: '', location: '', group: '', warehouseId: activeWarehouseId, page, pageSize }
-        : { search, category, location, group, warehouseId: activeWarehouseId, page, pageSize },
-    [scanMatch, search, category, location, group, activeWarehouseId, page, pageSize]
+        ? { search: '', category: '', location: '', group: '', sort, warehouseId: activeWarehouseId, page, pageSize }
+        : { search, category, location, group, sort, warehouseId: activeWarehouseId, page, pageSize },
+    [scanMatch, search, category, location, group, sort, activeWarehouseId, page, pageSize]
   );
   const { items, pagination, loading, error, refetch } = useInventoryItems(filters);
   const { locations, suppliers, groups, reloadMeta } = useInventoryMeta();
@@ -73,7 +75,11 @@ export default function IndividualItemsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, category, location, group, activeWarehouseId, scanMatch]);
+  }, [search, category, location, group, sort, activeWarehouseId, scanMatch]);
+
+  useEffect(() => {
+    if (!canViewCost && sort.startsWith('cost-')) setSort(DEFAULT_INVENTORY_SORT);
+  }, [canViewCost, sort]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -249,12 +255,17 @@ export default function IndividualItemsPage() {
           category={category}
           location={location}
           group={group}
+          sort={sort}
           categories={CATEGORIES}
           locations={locations}
           groups={groups}
           onCategory={setCategory}
           onLocation={setLocation}
           onGroup={setGroup}
+          onSort={(value) => {
+            setSort(value);
+            setPage(1);
+          }}
           onScan={() => setScanOpen(true)}
           onShowQr={openQr}
           error={error}

@@ -11,6 +11,7 @@ import ScanFilterBanner from './ScanFilterBanner';
 import Td from '../common/Td';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import { useT } from '../../i18n/LanguageContext';
+import { inventorySortOptions } from '../../constants/inventorySort';
 
 export default function ItemsTable({
   items,
@@ -30,7 +31,9 @@ export default function ItemsTable({
   onScan,
   onShowQr,
   scanFilterLabel,
-  onClearScanFilter
+  onClearScanFilter,
+  sort,
+  onSort
 }) {
   const t = useT();
   const { canViewCost, inventoryReadOnly, assignedStoreName, isWarehouseWorker, warehouseScopeMessage, assignedWarehousesLabel } = usePermissions();
@@ -115,12 +118,14 @@ export default function ItemsTable({
         category={category}
         location={location}
         group={group}
+        sort={sort}
         categories={categories}
         locations={locations}
         groups={groups}
         onCategory={onCategory}
         onLocation={onLocation}
         onGroup={onGroup}
+        onSort={onSort}
         onScan={onScan}
         onClearScanFilter={onClearScanFilter}
         onManageGroups={inventoryReadOnly ? undefined : () => onRowClick('manage-groups')}
@@ -426,18 +431,22 @@ export function InventoryToolbar({
   category,
   location,
   group,
+  sort = 'updated-desc',
   categories,
   locations,
   groups,
   onCategory,
   onLocation,
   onGroup,
+  onSort,
   onScan,
   onClearScanFilter,
   onManageGroups
 }) {
   const t = useT();
+  const { canViewCost } = usePermissions();
   const { search, setSearch } = useSyncedSearch();
+  const sortOptions = inventorySortOptions({ includeCost: canViewCost });
 
   return (
     <div className="toolbar inv-action-bar">
@@ -495,6 +504,24 @@ export function InventoryToolbar({
           </option>
         ))}
       </select>
+      <label className="inv-sort-control">
+        <span className="inv-sort-label">{t('Sort by')}</span>
+        <select
+          className="filter-select inv-sort-select"
+          value={sortOptions.some((opt) => opt.value === sort) ? sort : 'updated-desc'}
+          aria-label={t('Sort by')}
+          onChange={(e) => {
+            onClearScanFilter?.();
+            onSort?.(e.target.value);
+          }}
+        >
+          {sortOptions.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {t(opt.label)}
+            </option>
+          ))}
+        </select>
+      </label>
       {onManageGroups && (
         <button
           type="button"

@@ -32,6 +32,8 @@ import {
 import { ROLES } from '../constants/roles.js';
 import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
+import { canViewCost } from '../utils/costRedaction.js';
+import { resolveInventorySort } from '../utils/inventorySort.js';
 
 async function rememberInventoryGroup(businessId, groupName) {
   const name = normalizeGroup(groupName);
@@ -130,10 +132,13 @@ export const listLoose = asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
   const skip = (page - 1) * pageSize;
+  const { key: sort, orderBy } = resolveInventorySort(req.query.sort, {
+    allowCost: canViewCost(req.businessRole)
+  });
 
   const [total, slice] = await Promise.all([
     Item.countDocuments(filter),
-    Item.find(filter).sort({ updatedAt: -1, name: 1 }).skip(skip).limit(pageSize).lean()
+    Item.find(filter).sort(orderBy).skip(skip).limit(pageSize).lean()
   ]);
 
   let data = slice;
@@ -178,7 +183,8 @@ export const listLoose = asyncHandler(async (req, res) => {
       page,
       pageSize,
       total,
-      pages: Math.max(1, Math.ceil(total / pageSize))
+      pages: Math.max(1, Math.ceil(total / pageSize)),
+      sort
     }
   });
 });

@@ -33,6 +33,7 @@ export function useInventoryItems(filters) {
       if (filters.location) params.location = filters.location;
       if (filters.group) params.group = filters.group;
       if (filters.warehouseId) params.warehouseId = filters.warehouseId;
+      if (filters.sort) params.sort = filters.sort;
       const res = await inventoryItemsApi.list(params);
       const p = res.data.pagination || {};
       setItems(res.data.data || []);
@@ -55,6 +56,7 @@ export function useInventoryItems(filters) {
     filters.location,
     filters.group,
     filters.warehouseId,
+    filters.sort,
     page,
     pageSize,
     authLoading,
