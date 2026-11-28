@@ -238,6 +238,7 @@ export const inventoryItemsApi = {
   locations: () => api.get('/locations'),
   groups: () => api.get('/inventory/groups'),
   createGroup: (data) => api.post('/inventory/groups', data),
+  renameGroup: (name, data) => api.patch(`/inventory/groups/${encodeURIComponent(name)}`, data),
   removeGroup: (name) => api.delete(`/inventory/groups/${encodeURIComponent(name)}`),
   activityLog: (params) => api.get('/inventory/activity-log', { params })
 };

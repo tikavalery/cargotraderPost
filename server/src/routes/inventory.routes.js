@@ -16,6 +16,7 @@ router.get('/activity-log', authorizePermission('viewInventory'), ctrl.listActiv
 
 router.get('/groups', authorizePermission('viewInventory'), ctrl.listItemGroups);
 router.post('/groups', authorizePermission('manageInventory'), ctrl.createItemGroup);
+router.patch('/groups/:name', authorizePermission('manageInventory'), ctrl.renameItemGroup);
 router.delete('/groups/:name', authorizePermission('manageInventory'), ctrl.removeItemGroup);
 router.get('/items', authorizePermission('viewInventory'), ctrl.listLoose);
 router.get('/items/scan/:code', authorizePermission('viewInventory'), ctrl.scanItem);

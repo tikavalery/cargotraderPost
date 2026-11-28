@@ -1210,6 +1210,30 @@ html.sidebar-rail-collapsed { --sidebar-w: 68px; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.inv-manage-groups-list li.is-editing { background: var(--bg); }
+.inv-manage-groups-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.inv-manage-groups-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.inv-manage-groups-edit .form-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+}
+.inv-manage-groups-list .btn-action-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
 .inv-manage-groups-empty {
   margin: 0;
   padding: 16px;

@@ -99,6 +99,31 @@ function normalizeGroup(value) {
   return trimmed || null;
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function groupNameMatch(name) {
+  return { $regex: `^${escapeRegExp(name)}$`, $options: 'i' };
+}
+
+function replaceCatalogGroup(list, from, to) {
+  const next = [];
+  const seen = new Set();
+  let replaced = false;
+  for (const entry of list || []) {
+    const current = String(entry);
+    const value = current.toLowerCase() === from.toLowerCase() ? to : current;
+    if (current.toLowerCase() === from.toLowerCase()) replaced = true;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(value);
+  }
+  if (!replaced && !seen.has(to.toLowerCase())) next.push(to);
+  return next;
+}
+
 function applyGroupFilter(filter, groupQuery) {
   if (!groupQuery) return;
   if (groupQuery === '__ungrouped__') {
@@ -502,7 +527,7 @@ export const removeItemGroup = asyncHandler(async (req, res) => {
   const clearResult = await Item.updateMany(
     {
       business: req.businessId,
-      group: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' }
+      group: groupNameMatch(name)
     },
     { $set: { group: null } }
   );
@@ -519,6 +544,74 @@ export const removeItemGroup = asyncHandler(async (req, res) => {
       clearedItems > 0
         ? `Group deleted. ${clearedItems} item${clearedItems === 1 ? '' : 's'} unassigned.`
         : 'Group deleted from list.'
+  });
+});
+
+export const renameItemGroup = asyncHandler(async (req, res) => {
+  const from = normalizeGroup(decodeURIComponent(req.params.name || ''));
+  const to = normalizeGroup(req.body?.name ?? req.body?.group);
+  if (!from) throw new ApiError(400, 'Group name is required');
+  if (!to) throw new ApiError(400, 'New group name is required');
+  if (to.length > 80) throw new ApiError(400, 'Group name must be 80 characters or fewer');
+
+  if (from === to) {
+    return res.json({
+      ok: true,
+      data: { name: to, previousName: from, updatedItems: 0 },
+      message: 'Group name unchanged'
+    });
+  }
+
+  const business = await Business.findById(req.businessId).select('inventoryGroups');
+  if (!business) throw new ApiError(404, 'Business not found');
+
+  const catalog = business.inventoryGroups || [];
+  const inCatalog = catalog.some((g) => String(g).toLowerCase() === from.toLowerCase());
+  const assigned = await Item.countDocuments({
+    business: req.businessId,
+    group: groupNameMatch(from)
+  });
+  if (!inCatalog && assigned === 0) throw new ApiError(404, 'Group not found');
+
+  const sameGroup = from.toLowerCase() === to.toLowerCase();
+  const takenInCatalog = catalog.some((g) => {
+    const current = String(g).toLowerCase();
+    return current === to.toLowerCase() && current !== from.toLowerCase();
+  });
+  if (!sameGroup && takenInCatalog) {
+    throw new ApiError(409, 'A group with that name already exists');
+  }
+  if (!sameGroup) {
+    const takenByItems = await Item.countDocuments({
+      business: req.businessId,
+      group: groupNameMatch(to)
+    });
+    if (takenByItems) throw new ApiError(409, 'A group with that name already exists');
+  }
+
+  business.inventoryGroups = replaceCatalogGroup(catalog, from, to);
+  await business.save();
+
+  const [itemResult, purchaseResult] = await Promise.all([
+    Item.updateMany(
+      { business: req.businessId, group: groupNameMatch(from) },
+      { $set: { group: to } }
+    ),
+    Purchase.updateMany(
+      { business: req.businessId, group: groupNameMatch(from) },
+      { $set: { group: to } }
+    )
+  ]);
+
+  const updatedItems = itemResult.modifiedCount || 0;
+  const updatedPurchases = purchaseResult.modifiedCount || 0;
+  res.json({
+    ok: true,
+    data: { name: to, previousName: from, updatedItems, updatedPurchases },
+    message:
+      updatedItems > 0
+        ? `Group renamed. ${updatedItems} item${updatedItems === 1 ? '' : 's'} updated.`
+        : 'Group renamed'
   });
 });
 

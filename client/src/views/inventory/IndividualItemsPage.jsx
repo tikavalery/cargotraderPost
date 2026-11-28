@@ -92,6 +92,18 @@ export default function IndividualItemsPage() {
     await reloadMeta();
   };
 
+  const handleGroupsChanged = async (change) => {
+    const previousName = change?.previousName;
+    const nextName = change?.name;
+    const renamed =
+      previousName &&
+      nextName &&
+      group.toLowerCase() === String(previousName).toLowerCase();
+    if (renamed) setGroup(nextName);
+    await reloadMeta();
+    if (!renamed) await refetch();
+  };
+
   const openView = (item) => {
     if (!item?._id) return;
     setViewItemId(item._id);
@@ -303,7 +315,7 @@ export default function IndividualItemsPage() {
               open={groupsOpen}
               groups={groups}
               onClose={() => setGroupsOpen(false)}
-              onChanged={refreshAll}
+              onChanged={handleGroupsChanged}
             />
           </>
         )}
