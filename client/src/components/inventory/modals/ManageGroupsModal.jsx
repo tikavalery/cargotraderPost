@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { inventoryItemsApi } from '../../../api';
 import { useToast } from '../../../context/ToastContext';
+import { useT } from '../../../i18n/LanguageContext';
 import ModalShell from './ModalShell';
 
 export default function ManageGroupsModal({ open, groups = [], onClose, onChanged }) {
   const { showToast } = useToast();
+  const t = useT();
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState('');
@@ -90,7 +92,7 @@ export default function ManageGroupsModal({ open, groups = [], onClose, onChange
             disabled={saving}
           />
           <button type="submit" className="btn-add" disabled={saving || !name.trim()}>
-            <i className="fas fa-plus" /> {saving ? 'Adding…' : 'Add Group'}
+            <i className="fas fa-plus" /> {saving ? t('Adding…') : t('Add Group')}
           </button>
         </div>
       </form>

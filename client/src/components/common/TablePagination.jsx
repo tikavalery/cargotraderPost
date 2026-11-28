@@ -1,3 +1,5 @@
+import { useT } from '../../i18n/LanguageContext';
+
 /**
  * Shared table pagination — server-side page controls.
  * Layout inspired by common “Showing X–Y of Z · Previous · pages · Next” bars;
@@ -31,6 +33,7 @@ export default function TablePagination({
   showPageSize = true,
   disabled = false
 }) {
+  const t = useT();
   const safePages = Math.max(1, Number(pages) || 1);
   const safePage = Math.min(Math.max(1, Number(page) || 1), safePages);
   const safeSize = Math.max(1, Number(pageSize) || 25);
@@ -42,16 +45,23 @@ export default function TablePagination({
 
   if (safeTotal === 0 && safePages <= 1) {
     return (
-      <div className="tbl-pagination" role="navigation" aria-label="Pagination">
-        <span className="tbl-pagination-info">Showing 0 {noun}</span>
+      <div className="tbl-pagination" role="navigation" aria-label={t('Pagination')}>
+        <span className="tbl-pagination-info">
+          {t('Showing 0 {noun}', { noun: t(noun) })}
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="tbl-pagination" role="navigation" aria-label="Pagination">
+    <div className="tbl-pagination" role="navigation" aria-label={t('Pagination')}>
       <span className="tbl-pagination-info">
-        Showing {start}–{end} of {safeTotal} {noun}
+        {t('Showing {start}–{end} of {total} {noun}', {
+          start,
+          end,
+          total: safeTotal,
+          noun: t(noun)
+        })}
       </span>
 
       <div className="tbl-pagination-controls">
@@ -61,10 +71,10 @@ export default function TablePagination({
           disabled={busy || safePage <= 1}
           onClick={() => onPage?.(safePage - 1)}
         >
-          Previous
+          {t('Previous')}
         </button>
 
-        <div className="tbl-pg-pages" role="group" aria-label="Page numbers">
+        <div className="tbl-pg-pages" role="group" aria-label={t('Page numbers')}>
           {pageNums.map((n) => (
             <button
               key={n}
@@ -85,13 +95,13 @@ export default function TablePagination({
           disabled={busy || safePage >= safePages}
           onClick={() => onPage?.(safePage + 1)}
         >
-          Next
+          {t('Next')}
         </button>
       </div>
 
       {showPageSize && onPageSize ? (
         <label className="tbl-pg-size">
-          <span>Show</span>
+          <span>{t('Show')}</span>
           <select
             value={safeSize}
             disabled={busy}

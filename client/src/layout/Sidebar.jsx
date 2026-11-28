@@ -5,6 +5,7 @@ import { useSubscription } from '../context/SubscriptionContext';
 import { shippingApi } from '../services/shippingApi';
 import { usePermissions } from '../hooks/usePermissions';
 import { useT } from '../i18n/LanguageContext';
+import { displayBusinessName } from '../utils/displayBusinessName';
 
 export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand }) {
   const { user } = useAuth();
@@ -46,6 +47,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   }, [canViewShipments, user]);
 
   const businessName = user?.businessName || 'ThriftShip Cameroon';
+  const businessLabel = displayBusinessName(businessName, t);
   const initial = businessName.charAt(0).toUpperCase();
   const purchasingHome = canManagePurchases ? '/purchasing/new' : '/purchasing/all';
   const settingsHome = canManageUsers ? '/settings/users' : '/settings/profile';
@@ -92,12 +94,12 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         to="/dashboard"
         className="sidebar-biz"
         onClick={onClose}
-        title={businessName}
-        aria-label={`${businessName} — ${t('Dashboard')}`}
+        title={businessLabel}
+        aria-label={`${businessLabel} — ${t('Dashboard')}`}
       >
         <div className="biz-avatar">{initial}</div>
         <div className="biz-info">
-          <div className="biz-name">{businessName}</div>
+          <div className="biz-name">{businessLabel}</div>
           <div className="biz-label">{t('Active Business')}</div>
         </div>
       </Link>

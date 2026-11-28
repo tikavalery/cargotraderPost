@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useT } from '../i18n/LanguageContext';
+import { displayBusinessName } from '../utils/displayBusinessName';
 import { STORE_CLERK_ROLE } from '../utils/permissions';
 
 function getInitials(name) {
@@ -111,7 +112,7 @@ export default function NavbarUserMenu({
               <div className="nav-user-dropdown-name">{name}</div>
               {user.email ? <div className="nav-user-dropdown-email">{user.email}</div> : null}
               {user.businessName ? (
-                <div className="nav-user-dropdown-business">{user.businessName}</div>
+                <div className="nav-user-dropdown-business">{displayBusinessName(user.businessName, t)}</div>
               ) : null}
             </div>
           </div>
