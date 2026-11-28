@@ -1,19 +1,8 @@
 /** Whitelisted inventory list sorts. Unknown values fall back to recently updated. */
 
-function textOrder(field, dir, nulls) {
-  const spec = { sort: dir, mode: 'insensitive' };
-  if (nulls) spec.nulls = nulls;
-  return { [field]: spec };
-}
-
-function valueOrder(field, dir, nulls) {
-  if (!nulls) return { [field]: dir };
-  return { [field]: { sort: dir, nulls } };
-}
-
-function build(field, dir, { text = false, nulls } = {}) {
-  const rows = [text ? textOrder(field, dir, nulls) : valueOrder(field, dir, nulls)];
-  if (field !== 'name') rows.push(textOrder('name', 'asc'));
+function build(field, dir) {
+  const rows = [{ [field]: dir }];
+  if (field !== 'name') rows.push({ name: 'asc' });
   rows.push({ id: 'asc' });
   return rows;
 }
@@ -22,24 +11,24 @@ const INVENTORY_SORTS = {
   'updated-desc': () => build('updatedAt', 'desc'),
   'created-desc': () => build('createdAt', 'desc'),
   'created-asc': () => build('createdAt', 'asc'),
-  'name-asc': () => build('name', 'asc', { text: true }),
-  'name-desc': () => build('name', 'desc', { text: true }),
-  'sku-asc': () => build('sku', 'asc', { text: true }),
-  'sku-desc': () => build('sku', 'desc', { text: true }),
-  'category-asc': () => build('category', 'asc', { text: true }),
-  'category-desc': () => build('category', 'desc', { text: true }),
-  'group-asc': () => build('group', 'asc', { text: true, nulls: 'last' }),
-  'group-desc': () => build('group', 'desc', { text: true, nulls: 'last' }),
+  'name-asc': () => build('name', 'asc'),
+  'name-desc': () => build('name', 'desc'),
+  'sku-asc': () => build('sku', 'asc'),
+  'sku-desc': () => build('sku', 'desc'),
+  'category-asc': () => build('category', 'asc'),
+  'category-desc': () => build('category', 'desc'),
+  'group-asc': () => build('group', 'asc'),
+  'group-desc': () => build('group', 'desc'),
   'qty-asc': () => build('qty', 'asc'),
   'qty-desc': () => build('qty', 'desc'),
-  'location-asc': () => build('location', 'asc', { text: true }),
-  'location-desc': () => build('location', 'desc', { text: true }),
+  'location-asc': () => build('location', 'asc'),
+  'location-desc': () => build('location', 'desc'),
   'cost-asc': () => build('purchasePrice', 'asc'),
   'cost-desc': () => build('purchasePrice', 'desc'),
   'price-asc': () => build('targetPrice', 'asc'),
   'price-desc': () => build('targetPrice', 'desc'),
-  'purchased-desc': () => build('purchaseDate', 'desc', { text: true, nulls: 'last' }),
-  'purchased-asc': () => build('purchaseDate', 'asc', { text: true, nulls: 'last' })
+  'purchased-desc': () => build('purchaseDate', 'desc'),
+  'purchased-asc': () => build('purchaseDate', 'asc')
 };
 
 export const DEFAULT_INVENTORY_SORT = 'updated-desc';
