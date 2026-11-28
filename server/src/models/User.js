@@ -8,7 +8,7 @@ const User = createModel('User', {
       return bcrypt.compare(plain, this.password);
     },
     toPublicJSON() {
-      const preferredCurrency = this.preferredCurrency || this.preferredCurrencies?.[0] || 'XAF';
+      const preferredCurrency = this.preferredCurrency || this.preferredCurrencies?.[0] || 'USD';
       return {
         id: String(this._id || this.id),
         name: this.name,

@@ -2,6 +2,8 @@
  * Client currency catalog — keep in sync with server/src/constants/currencies.js
  */
 
+export const DEFAULT_USER_CURRENCY = 'USD';
+
 export const XAF_PER_UNIT = {
   XAF: 1,
   XOF: 1,

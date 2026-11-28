@@ -18,7 +18,7 @@ model User {
   role                   String    @default("Business Owner")
   countriesOperated      String[]  @default([])
   preferredCurrencies    String[]  @default([])
-  preferredCurrency      String    @default("XAF")
+  preferredCurrency      String    @default("USD")
   businesses             Json      @default("[]")
   defaultBusinessId      String?
   refreshTokenHash       String?

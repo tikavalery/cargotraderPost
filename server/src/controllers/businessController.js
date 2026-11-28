@@ -27,7 +27,7 @@ export const createBusiness = asyncHandler(async (req, res) => {
   const name = String(req.body.name || req.body.businessName || '').trim();
   if (!name) throw new ApiError(400, 'Business name is required');
 
-  const currency = req.body.currency || req.userDoc.preferredCurrency || 'XAF';
+  const currency = req.body.currency || req.userDoc.preferredCurrency || 'USD';
   const business = await Business.create({
     name,
     country: req.body.country || 'Cameroon',

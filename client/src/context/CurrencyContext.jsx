@@ -1,22 +1,22 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { userApi } from '../api';
-import { VALID_CURRENCIES } from '../theme/authConstants';
+import { VALID_CURRENCIES, DEFAULT_USER_CURRENCY } from '../theme/authConstants';
 import { readStoredCurrency, resolveUserCurrency } from '../utils/resolveCurrency';
 import { useAuth } from './AuthContext';
 
 const CurrencyContext = createContext(null);
 
 function normalizeCode(code) {
-  return VALID_CURRENCIES.includes(code) ? code : 'XAF';
+  return VALID_CURRENCIES.includes(code) ? code : DEFAULT_USER_CURRENCY;
 }
 
 export function CurrencyProvider({ children }) {
   const { user } = useAuth();
-  const [currency, setCurrencyState] = useState(() => readStoredCurrency() || 'XAF');
+  const [currency, setCurrencyState] = useState(() => readStoredCurrency() || DEFAULT_USER_CURRENCY);
 
   useEffect(() => {
     if (!user) {
-      setCurrencyState(readStoredCurrency() || 'XAF');
+      setCurrencyState(readStoredCurrency() || DEFAULT_USER_CURRENCY);
       return;
     }
     const next = resolveUserCurrency(user);

@@ -15,7 +15,7 @@ import {
   tokenExpiry,
   normalizeIdentifier
 } from '../utils/tokens.js';
-import { VALID_CURRENCIES } from '../constants/currencies.js';
+import { DEFAULT_USER_CURRENCY, VALID_CURRENCIES } from '../constants/currencies.js';
 import { verifyGoogleIdToken } from '../utils/googleAuth.js';
 import {
   getGoogleClientId,
@@ -38,12 +38,12 @@ function formatUser(user, business) {
   const pub = user.toPublicJSON ? user.toPublicJSON() : user;
   if (business) {
     const membership = user.businesses?.find((b) => String(b.business) === String(business._id));
-    const businessCurrency = business.currencies?.[0] || pub.preferredCurrency || 'XAF';
+    const sessionCurrency = pub.preferredCurrency || DEFAULT_USER_CURRENCY;
     pub.businessName = business.name;
     pub.country = business.country;
-    pub.currencies = [businessCurrency];
-    pub.preferredCurrency = businessCurrency;
-    pub.currency = businessCurrency;
+    pub.currencies = [sessionCurrency];
+    pub.preferredCurrency = sessionCurrency;
+    pub.currency = sessionCurrency;
     pub.defaultBusinessId = String(business._id);
     pub.role = membership?.role || user.role;
     pub.assignedStoreId = membership?.assignedStoreId || '';
@@ -87,7 +87,7 @@ async function resolveDefaultBusiness(user) {
 }
 
 async function createBusinessForUser(user, businessName, country, currency) {
-  const code = VALID_CURRENCIES.includes(currency) ? currency : 'XAF';
+  const code = VALID_CURRENCIES.includes(currency) ? currency : DEFAULT_USER_CURRENCY;
   const business = await Business.create({
     name: businessName || `${user.name}'s Business`,
     owner: user._id,
@@ -126,8 +126,8 @@ export const register = asyncHandler(async (req, res) => {
     req.body.currency ||
     (Array.isArray(req.body.currencies) ? req.body.currencies[0] : null) ||
     (Array.isArray(req.body.preferredCurrencies) ? req.body.preferredCurrencies[0] : null) ||
-    'XAF';
-  const currency = VALID_CURRENCIES.includes(rawCurrency) ? rawCurrency : 'XAF';
+    DEFAULT_USER_CURRENCY;
+  const currency = VALID_CURRENCIES.includes(rawCurrency) ? rawCurrency : DEFAULT_USER_CURRENCY;
 
   const norm = normalizeIdentifier(identifier);
   const isEmail = norm.includes('@');
@@ -263,8 +263,8 @@ export const googleAuth = asyncHandler(async (req, res) => {
   const rawCurrency =
     req.body.currency ||
     (Array.isArray(req.body.currencies) ? req.body.currencies[0] : null) ||
-    'XAF';
-  const currency = VALID_CURRENCIES.includes(rawCurrency) ? rawCurrency : 'XAF';
+    DEFAULT_USER_CURRENCY;
+  const currency = VALID_CURRENCIES.includes(rawCurrency) ? rawCurrency : DEFAULT_USER_CURRENCY;
 
   if (!credential) throw new ApiError(400, 'Google credential is required');
 

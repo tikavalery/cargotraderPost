@@ -184,6 +184,9 @@ export const COUNTRY_CURRENCY = {
 
 export const SUPPORTED_COUNTRIES = [...Object.keys(COUNTRY_CURRENCY), 'Other'];
 
+/** Preferred currency for a new account when the user has not chosen one. */
+export const DEFAULT_USER_CURRENCY = 'USD';
+
 export function isValidCurrency(code) {
   return VALID_CURRENCIES.includes(String(code || '').toUpperCase());
 }

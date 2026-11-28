@@ -28,7 +28,7 @@ export default function RegisterForm() {
     password: '',
     businessName: '',
     country: 'Cameroon',
-    currency: 'XAF',
+    currency: 'USD',
     role: 'Business Owner'
   });
   const [loading, setLoading] = useState(false);

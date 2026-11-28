@@ -54,8 +54,8 @@ async function seed() {
     password: 'seed-owner-change-me',
     role: 'Business Owner',
     countriesOperated: ['Cameroon'],
-    preferredCurrency: 'XAF',
-    preferredCurrencies: ['XAF'],
+    preferredCurrency: 'USD',
+    preferredCurrencies: ['USD'],
     businesses: []
   });
 
@@ -63,7 +63,7 @@ async function seed() {
     name: 'ThriftShip Cameroon',
     owner: seedOwner._id,
     country: 'Cameroon',
-    currencies: ['XAF'],
+    currencies: ['USD'],
     members: [{ user: seedOwner._id, role: 'Business Owner' }]
   });
 

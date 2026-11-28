@@ -22,7 +22,7 @@ export default function ProfileSettingsPage() {
 
   const [phone, setPhone] = useState(user?.phone || '');
   const [preferredCurrency, setPreferredCurrency] = useState(
-    user?.preferredCurrency || appCurrency || 'XAF'
+    user?.preferredCurrency || appCurrency || 'USD'
   );
   const [saving, setSaving] = useState(false);
 

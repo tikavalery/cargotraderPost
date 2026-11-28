@@ -7,7 +7,7 @@ export const summary = asyncHandler(async (req, res) => {
     req.query.currency ||
     req.userDoc?.preferredCurrency ||
     req.userDoc?.currency ||
-    'XAF';
+    'USD';
   const data = await getDashboardSummary(req.businessId, { financePeriod, currency });
   res.json({ ok: true, data });
 });
@@ -19,7 +19,7 @@ export const refresh = asyncHandler(async (req, res) => {
     req.query.currency ||
     req.userDoc?.preferredCurrency ||
     req.userDoc?.currency ||
-    'XAF';
+    'USD';
   const data = await refreshDashboardSummary(req.businessId, { financePeriod, currency });
   res.json({ ok: true, data, message: 'Dashboard refreshed' });
 });

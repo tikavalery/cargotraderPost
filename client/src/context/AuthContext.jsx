@@ -24,7 +24,7 @@ function normalizeUser(user) {
     user.currency ||
     user.preferredCurrencies?.[0] ||
     user.currencies?.[0] ||
-    'XAF';
+    'USD';
   return {
     ...user,
     preferredCurrency,

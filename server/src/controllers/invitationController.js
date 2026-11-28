@@ -363,8 +363,8 @@ export const acceptInvitation = asyncHandler(async (req, res) => {
     phone: invitation.phone,
     role: invitation.role,
     countriesOperated: business.country ? [business.country] : ['Cameroon'],
-    preferredCurrency: business.currencies?.[0] || 'XAF',
-    preferredCurrencies: business.currencies?.length ? business.currencies : ['XAF'],
+    preferredCurrency: business.currencies?.[0] || 'USD',
+    preferredCurrencies: business.currencies?.length ? business.currencies : ['USD'],
     businesses: [
       {
         business: business._id,
