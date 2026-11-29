@@ -32,8 +32,8 @@ export default function SupplierDirectoryModal({ open, onClose, suppliers, onAdd
               <thead>
                 <tr>
                   <th>Supplier</th>
+                  <th>Address</th>
                   <th>Location</th>
-                  <th>Rating</th>
                 </tr>
               </thead>
               <tbody>
@@ -43,10 +43,10 @@ export default function SupplierDirectoryModal({ open, onClose, suppliers, onAdd
                       <div className="sup-name">{s.name}</div>
                       {s.email && <div className="sup-email">{s.email}</div>}
                     </td>
+                    <td>{s.address || '—'}</td>
                     <td>
                       {FLAGS[s.country] || ''} {[s.city, s.country].filter(Boolean).join(', ')}
                     </td>
-                    <td>★ {Number(s.rating || 4).toFixed(1)}</td>
                   </tr>
                 ))}
               </tbody>

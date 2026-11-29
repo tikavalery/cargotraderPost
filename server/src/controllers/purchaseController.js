@@ -375,7 +375,7 @@ export const deletePurchase = asyncHandler(async (req, res) => {
 export const listSuppliers = asyncHandler(async (req, res) => {
   const filter = {
     business: req.businessId,
-    ...buildSearchFilter(req.query.search, ['name', 'supplierId', 'city', 'country', 'email', 'phone'])
+    ...buildSearchFilter(req.query.search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone'])
   };
   const wantsPage = req.query.page != null || req.query.limit != null || req.query.pageSize != null;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -449,11 +449,11 @@ export const getSupplier = asyncHandler(async (req, res) => {
 function pickSupplierFields(body) {
   return {
     name: (body.name || '').trim(),
+    address: (body.address || '').trim(),
     city: (body.city || '').trim(),
     country: body.country || 'CM',
     email: (body.email || '').trim(),
-    phone: (body.phone || '').trim(),
-    rating: body.rating != null && body.rating !== '' ? Number(body.rating) : undefined
+    phone: (body.phone || '').trim()
   };
 }
 
@@ -470,11 +470,11 @@ export const createSupplier = asyncHandler(async (req, res) => {
     business: req.businessId,
     supplierId,
     name: fields.name,
+    address: fields.address,
     city: fields.city,
     country: fields.country,
     email: fields.email,
-    phone: fields.phone,
-    rating: Number.isFinite(fields.rating) ? fields.rating : 4.0
+    phone: fields.phone
   });
 
   res.status(201).json({ ok: true, data: formatSupplierRecord(doc) });
@@ -490,11 +490,11 @@ export const updateSupplier = asyncHandler(async (req, res) => {
 
   const update = {};
   if (fields.name) update.name = fields.name;
+  if (req.body.address !== undefined) update.address = fields.address;
   if (req.body.city !== undefined) update.city = fields.city;
   if (req.body.country !== undefined) update.country = fields.country;
   if (req.body.email !== undefined) update.email = fields.email;
   if (req.body.phone !== undefined) update.phone = fields.phone;
-  if (Number.isFinite(fields.rating)) update.rating = fields.rating;
 
   const doc = await Supplier.findOneAndUpdate(
     supplierFilter(req.businessId, req.params.id),

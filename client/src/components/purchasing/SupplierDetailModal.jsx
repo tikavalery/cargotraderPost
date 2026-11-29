@@ -32,12 +32,12 @@ export default function SupplierDetailModal({
         <div className="pur-modal-body">
           <div className="sup-detail-grid">
             <div className="sup-detail-stat">
-              <span className="sup-detail-label">Location</span>
-              <strong>{location || '—'}</strong>
+              <span className="sup-detail-label">Address</span>
+              <strong>{supplier.address || '—'}</strong>
             </div>
             <div className="sup-detail-stat">
-              <span className="sup-detail-label">Rating</span>
-              <strong>★ {Number(supplier.rating || 4).toFixed(1)}</strong>
+              <span className="sup-detail-label">Location</span>
+              <strong>{location || '—'}</strong>
             </div>
             <div className="sup-detail-stat">
               <span className="sup-detail-label">Purchases</span>

@@ -341,6 +341,7 @@ model Supplier {
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   supplierId String
   name       String
+  address    String   @default("")
   city       String   @default("")
   country    String   @default("CM")
   email      String   @default("")

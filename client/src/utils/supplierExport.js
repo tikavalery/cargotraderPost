@@ -84,11 +84,11 @@ export function suppliersExportRows(suppliers = []) {
   return suppliers.map((s) => ({
     ID: s.supplierId || s.id || s._id || '',
     Name: s.name || '',
+    Address: s.address || '',
     City: s.city || '',
     Country: s.country || '',
     Email: s.email || '',
     Phone: s.phone || '',
-    Rating: Number(s.rating || 0).toFixed(1),
     Purchases: s.purchaseCount ?? 0,
     'Total Value (XAF)': s.totalPurchaseValue || 0
   }));
@@ -120,10 +120,10 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
       const cells = [
         escapeHtml(s.supplierId || s.id || ''),
         escapeHtml(s.name || ''),
+        escapeHtml(s.address || '—'),
         escapeHtml(locationLabel(s) || '—'),
         escapeHtml(s.email || '—'),
         escapeHtml(s.phone || '—'),
-        Number(s.rating || 0).toFixed(1),
         s.purchaseCount ?? 0,
         escapeHtml(formatXaf(s.totalPurchaseValue || 0))
       ];
@@ -131,7 +131,7 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
     })
     .join('');
 
-  const head = ['ID', 'Name', 'Location', 'Email', 'Phone', 'Rating', 'Purchases', 'Total Value']
+  const head = ['ID', 'Name', 'Address', 'Location', 'Email', 'Phone', 'Purchases', 'Total Value']
     .map((h) => `<th>${h}</th>`)
     .join('');
 

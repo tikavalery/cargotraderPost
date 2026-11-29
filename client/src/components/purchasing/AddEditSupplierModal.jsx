@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 
-const EMPTY = { name: '', city: '', country: '', email: '', phone: '', rating: '4.0' };
+const EMPTY = { name: '', address: '', city: '', country: '', email: '', phone: '' };
 
 function supplierToForm(supplier) {
   if (!supplier) return { ...EMPTY };
   return {
     name: supplier.name || '',
+    address: supplier.address || '',
     city: supplier.city || '',
     country: supplier.country || '',
     email: supplier.email || '',
-    phone: supplier.phone || '',
-    rating: String(supplier.rating ?? 4.0)
+    phone: supplier.phone || ''
   };
 }
 
@@ -33,10 +33,7 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({
-      ...form,
-      rating: Number(form.rating) || 4.0
-    });
+    onSave({ ...form });
   };
 
   return (
@@ -66,6 +63,15 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 required
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 14 }}>
+              <label className="form-label">Address</label>
+              <input
+                className="form-input"
+                placeholder="Street address"
+                value={form.address}
+                onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               />
             </div>
             <div className="form-grid-2">
@@ -107,20 +113,6 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                 />
               </div>
-            </div>
-            <div className="form-group" style={{ marginTop: 14 }}>
-              <label className="form-label">Rating</label>
-              <select
-                className="form-select"
-                value={form.rating}
-                onChange={(e) => setForm((f) => ({ ...f, rating: e.target.value }))}
-              >
-                {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1].map((r) => (
-                  <option key={r} value={r}>
-                    ★ {r.toFixed(1)}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
           <div className="pur-modal-footer">

@@ -73,9 +73,9 @@ export default function SuppliersTable({
                 />
               </th>
               <th>Supplier</th>
+              <th>Address</th>
               <th>Location</th>
               <th>Contact</th>
-              <th>Rating</th>
               <th>Purchases</th>
               <th>Total Value</th>
               {canManage && <th>Actions</th>}
@@ -133,13 +133,13 @@ export default function SuppliersTable({
                       </div>
                       <div className="sup-email">{s.supplierId}</div>
                     </Td>
+                    <Td label="Address">{s.address || '—'}</Td>
                     <Td label="Location">{[s.city, s.country].filter(Boolean).join(', ') || '—'}</Td>
                     <Td label="Contact">
                       {s.email && <div className="sup-email">{s.email}</div>}
                       {s.phone && <div className="sup-email">{s.phone}</div>}
                       {!s.email && !s.phone && '—'}
                     </Td>
-                    <Td label="Rating">★ {Number(s.rating || 4).toFixed(1)}</Td>
                     <Td label="Purchases">
                       {(s.purchaseCount ?? 0) > 0 ? (
                         <Link
