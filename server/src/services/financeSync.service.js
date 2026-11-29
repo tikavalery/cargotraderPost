@@ -122,6 +122,16 @@ function purchaseAmount(p) {
   return Math.round(Number(p.purchaseValue) || 0);
 }
 
+/**
+ * Cost hits the month the purchase was saved.
+ * A scanned receipt often carries an older date (the form still keeps that
+ * purchase date). Booking the expense on that receipt date hides the cost
+ * from This Month, This Quarter, and YTD.
+ */
+function recordedPurchaseExpenseDate(p) {
+  return purchaseExpenseDate(p?.createdAt || p?.purchaseDate);
+}
+
 /** Cost basis for inventory added outside Purchases (warehouse / inventory add). */
 function itemCogsAmount(item) {
   const unit = Number(item.purchasePrice) || 0;
@@ -333,7 +343,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     activeLinkedIds.add(linkedId);
     const { doc } = buildUpsert(businessId, linkedId, {
       type: 'expense',
-      date: purchaseExpenseDate(p.purchaseDate || p.createdAt),
+      date: recordedPurchaseExpenseDate(p),
       description: `Purchase: ${p.itemName || 'Goods'}`,
       source: 'Purchases',
       category: 'Goods / COGS',
@@ -506,7 +516,7 @@ export async function bookPurchaseExpenses(businessId, purchases = []) {
     const linkedId = `purchase-${p.purchaseId}`;
     const { doc } = buildUpsert(businessId, linkedId, {
       type: 'expense',
-      date: purchaseExpenseDate(p.purchaseDate || p.createdAt),
+      date: recordedPurchaseExpenseDate(p),
       description: `Purchase: ${p.itemName || 'Goods'}`,
       source: 'Purchases',
       category: 'Goods / COGS',
