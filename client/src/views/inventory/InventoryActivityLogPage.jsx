@@ -130,7 +130,7 @@ function LinkedDesc({ log }) {
 
 export default function InventoryActivityLogPage() {
   const t = useT();
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
   const [facets, setFacets] = useState({ users: [], items: [] });
@@ -382,7 +382,7 @@ export default function InventoryActivityLogPage() {
       const ok = printActivityLogReport({
         rows,
         summary: res.data?.summary || summary,
-        businessName: user?.businessName || 'CargoTrader',
+        businessName: authUser?.businessName || 'CargoTrader',
         filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All movements'),
         sortLabel: t(sortText),
         title: 'Inbound / Outbound Log'
