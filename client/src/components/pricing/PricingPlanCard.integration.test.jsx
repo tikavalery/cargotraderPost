@@ -107,7 +107,8 @@ describe('PricingPlansPage Free plan card (integration)', () => {
     expect(card).toHaveTextContent('1 warehouse');
     expect(card).toHaveTextContent('1 shipment/year');
     expect(card).toHaveTextContent('1 store');
-    expect(card.querySelector('[data-feature="purchaseAiFill"]')).toHaveClass('muted');
+    expect(card.querySelector('[data-feature="purchaseAiFill"]')).not.toHaveClass('muted');
+    expect(card).toHaveTextContent('10/month');
     expect(within(card).getByRole('button', { name: 'Downgrade to Free' })).toBeEnabled();
   });
 

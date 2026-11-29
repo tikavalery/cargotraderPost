@@ -567,12 +567,18 @@ const fr = {
   'POS / Stores & Sales': 'POS / Magasins et ventes',
   'Users & Staff Accounts': 'Comptes utilisateurs et personnel',
   'AI Purchase Assistant': 'Assistant d’achat IA',
+  'AI Assistants': 'Assistants IA',
   'AI Assistants (Purchase & Expense)': 'Assistants IA (achats et dépenses)',
   'AI Expense Assistant': 'Assistant dépenses IA',
   'AI Purchase Assistant is available on Professional (6,000/month) and Professional Plus (20,000/month).':
     'L’assistant d’achat IA est disponible sur Professionnel (6 000/mois) et Professionnel Plus (20 000/mois).',
   'Professional Plus': 'Professionnel Plus',
   'Get started with core inventory tools': 'Démarrez avec les outils d’inventaire essentiels',
+  '100 inventory · 1 warehouse · 1 store · 10 AI/month':
+    '100 articles · 1 entrepôt · 1 magasin · 10 IA/mois',
+  'Upgrade to Professional (6,000 AI/month)': 'Passez à Professionnel (6 000 IA/mois)',
+  'Upgrade to Professional Plus (20,000 AI/month)': 'Passez à Professionnel Plus (20 000 IA/mois)',
+  'Upgrade to Enterprise for unlimited AI': 'Passez à Entreprise pour une IA illimitée',
   '3,000 inventory · 5 warehouses · 5 stores · 6,000 AI/month':
     '3 000 articles · 5 entrepôts · 5 magasins · 6 000 IA/mois',
   '10,000 inventory · 10 warehouses · 10 stores · 20,000 AI/month':
@@ -898,7 +904,35 @@ const fr = {
   'Last Month': 'Mois dernier',
   Income: 'Entrées',
   Refunds: 'Remboursements',
-  Synced: 'Synchronisé'
+  Synced: 'Synchronisé',
+
+  'Purchase Price (XAF)': 'Prix d’achat (XAF)',
+  'Target Price (XAF)': 'Prix cible (XAF)',
+  'Inventory Report': 'Rapport d’inventaire',
+  'Individual Items Inventory Report': 'Rapport d’inventaire des articles individuels',
+  'Warehouse Inventory — {name}': 'Inventaire de l’entrepôt — {name}',
+  'Store Inventory Report — {name}': 'Rapport d’inventaire du magasin — {name}',
+  Warehouse: 'Entrepôt',
+  Store: 'Magasin',
+  SKUs: 'SKU',
+  'Total units': 'Unités totales',
+  'Target value': 'Valeur cible',
+  'Purchase value': 'Valeur d’achat',
+  Item: 'Article',
+  Purchase: 'Achat',
+  Target: 'Cible',
+  'Inventory Labels': 'Étiquettes d’inventaire',
+  '{count} label with QR · CargoTrader': '{count} étiquette avec QR · CargoTrader',
+  '{count} labels with QR · CargoTrader': '{count} étiquettes avec QR · CargoTrader',
+  'No SKU': 'Aucun SKU',
+  'QR unavailable': 'QR indisponible',
+  'Qty {qty}': 'Qté {qty}',
+  Stored: 'Stocké',
+  'In Store': 'En magasin',
+  'On Ship': 'En expédition',
+  Sold: 'Vendu',
+  Returned: 'Retourné',
+  'Low Stock': 'Stock bas'
 };
 
 export default fr;

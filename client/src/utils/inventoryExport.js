@@ -1,11 +1,36 @@
 import QRCode from 'qrcode';
 import { formatXaf } from './format';
+import { categoryLabel } from '../constants/categories';
+import fr from '../i18n/fr';
+import { formatMessage, readStoredLang } from '../i18n/storage';
 import { itemPurchasePrice, itemTargetPrice } from '../theme/inventoryConstants';
 import { buildItemQrPayload } from './itemQr';
 
+function reportLang() {
+  return readStoredLang() === 'fr' ? 'fr' : 'en';
+}
+
+function reportLocale() {
+  return reportLang() === 'fr' ? 'fr-FR' : 'en-US';
+}
+
+/** Translate a report string with the language currently selected on the site. */
+function tr(key, vars) {
+  const source = key == null ? '' : String(key);
+  const translated = reportLang() === 'en' ? source : fr[source] ?? source;
+  return formatMessage(translated, vars);
+}
+
 function groupLabel(item) {
   const g = item?.group?.trim();
-  return g || '—';
+  return g ? tr(g) : tr('None');
+}
+
+function formatReportDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString(reportLocale());
 }
 
 function csvEscape(value) {
@@ -36,19 +61,19 @@ function stamp() {
 export function inventoryExportRows(items = [], { includeCost = true } = {}) {
   return items.map((item) => {
     const row = {
-      Name: item.name || '',
-      SKU: item.sku || '',
-      Category: item.category || '',
-      Group: groupLabel(item),
-      Qty: item.qty ?? 0,
-      Location: item.location || '',
-      Status: item.status || '',
-      'Target Price (XAF)': itemTargetPrice(item) || 0,
-      Purchased: item.purchaseDate || '',
-      Notes: item.notes || ''
+      [tr('Item Name')]: item.name || '',
+      [tr('SKU')]: item.sku || '',
+      [tr('Category')]: categoryLabel(item.category, tr) || '',
+      [tr('Group')]: groupLabel(item),
+      [tr('Qty')]: item.qty ?? 0,
+      [tr('Location')]: item.location || '',
+      [tr('Status')]: item.status ? tr(item.status) : '',
+      [tr('Target Price (XAF)')]: itemTargetPrice(item) || 0,
+      [tr('Purchased')]: formatReportDate(item.purchaseDate),
+      [tr('Notes')]: item.notes || ''
     };
     if (includeCost) {
-      row['Purchase Price (XAF)'] = itemPurchasePrice(item) || 0;
+      row[tr('Purchase Price (XAF)')] = itemPurchasePrice(item) || 0;
     }
     return row;
   });
@@ -74,7 +99,7 @@ function openPrintWindow(title, bodyHtml) {
   // Blob URL avoids blank tabs from window.open(..., 'noopener') where
   // document.write is blocked / the returned window is null.
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${reportLang()}">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
@@ -141,7 +166,7 @@ export async function printInventoryLabels(items = []) {
     items.map(async (item) => {
       const price = itemTargetPrice(item);
       const payload = buildItemQrPayload(item);
-      let qrHtml = `<div class="label-qr-missing">No SKU</div>`;
+      let qrHtml = `<div class="label-qr-missing">${escapeHtml(tr('No SKU'))}</div>`;
       if (payload) {
         try {
           const dataUrl = await QRCode.toDataURL(payload, {
@@ -151,19 +176,19 @@ export async function printInventoryLabels(items = []) {
           });
           qrHtml = `<img class="label-qr" src="${dataUrl}" alt="QR ${escapeHtml(item.sku || '')}" />`;
         } catch {
-          qrHtml = `<div class="label-qr-missing">QR unavailable</div>`;
+          qrHtml = `<div class="label-qr-missing">${escapeHtml(tr('QR unavailable'))}</div>`;
         }
       }
 
       return `<div class="label-card">
         ${qrHtml}
         <div class="label-body">
-          <div class="label-name">${escapeHtml(item.name || 'Item')}</div>
+          <div class="label-name">${escapeHtml(item.name || tr('Item'))}</div>
           <div class="label-sku">${escapeHtml(item.sku || '—')}</div>
           <div class="label-meta">
-            ${escapeHtml(item.category || '')}
+            ${escapeHtml(categoryLabel(item.category, tr) || '')}
             ${item.location ? ` · ${escapeHtml(item.location)}` : ''}
-            · Qty ${item.qty ?? 0}
+            · ${escapeHtml(tr('Qty {qty}', { qty: item.qty ?? 0 }))}
             ${price ? ` · ${escapeHtml(formatXaf(price))}` : ''}
           </div>
         </div>
@@ -171,16 +196,25 @@ export async function printInventoryLabels(items = []) {
     })
   );
 
+  const labelTitle = tr('Inventory Labels');
+  const labelCount = tr(
+    items.length === 1
+      ? '{count} label with QR · CargoTrader'
+      : '{count} labels with QR · CargoTrader',
+    { count: items.length }
+  );
+
   return openPrintWindow(
-    'Inventory Labels',
-    `<h1>Inventory Labels</h1>
-     <p class="sub">${items.length} label${items.length !== 1 ? 's' : ''} with QR · CargoTrader</p>
+    labelTitle,
+    `<h1>${escapeHtml(labelTitle)}</h1>
+     <p class="sub">${escapeHtml(labelCount)}</p>
      <div class="labels">${cards.join('')}</div>`
   );
 }
 
 /** Print a simple inventory summary report. */
 export function printInventoryReport(items = [], { includeCost = true, title = 'Inventory Report' } = {}) {
+  const heading = tr(title);
   const totalUnits = items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const totalValue = items.reduce((s, i) => s + (itemTargetPrice(i) || 0) * (Number(i.qty) || 0), 0);
   const totalCost = includeCost
@@ -192,7 +226,7 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
       const cells = [
         escapeHtml(item.name || ''),
         escapeHtml(item.sku || ''),
-        escapeHtml(item.category || ''),
+        escapeHtml(categoryLabel(item.category, tr) || ''),
         escapeHtml(groupLabel(item)),
         item.qty ?? 0,
         escapeHtml(item.location || '—')
@@ -204,31 +238,36 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
     .join('');
 
   const head = [
-    'Item',
-    'SKU',
-    'Category',
-    'Group',
-    'Qty',
-    'Location',
-    ...(includeCost ? ['Purchase'] : []),
-    'Target'
+    tr('Item'),
+    tr('SKU'),
+    tr('Category'),
+    tr('Group'),
+    tr('Qty'),
+    tr('Location'),
+    ...(includeCost ? [tr('Purchase')] : []),
+    tr('Target')
   ]
-    .map((h) => `<th>${h}</th>`)
+    .map((h) => `<th>${escapeHtml(h)}</th>`)
     .join('');
 
+  const colCount = (includeCost ? 8 : 7);
+  const generated = tr('Generated {when} · CargoTrader', {
+    when: new Date().toLocaleString(reportLocale())
+  });
+
   return openPrintWindow(
-    title,
-    `<h1>${escapeHtml(title)}</h1>
-     <p class="sub">Generated ${new Date().toLocaleString()} · CargoTrader</p>
+    heading,
+    `<h1>${escapeHtml(heading)}</h1>
+     <p class="sub">${escapeHtml(generated)}</p>
      <div class="kpi">
-       <div><strong>${items.length}</strong><span>SKUs</span></div>
-       <div><strong>${totalUnits}</strong><span>Total units</span></div>
-       <div><strong>${escapeHtml(formatXaf(totalValue))}</strong><span>Target value</span></div>
-       ${includeCost ? `<div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>Purchase value</span></div>` : ''}
+       <div><strong>${items.length}</strong><span>${escapeHtml(tr('SKUs'))}</span></div>
+       <div><strong>${totalUnits}</strong><span>${escapeHtml(tr('Total units'))}</span></div>
+       <div><strong>${escapeHtml(formatXaf(totalValue))}</strong><span>${escapeHtml(tr('Target value'))}</span></div>
+       ${includeCost ? `<div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>${escapeHtml(tr('Purchase value'))}</span></div>` : ''}
      </div>
      <table>
        <thead><tr>${head}</tr></thead>
-       <tbody>${rows || '<tr><td colspan="8">No items</td></tr>'}</tbody>
+       <tbody>${rows || `<tr><td colspan="${colCount}">${escapeHtml(tr('No items'))}</td></tr>`}</tbody>
      </table>`
   );
 }

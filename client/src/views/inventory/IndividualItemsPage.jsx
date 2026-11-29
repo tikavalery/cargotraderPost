@@ -144,7 +144,7 @@ export default function IndividualItemsPage() {
       }
       const ok = printInventoryReport(displayItems, {
         includeCost: canViewCost,
-        title: 'Individual Items Inventory Report'
+        title: t('Individual Items Inventory Report')
       });
       if (!ok) showToast('Allow pop-ups to print the inventory report');
       return;

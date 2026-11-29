@@ -56,7 +56,7 @@ describe('PlanStatusCard', () => {
     expect(screen.getByText('Your plan')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /Professional/i })).toBeInTheDocument();
     expect(screen.getByText(/Renews/i)).toBeInTheDocument();
-    expect(screen.getByText('AI Purchase Assistant')).toBeInTheDocument();
+    expect(screen.getByText('AI Assistants')).toBeInTheDocument();
     expect(screen.getByText(/1 \/ 6000/)).toBeInTheDocument();
     expect(screen.getByText(/5999 remaining this month/)).toBeInTheDocument();
   });

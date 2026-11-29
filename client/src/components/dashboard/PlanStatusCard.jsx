@@ -16,7 +16,7 @@ export default function PlanStatusCard() {
 
   const name = plan?.name || STATIC_PLANS[planId]?.name || 'Free';
   const status = isPastDue ? 'Past due' : plan?.isTrialing ? 'Trial' : plan?.status || 'active';
-  const hasAi = planId !== 'free' && !isPastDue && (aiLimit == null || aiLimit > 0);
+  const hasAi = !isPastDue && (aiLimit == null || aiLimit > 0);
 
   return (
     <section className="dash-card dash-plan-status" aria-label={t('Subscription plan')}>
@@ -49,7 +49,7 @@ export default function PlanStatusCard() {
         <div className={`dash-plan-ai${atAiLimit ? ' warn' : ''}`}>
           <div className="dash-plan-ai-label">
             <i className="fas fa-wand-magic-sparkles" aria-hidden />
-            <span>{t('AI Purchase Assistant')}</span>
+            <span>{t('AI Assistants')}</span>
           </div>
           {aiLimit == null ? (
             <strong>{t('Unlimited')}</strong>
@@ -64,20 +64,16 @@ export default function PlanStatusCard() {
           )}
           {atAiLimit && (
             <a href="#pricing-cards" className="dash-plan-ai-upgrade" onClick={scrollToPlanChoices}>
-              {planId === 'professional'
-                ? t('Upgrade to Professional Plus (20,000 AI/month)')
-                : t('Upgrade to Enterprise for unlimited AI')}
+              {planId === 'free'
+                ? t('Upgrade to Professional (6,000 AI/month)')
+                : planId === 'professional'
+                  ? t('Upgrade to Professional Plus (20,000 AI/month)')
+                  : t('Upgrade to Enterprise for unlimited AI')}
             </a>
           )}
         </div>
       )}
 
-      {!hasAi && !isPastDue && planId === 'free' && (
-        <p className="dash-plan-ai-hint">
-          {t('AI Purchase Assistant is available on Professional (6,000/month) and Professional Plus (20,000/month).')}{' '}
-          <a href="#pricing-cards" onClick={scrollToPlanChoices}>{t('View plans')}</a>
-        </p>
-      )}
     </section>
   );
 }

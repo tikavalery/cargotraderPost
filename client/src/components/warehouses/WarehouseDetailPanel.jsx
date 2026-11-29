@@ -143,7 +143,9 @@ export default function WarehouseDetailPanel({
       return;
     }
     const ok = printInventoryReport(stockRows, {
-      title: `Warehouse Inventory — ${wh?.name || 'Warehouse'}`
+      title: translate('Warehouse Inventory — {name}', {
+        name: wh?.name || translate('Warehouse')
+      })
     });
     if (!ok) showToast('Allow pop-ups to print the warehouse report');
   };

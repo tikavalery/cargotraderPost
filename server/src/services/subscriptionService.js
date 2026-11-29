@@ -465,11 +465,13 @@ export async function assertAiAnalysisAvailable(businessId) {
   const used = await getAiAnalysesThisMonth(businessId);
   if (used >= limit) {
     const upgradeHint =
-      planId === 'professional'
-        ? 'Upgrade to Professional Plus for 20,000 analyses/month.'
-        : planId === 'professional_plus'
-          ? 'Upgrade to Enterprise for unlimited AI.'
-          : 'Upgrade your plan for a higher AI limit.';
+      planId === 'free'
+        ? 'Upgrade to Professional for 6,000 analyses/month.'
+        : planId === 'professional'
+          ? 'Upgrade to Professional Plus for 20,000 analyses/month.'
+          : planId === 'professional_plus'
+            ? 'Upgrade to Enterprise for unlimited AI.'
+            : 'Upgrade your plan for a higher AI limit.';
     throw new ApiError(
       403,
       `You've used all ${limit.toLocaleString('en-US')} AI analyses this month. ${upgradeHint}`

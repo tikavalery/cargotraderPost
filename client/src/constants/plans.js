@@ -35,7 +35,7 @@ export const STATIC_PLANS = {
   free: {
     id: 'free',
     name: 'Free',
-    tagline: 'Get started with core inventory tools',
+    tagline: '100 inventory · 1 warehouse · 1 store · 10 AI/month',
     priceMonthly: 0,
     priceYearly: 0,
     popular: false,
@@ -45,7 +45,7 @@ export const STATIC_PLANS = {
       users: 2,
       shipmentsPerYear: 1,
       stores: 1,
-      aiAnalysesPerMonth: 0
+      aiAnalysesPerMonth: 10
     },
     features: {
       inventoryItems: '100 items',
@@ -54,7 +54,7 @@ export const STATIC_PLANS = {
       shipping: true,
       pos: true,
       staffAccounts: true,
-      purchaseAiFill: false
+      purchaseAiFill: true
     }
   },
   professional: {

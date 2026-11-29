@@ -13,7 +13,7 @@ const MAX_BYTES = 3 * 1024 * 1024;
 
 /**
  * Photo capture / upload for New Purchase.
- * AI Purchase Assistant is plan-gated: Professional (6,000/mo) / Plus (20,000/mo) / Enterprise (unlimited).
+ * AI Purchase Assistant shares the monthly AI quota: Free (10) / Professional (6,000) / Plus (20,000) / Enterprise (unlimited).
  */
 export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, onAnalysisApply }) {
   const inputRef = useRef(null);

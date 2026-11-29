@@ -118,7 +118,9 @@ export default function StoreInventoryPanel({
       return;
     }
     const ok = printInventoryReport(stockRows, {
-      title: `Store Inventory Report — ${store?.name || 'Store'}`
+      title: t('Store Inventory Report — {name}', {
+        name: store?.name || t('Store')
+      })
     });
     if (!ok) showToast('Allow pop-ups to print the store report');
   };

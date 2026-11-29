@@ -20,7 +20,7 @@ describe('PricingPlanCard — Free plan (unit)', () => {
 
     const card = screen.getByTestId('pricing-card-free');
     expect(within(card).getByRole('heading', { name: 'Free' })).toBeInTheDocument();
-    expect(within(card).getByText('Get started with core inventory tools')).toBeInTheDocument();
+    expect(within(card).getByText('100 inventory · 1 warehouse · 1 store · 10 AI/month')).toBeInTheDocument();
     expect(within(card).getByText('Free', { selector: '.pricing-amount' })).toBeInTheDocument();
     expect(within(card).getByText('Free forever')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Downgrade to Free' })).toBeEnabled();
@@ -45,11 +45,11 @@ describe('PricingPlanCard — Free plan (unit)', () => {
     expect(card).toHaveTextContent('1 store');
     expect(card).toHaveTextContent('Users & Staff Accounts');
     expect(card).toHaveTextContent('AI Assistants (Purchase & Expense)');
-    expect(card).toHaveTextContent('—');
+    expect(card).toHaveTextContent('10/month');
 
     const aiRow = card.querySelector('[data-feature="purchaseAiFill"]');
-    expect(aiRow).toHaveClass('muted');
-    expect(aiRow.querySelector('i')).toHaveClass('fa-minus');
+    expect(aiRow).not.toHaveClass('muted');
+    expect(aiRow.querySelector('i')).toHaveClass('fa-check');
   });
 
   it('marks included Free modules with check icons', () => {
@@ -57,7 +57,7 @@ describe('PricingPlanCard — Free plan (unit)', () => {
       <PricingPlanCard plan={freePlan} canManageStores buttonLabel="Downgrade to Free" />
     );
     const card = screen.getByTestId('pricing-card-free');
-    for (const key of ['inventoryItems', 'warehouses', 'purchases', 'shipping', 'pos', 'staffAccounts']) {
+    for (const key of ['inventoryItems', 'warehouses', 'purchases', 'shipping', 'pos', 'staffAccounts', 'purchaseAiFill']) {
       const row = card.querySelector(`[data-feature="${key}"]`);
       expect(row).not.toHaveClass('muted');
       expect(row.querySelector('i')).toHaveClass('fa-check');
@@ -116,7 +116,7 @@ describe('PricingPlanCard — Free plan (unit)', () => {
     );
     expect(featureDisplay(freePlan, FEATURE_ROWS.find((r) => r.key === 'pos'))).toBe('1 store');
     expect(featureDisplay(freePlan, FEATURE_ROWS.find((r) => r.key === 'purchaseAiFill'))).toBe(
-      '—'
+      '10/month'
     );
   });
 });
