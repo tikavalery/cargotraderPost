@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import { inventoryItemsApi } from '../../api';
+import { useAuth } from '../../context/AuthContext';
+import { printActivityLogReport } from '../../utils/activityLogExport';
 import { useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import TablePagination from '../../components/common/TablePagination';
@@ -128,12 +130,14 @@ function LinkedDesc({ log }) {
 
 export default function InventoryActivityLogPage() {
   const t = useT();
+  const { user } = useAuth();
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
   const [facets, setFacets] = useState({ users: [], items: [] });
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [error, setError] = useState(null);
   const [type, setType] = useState('all');
   const [locationKind, setLocationKind] = useState('all');
@@ -368,6 +372,29 @@ export default function InventoryActivityLogPage() {
     }
   };
 
+  const printReport = async () => {
+    setPrinting(true);
+    try {
+      const res = await inventoryItemsApi.activityLog({ ...query, all: 1, page: 1, limit: 500 });
+      const rows = res.data?.data || [];
+      if (!rows.length) return;
+      const sortText = SORTS.find((s) => s.id === sort)?.label || 'Newest first';
+      const ok = printActivityLogReport({
+        rows,
+        summary: res.data?.summary || summary,
+        businessName: user?.businessName || 'CargoTrader',
+        filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All movements'),
+        sortLabel: t(sortText),
+        title: 'Inbound / Outbound Log'
+      });
+      if (!ok) setError(t('Allow pop-ups to print the activity report'));
+    } catch (err) {
+      setError(err.response?.data?.message || t('Could not print the log'));
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   return (
     <AppShell searchPlaceholder={t('Search inventory…')}>
       <div className="content inv-scroll-layout inv-activity-page">
@@ -541,10 +568,21 @@ export default function InventoryActivityLogPage() {
                 </option>
               ))}
             </select>
-            <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} disabled={exporting || loading}>
-              <i className={`fas ${exporting ? 'fa-spinner fa-spin' : 'fa-download'}`} />
-              {t('Export')}
-            </button>
+            <div className="inv-activity-actions">
+              <button
+                type="button"
+                className="btn-ghost inv-activity-export"
+                onClick={printReport}
+                disabled={printing || exporting || loading}
+              >
+                <i className={`fas ${printing ? 'fa-spinner fa-spin' : 'fa-print'}`} />
+                {t('Print Report')}
+              </button>
+              <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} disabled={exporting || printing || loading}>
+                <i className={`fas ${exporting ? 'fa-spinner fa-spin' : 'fa-download'}`} />
+                {t('Export')}
+              </button>
+            </div>
           </div>
 
           {chips.length > 0 && (

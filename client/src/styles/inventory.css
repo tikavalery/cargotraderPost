@@ -2458,8 +2458,14 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
 .inv-activity-mini { min-width: 120px; }
 .inv-activity-grow { flex: 1 1 160px; min-width: 140px; }
 .inv-activity-qty { width: 96px; min-width: 96px; }
-.inv-activity-export {
+.inv-activity-actions {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.inv-activity-export {
   height: 32px;
   padding: 0 12px;
   display: inline-flex;
@@ -2536,7 +2542,7 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
   }
   .inv-activity-filters .filter-select,
   .inv-activity-mini { flex: 0 0 auto; }
-  .inv-activity-export { margin-left: 0; }
+  .inv-activity-actions { margin-left: 0; }
   .inv-activity-list .log-entry { gap: 10px; padding: 12px; }
 }
 
