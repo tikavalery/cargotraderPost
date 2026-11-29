@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ModalPortal from '../common/ModalPortal';
 
 const EMPTY = { name: '', address: '', city: '', country: '', email: '', phone: '', website: '' };
 
@@ -38,6 +39,7 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
   };
 
   return (
+    <ModalPortal>
     <div className="pur-modal-overlay open" onClick={onClose} role="presentation">
       <div className="pur-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="supplier-form-title">
         <div className="pur-modal-header">
@@ -137,5 +139,6 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }
