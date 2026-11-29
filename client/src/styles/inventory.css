@@ -2550,6 +2550,16 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
 .qs-page .qs-chrome .page-header {
   margin-bottom: 16px;
 }
+.qs-page .qs-filters {
+  margin: 0 0 16px;
+}
+.qs-page .qs-filters .inv-activity-chip-clear {
+  margin-left: auto;
+}
+.qs-page .qs-filters .inv-activity-chip-clear:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 
 @media (max-width: 640px) {
   .app-shell--quick-stats {

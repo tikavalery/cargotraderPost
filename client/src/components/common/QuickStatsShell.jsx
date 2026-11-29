@@ -51,7 +51,9 @@ export default function QuickStatsShell({
   sections = [],
   hint,
   navbarRight,
-  exportFilename
+  exportFilename,
+  toolbar = null,
+  reportNote = ''
 }) {
   const t = useT();
   const { showToast } = useToast();
@@ -74,6 +76,14 @@ export default function QuickStatsShell({
 
   const handleExport = () => {
     const rows = flattenSectionsForCsv(printableSections, t(title));
+    if (reportNote) {
+      rows.unshift({
+        section: t('Filters'),
+        label: t('Applied filters'),
+        value: reportNote,
+        note: ''
+      });
+    }
     if (!rows.length) {
       showToast(t('No stats to export'));
       return;
@@ -88,7 +98,8 @@ export default function QuickStatsShell({
   const handlePrint = () => {
     const ok = printQuickStats(printableSections, {
       title: t(title),
-      subtitle: subtitle || t('Generated {when} · CargoTrader', { when: new Date().toLocaleString() })
+      subtitle: [subtitle, reportNote].filter(Boolean).join(' · ')
+        || t('Generated {when} · CargoTrader', { when: new Date().toLocaleString() })
     });
     if (!ok) showToast(t('Allow pop-ups to print'));
     else showToast(t('Print dialog opened'), 'success');
@@ -147,6 +158,7 @@ export default function QuickStatsShell({
               </button>
             </div>
           </div>
+          {toolbar}
         </div>
 
         {loading ? (
