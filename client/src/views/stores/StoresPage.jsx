@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useToast } from '../../context/ToastContext';
@@ -31,6 +31,7 @@ export default function StoresPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editStore, setEditStore] = useState(null);
   const [saving, setSaving] = useState(false);
+  const navigate = useNavigate();
 
   const filtered = useMemo(() => filterStores(stores, search), [stores, search]);
   const businessName = user?.businessName || 'ThriftShip Cameroon';
@@ -60,10 +61,13 @@ export default function StoresPage() {
     setSaving(true);
     try {
       const res = await storesApi.create(form);
-      showToast(`Store added: ${res.data.data.name}`, 'success');
+      const created = res.data.data || {};
+      showToast(`Store added: ${created.name}`, 'success');
       setAddOpen(false);
       refetch();
       reloadUsage();
+      const id = created.storeId || created.id;
+      if (id) navigate(`/stores/${encodeURIComponent(id)}`);
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to add store');
     } finally {

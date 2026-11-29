@@ -20,6 +20,11 @@ export default function StoreCard({ store, onEdit, onDelete }) {
     navigate(`/stores/inventory?store=${encodeURIComponent(id)}`);
   };
 
+  const openDetails = () => {
+    if (!id) return;
+    navigate(`/stores/${encodeURIComponent(id)}`);
+  };
+
   return (
     <div className={`store-card${!store.active ? ' inactive' : ''}`}>
       <div className="store-card-header">
@@ -44,6 +49,9 @@ export default function StoreCard({ store, onEdit, onDelete }) {
             </button>
             <button type="button" className="btn-store-inventory" onClick={openInventory}>
               <i className="fas fa-boxes" /> Inventory
+            </button>
+            <button type="button" className="btn-store-inventory" onClick={openDetails}>
+              <i className="fas fa-id-card" /> Details
             </button>
           </div>
           <div className="store-actions">

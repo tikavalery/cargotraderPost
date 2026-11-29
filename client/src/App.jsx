@@ -20,6 +20,7 @@ import PosTerminalPage from './views/stores/PosTerminalPage';
 import TransactionsPage from './views/stores/TransactionsPage';
 import StoreInventoryPage from './views/stores/StoreInventoryPage';
 import StoresPage from './views/stores/StoresPage';
+import StoreDetailPage from './views/stores/StoreDetailPage';
 import StoresQuickStatsPage from './views/stores/StoresQuickStatsPage';
 import { PosStoreProvider } from './context/PosStoreContext';
 import FinanceDashboardPage from './views/finance/FinanceDashboardPage';
@@ -105,6 +106,7 @@ export default function App() {
             <Route path="/stores/inventory" element={<StoreInventoryPage />} />
             <Route path="/stores/transactions" element={<TransactionsPage />} />
             <Route path="/stores/quick-stats" element={<StoresQuickStatsPage />} />
+            <Route path="/stores/:storeId" element={<StoreDetailPage />} />
           </Route>
           <Route element={<PermissionRoute permission="manageSales" redirectTo="/stores" />}>
             <Route path="/stores/pos" element={<PosTerminalPage />} />

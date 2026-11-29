@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import ModalPortal from '../common/ModalPortal';
+
+const EMPTY_EMPLOYEE = { name: '', title: '', phone: '' };
 
 const EMPTY = {
   name: '',
@@ -6,8 +9,19 @@ const EMPTY = {
   city: '',
   manager: '',
   phone: '',
-  shelfTarget: 100
+  shelfTarget: 100,
+  employees: [{ ...EMPTY_EMPLOYEE }]
 };
+
+function employeesFromStore(store) {
+  const rows = Array.isArray(store?.employees) ? store.employees : [];
+  const cleaned = rows.map((row) => ({
+    name: row?.name || '',
+    title: row?.title || '',
+    phone: row?.phone || ''
+  }));
+  return cleaned.length ? cleaned : [{ ...EMPTY_EMPLOYEE }];
+}
 
 export default function AddEditStoreModal({ open, store, onClose, onSave, saving }) {
   const [form, setForm] = useState(EMPTY);
@@ -18,14 +32,15 @@ export default function AddEditStoreModal({ open, store, onClose, onSave, saving
     if (store) {
       setForm({
         name: store.name || '',
-        address: store.address?.split(',')[0]?.trim() || store.address || '',
+        address: store.streetAddress || store.address?.split(',')[0]?.trim() || store.address || '',
         city: store.city || '',
         manager: store.manager === '—' ? '' : store.manager || '',
         phone: store.phone || '',
-        shelfTarget: store.shelfTarget || 100
+        shelfTarget: store.shelfTarget || 100,
+        employees: employeesFromStore(store)
       });
     } else {
-      setForm(EMPTY);
+      setForm({ ...EMPTY, employees: [{ ...EMPTY_EMPLOYEE }] });
     }
   }, [open, store]);
 
@@ -40,8 +55,30 @@ export default function AddEditStoreModal({ open, store, onClose, onSave, saving
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  const updateEmployee = (index, key, value) => {
+    setForm((current) => ({
+      ...current,
+      employees: current.employees.map((row, i) => (i === index ? { ...row, [key]: value } : row))
+    }));
+  };
+
+  const addEmployee = () => {
+    setForm((current) => ({
+      ...current,
+      employees: [...current.employees, { ...EMPTY_EMPLOYEE }]
+    }));
+  };
+
+  const removeEmployee = (index) => {
+    setForm((current) => {
+      const next = current.employees.filter((_, i) => i !== index);
+      return { ...current, employees: next.length ? next : [{ ...EMPTY_EMPLOYEE }] };
+    });
+  };
+
   return (
-    <div className="wh-modal-overlay open" onClick={onClose} role="presentation">
+    <ModalPortal>
+    <div className="wh-modal-overlay store-form-overlay open" onClick={onClose} role="presentation">
       <div className="wh-modal wh-modal-lg" onClick={(e) => e.stopPropagation()} role="dialog">
         <div className="wh-modal-header">
           <div>
@@ -57,7 +94,10 @@ export default function AddEditStoreModal({ open, store, onClose, onSave, saving
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(form);
+            onSave({
+              ...form,
+              employees: form.employees.filter((row) => row.name.trim() || row.title.trim() || row.phone.trim())
+            });
           }}
         >
           <div className="wh-modal-body">
@@ -107,6 +147,50 @@ export default function AddEditStoreModal({ open, store, onClose, onSave, saving
                 <input className="form-input" value={form.phone} onChange={set('phone')} />
               </div>
             </div>
+            <div className="store-staff-block">
+              <div className="store-staff-head">
+                <label className="form-label">Employees</label>
+                <button type="button" className="store-staff-add" onClick={addEmployee}>
+                  <i className="fas fa-plus" /> Add employee
+                </button>
+              </div>
+              <div className="store-staff-list">
+                {form.employees.map((employee, index) => (
+                  <div className="store-staff-row" key={index}>
+                    <input
+                      className="form-input"
+                      placeholder="Name"
+                      value={employee.name}
+                      onChange={(e) => updateEmployee(index, 'name', e.target.value)}
+                      aria-label={`Employee ${index + 1} name`}
+                    />
+                    <input
+                      className="form-input"
+                      placeholder="Title"
+                      value={employee.title}
+                      onChange={(e) => updateEmployee(index, 'title', e.target.value)}
+                      aria-label={`Employee ${index + 1} title`}
+                    />
+                    <input
+                      className="form-input"
+                      placeholder="Phone"
+                      value={employee.phone}
+                      onChange={(e) => updateEmployee(index, 'phone', e.target.value)}
+                      aria-label={`Employee ${index + 1} phone`}
+                    />
+                    <button
+                      type="button"
+                      className="icon-action-btn danger"
+                      title="Remove employee"
+                      aria-label="Remove employee"
+                      onClick={() => removeEmployee(index)}
+                    >
+                      <i className="fas fa-times" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
           <div className="wh-modal-footer">
             <button type="button" className="btn-ghost" onClick={onClose} disabled={saving}>
@@ -127,5 +211,6 @@ export default function AddEditStoreModal({ open, store, onClose, onSave, saving
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

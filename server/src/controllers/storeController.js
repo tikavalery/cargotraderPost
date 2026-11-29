@@ -15,6 +15,7 @@ import {
   formatStoreLite,
   formatStoreListCard,
   nextStoreId,
+  normalizeStoreEmployees,
   realignStoreIdToCity
 } from '../utils/storeHelpers.js';
 import { reconcileStoreAssignments } from '../utils/inventoryLocationHelpers.js';
@@ -191,6 +192,7 @@ export const createStore = asyncHandler(async (req, res) => {
     manager: (req.body.manager || '').trim(),
     phone: (req.body.phone || '').trim(),
     shelfTarget: Math.max(Number(req.body.shelfTarget) || 100, 10),
+    employees: normalizeStoreEmployees(req.body.employees),
     active: req.body.active !== false
   });
 
@@ -206,6 +208,9 @@ export const updateStore = asyncHandler(async (req, res) => {
   });
   if (req.body.shelfTarget != null) {
     store.shelfTarget = Math.max(Number(req.body.shelfTarget), 10);
+  }
+  if (req.body.employees != null) {
+    store.employees = normalizeStoreEmployees(req.body.employees);
   }
   await realignStoreIdToCity(req.businessId, store);
   await store.save();

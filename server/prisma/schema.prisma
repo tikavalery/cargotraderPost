@@ -471,6 +471,7 @@ model Store {
   manager       String   @default("")
   phone         String   @default("")
   shelfTarget   Float    @default(100)
+  employees     Json     @default("[]")
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

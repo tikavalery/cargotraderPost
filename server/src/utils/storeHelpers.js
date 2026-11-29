@@ -168,6 +168,18 @@ export async function buildStoreCardsBatch(businessId, storeDocs) {
   );
 }
 
+export function normalizeStoreEmployees(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((row) => ({
+      name: String(row?.name || '').trim(),
+      title: String(row?.title || '').trim(),
+      phone: String(row?.phone || '').trim()
+    }))
+    .filter((row) => row.name || row.title || row.phone)
+    .slice(0, 40);
+}
+
 export function computeStockLevel(itemsCount, shelfTarget = 100) {
   const target = Math.max(Number(shelfTarget) || 100, 10);
   return Math.min(100, Math.round((itemsCount / target) * 100));
@@ -204,6 +216,8 @@ export function formatStoreCard(store, inventory, sales, registerOpen) {
     manager: store.manager || '—',
     phone: store.phone || '',
     shelfTarget: store.shelfTarget || 100,
+    streetAddress: store.address || '',
+    employees: normalizeStoreEmployees(store.employees),
     active: store.active !== false,
     lowStock: stockLevel < 25
   };
@@ -220,7 +234,12 @@ export function formatStoreListCard(store) {
     icon: plain.icon || '🏪',
     flag: flagForCity(plain.city),
     address: addressLine,
+    streetAddress: plain.address || '',
     city: plain.city || '',
+    manager: plain.manager || '',
+    phone: plain.phone || '',
+    shelfTarget: plain.shelfTarget || 100,
+    employees: normalizeStoreEmployees(plain.employees),
     status: plain.active !== false ? 'Closed' : 'Inactive',
     active: plain.active !== false
   };
