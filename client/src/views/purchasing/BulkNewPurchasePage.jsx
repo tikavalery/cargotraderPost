@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import BulkPurchaseReceiptSection from '../../components/purchasing/BulkPurchaseReceiptSection';
@@ -66,6 +66,7 @@ export default function BulkNewPurchasePage() {
   const [saving, setSaving] = useState(false);
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
   const [supplierSaving, setSupplierSaving] = useState(false);
+  const lineItemsRef = useRef(null);
 
   const totals = useMemo(() => {
     let units = 0;
@@ -117,6 +118,9 @@ export default function BulkNewPurchasePage() {
       const match = suppliers.find((s) => String(s.name || '').trim().toLowerCase() === hint);
       if (match) setSupplierId(match.supplierId);
     }
+    setTimeout(() => {
+      lineItemsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
   };
 
   const validate = () => {
@@ -307,7 +311,7 @@ export default function BulkNewPurchasePage() {
           </div>
         </div>
 
-        <div className="form-card" style={{ marginTop: 14 }}>
+        <div className="form-card" ref={lineItemsRef} style={{ marginTop: 14, scrollMarginTop: 12 }}>
           <div className="form-card-header">
             <div className="form-card-title">
               <i className="fas fa-list" /> 2. Line items
