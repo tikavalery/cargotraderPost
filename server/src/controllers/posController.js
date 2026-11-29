@@ -29,11 +29,13 @@ import {
 } from '../utils/salesReturnHelpers.js';
 import { assertClerkStoreAccess, clerkStoreFilter } from '../utils/clerkScope.js';
 import { reconcileStoreAssignments } from '../utils/inventoryLocationHelpers.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 
 export const getStoreProductsHandler = asyncHandler(async (req, res) => {
   const storeId = clerkStoreFilter(req, req.params.storeId);
   assertClerkStoreAccess(req, storeId);
   await reconcileStoreAssignments(req.businessId);
+  await repairCanonicalCategories(req.businessId);
   const products = await getStoreProducts(req.businessId, storeId, {
     category: req.query.category,
     search: req.query.search,

@@ -26,13 +26,20 @@ export default function SocialAuthButtons({
         if (configured && id) {
           setClientId(id);
           setConfigHint('');
-        } else {
-          setClientId('');
-          setConfigHint(hint || 'Google sign-in is not configured on the server.');
+          return;
         }
+        setClientId('');
+        const problem = String(hint || '');
+        if (/client secret|format is invalid/i.test(problem)) {
+          setConfigHint(problem);
+          return;
+        }
+        // No client ID is optional. Email sign-in does not need Google.
+        setConfigHint('');
       })
       .catch(() => {
         if (!cancelled) {
+          setClientId('');
           setConfigHint('Cannot reach the API. Start the server and try again.');
         }
       })
@@ -67,6 +74,8 @@ export default function SocialAuthButtons({
     }
   };
 
+  if (!configLoading && !clientId && !configHint) return null;
+
   return (
     <>
       <div className="or-divider">
@@ -79,15 +88,9 @@ export default function SocialAuthButtons({
         </p>
       )}
 
-      {!configLoading && !clientId && (
+      {!configLoading && !clientId && configHint && (
         <div className="auth-google-hint">
-          <p style={{ margin: '0 0 8px' }}>{configHint}</p>
-          <p style={{ margin: 0, fontSize: 12 }}>
-            In Google Cloud Console, create an <strong>OAuth 2.0 Client ID</strong> (Web application),
-            add your app origins (e.g. <code>http://localhost:5173</code> and your Vercel HTTPS URL)
-            under Authorized JavaScript origins, set <code>GOOGLE_CLIENT_ID</code> on the Railway API
-            service Variables, and redeploy.
-          </p>
+          <p style={{ margin: 0 }}>{configHint}</p>
         </div>
       )}
 

@@ -6,7 +6,8 @@ export {
   categoryGroupName,
   categoryPrefix,
   categoryMeta,
-  isValidCategory
+  isValidCategory,
+  normalizeCategory
 } from './categories.js';
 
 export function syncItemPricing(data) {

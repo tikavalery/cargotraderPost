@@ -4,8 +4,11 @@ import PurchaseStatusBadge from '../inventory/StatusBadge';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { FLAGS } from '../../utils/countryFlags';
 import Td from '../common/Td';
+import { useT } from '../../i18n/LanguageContext';
+import { categoryLabel } from '../../constants/categories';
 
 export default function PurchaseTableRow({ purchase, selected, onToggle, onClick }) {
+  const t = useT();
   const id = purchase.selectId || purchase.id;
   const supplier = purchase.supplier;
   const supplierId = supplier?.supplierId || purchase.supplierId;
@@ -33,7 +36,7 @@ export default function PurchaseTableRow({ purchase, selected, onToggle, onClick
         {purchase.itemName}
       </Td>
       <Td label="SKU" className="pur-sku-cell">{purchase.sku || '—'}</Td>
-      <Td label="Category">{purchase.category}</Td>
+      <Td label="Category">{categoryLabel(purchase.category, t) || '—'}</Td>
       <Td label="Supplier" onClick={(e) => e.stopPropagation()}>
         {supplierId && supplierName ? (
           <Link

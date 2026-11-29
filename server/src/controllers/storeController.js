@@ -18,6 +18,8 @@ import {
   realignStoreIdToCity
 } from '../utils/storeHelpers.js';
 import { reconcileStoreAssignments } from '../utils/inventoryLocationHelpers.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { normalizeCategory } from '../constants/categories.js';
 import { reassignUserStoreIds } from '../utils/userBusinessQuery.js';
 
 export const listStores = asyncHandler(async (req, res) => {
@@ -81,6 +83,7 @@ export const getStore = asyncHandler(async (req, res) => {
 });
 
 export const getStoreInventory = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const storeId = req.params.storeId;
   assertClerkStoreAccess(req, storeId);
   await reconcileStoreAssignments(req.businessId);
@@ -91,7 +94,7 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
 
   const { items, summary } = await getStoreInventoryItems(req.businessId, storeId, {
-    category: req.query.category,
+    category: normalizeCategory(req.query.category) || undefined,
     search: req.query.search,
     inStockOnly: req.query.inStockOnly !== '0'
   });

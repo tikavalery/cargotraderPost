@@ -11,6 +11,7 @@ import { purchasesApi, suppliersApi } from '../../api';
 import { resolvePhotosForSave } from '../../utils/cloudinaryUpload';
 import { useInventoryMeta } from '../../hooks/useInventory';
 import { buildPurchaseNotes } from '../../utils/purchaseAi';
+import { normalizeCategory } from '../../constants/categories';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -59,7 +60,7 @@ export default function NewPurchasePage() {
     setForm({
       itemName: purchase.itemName || '',
       sku: purchase.sku || '',
-      category: purchase.category || 'Clothes',
+      category: normalizeCategory(purchase.category, 'Clothes'),
       group: purchase.group || '',
       condition: purchase.condition || '',
       quantity: purchase.quantity ?? 1,

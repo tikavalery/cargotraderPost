@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
+import { normalizeCategory } from '../../constants/categories';
 import { useT } from '../../i18n/LanguageContext';
 
 const EMPTY = {
@@ -25,7 +26,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
       setForm({
         name: item.name || '',
         sku: item.sku || '',
-        category: item.category || 'Clothes',
+        category: normalizeCategory(item.category, 'Clothes'),
         qty: item.qty ?? 1,
         location: item.location || warehouseName || '',
         purchasePrice: item.purchasePrice || '',
@@ -84,7 +85,10 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
             <div className="form-grid-2">
               <div>
                 <label className="form-label">SKU</label>
-                <input className="form-input" value={form.sku} onChange={set('sku')} />
+                <input className="form-input" value={form.sku} onChange={set('sku')} placeholder={t('Leave blank to auto-generate a unique SKU')} />
+                <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
+                  {t('Each item needs a unique SKU.')}
+                </p>
               </div>
               <div>
                 <label className="form-label">Category</label>

@@ -7,6 +7,7 @@ import { useStoreInventory } from '../../hooks/useStoreInventory';
 import { useStoreLogs } from '../../hooks/useStoreLogs';
 import { useToast } from '../../context/ToastContext';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
+import { categoryLabel } from '../../constants/categories';
 import {
   exportInventoryCsv,
   printInventoryLabels,
@@ -255,7 +256,7 @@ export default function StoreInventoryPanel({
                   onChange={(e) => setCategory(e.target.value)}
                   aria-label="All Categories"
                 >
-                  <option value="">All Categories</option>
+                  <option value="">{t('All Categories')}</option>
                   <CategorySelectOptions />
                 </select>
                 <span className="stock-view-hint store-inv-hint">Sellable stock at {store.name}</span>
@@ -438,7 +439,7 @@ export default function StoreInventoryPanel({
                         {row.sku}
                       </Td>
                       <Td label="Category">
-                        <span className="cat-chip">{row.category}</span>
+                        <span className="cat-chip">{categoryLabel(row.category, t) || '—'}</span>
                       </Td>
                       <Td label="Qty">{row.qty}</Td>
                       <Td label="Purchase Price" className="val-cell">

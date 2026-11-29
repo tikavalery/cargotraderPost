@@ -4,8 +4,11 @@ import { FLAGS } from '../../utils/countryFlags';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PhotoThumbnail from '../inventory/PhotoThumbnail';
+import { useT } from '../../i18n/LanguageContext';
+import { categoryLabel } from '../../constants/categories';
 
 export default function PurchaseDetailCard({ purchase }) {
+  const t = useT();
   const [mainPhoto, setMainPhoto] = useState(0);
   if (!purchase) return null;
 
@@ -114,7 +117,7 @@ export default function PurchaseDetailCard({ purchase }) {
             </div>
 
             <div className="at-detail-field-grid">
-              <Field label="Category" value={purchase.category} />
+              <Field label="Category" value={categoryLabel(purchase.category, t) || '—'} />
               <Field label="SKU" value={purchase.sku || '—'} />
               <Field label="Quantity" value={`${purchase.quantity} units`} />
               <Field label="Location" value={purchase.location || '—'} />

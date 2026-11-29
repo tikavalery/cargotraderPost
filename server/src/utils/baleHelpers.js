@@ -1,15 +1,8 @@
-import { categoryMeta, syncItemPricing } from '../constants/inventory.js';
+import { categoryMeta, categoryPrefix, normalizeCategory, syncItemPricing } from '../constants/inventory.js';
 import Item from '../models/Item.js';
 import Bale from '../models/Bale.js';
 import { locationLabelForStore } from './posHelpers.js';
-
-export const CAT_PREFIX = {
-  Clothes: 'CLT',
-  Shoes: 'SHO',
-  Electronics: 'ELC',
-  Bags: 'BAG',
-  Accessories: 'ACC'
-};
+import { claimUniqueItemSku, skuEqualsFilter } from './uniqueItemSku.js';
 
 export function baleItemQty(bi) {
   const q = parseInt(bi?.qty, 10);
@@ -104,7 +97,7 @@ export function recalcBale(bale) {
 }
 
 export function generateBaleSku(category, existingBales = []) {
-  const prefix = CAT_PREFIX[category] || 'GEN';
+  const prefix = categoryPrefix(normalizeCategory(category, 'Clothes'));
   const count =
     existingBales.filter((b) => b.sku && b.sku.startsWith(`${prefix}-`)).length + 1;
   return `${prefix}-BALE-${String(count).padStart(3, '0')}`;
@@ -194,7 +187,7 @@ export async function unpackBaleToStore({ businessId, bale, store, userId, sessi
 
     const findQ = Item.findOne({
       business: businessId,
-      sku: shelfSku,
+      sku: skuEqualsFilter(shelfSku),
       status: { $ne: 'Sold' },
       $or: [{ bale: null }, { bale: { $exists: false } }]
     });
@@ -221,7 +214,7 @@ export async function unpackBaleToStore({ businessId, bale, store, userId, sessi
         business: businessId,
         itemId: await nextShelfItemId(businessId, session),
         name: line.name,
-        sku: shelfSku,
+        sku: await claimUniqueItemSku(businessId, shelfSku, { onConflict: 'suffix' }),
         category: line.category,
         qty: moveQty,
         reorder: 5,

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { itemGroupLabel, UNGROUPED_FILTER } from '../../hooks/useInventory';
 import { useSyncedSearch } from '../../context/SearchContext';
 import { CategoryFilterOptions, itemPurchasePrice, itemTargetPrice } from '../../theme/inventoryConstants';
+import { categoryLabel } from '../../constants/categories';
 import { formatXaf } from '../../utils/format';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useWarehouseWorker } from '../../context/WarehouseWorkerContext';
@@ -350,6 +351,7 @@ export default function ItemsTable({
                 {!loading &&
                   items.map((item) => {
                     const isSelected = selected.has(item._id);
+                    const sku = String(item.sku ?? '').trim();
                     return (
                       <tr
                         key={item._id}
@@ -375,9 +377,9 @@ export default function ItemsTable({
                           <div className="item-name" title={item.name}>{item.name}</div>
                         </Td>
                         <Td label="SKU">
-                          <span className="item-sku" title={item.sku}>{item.sku}</span>
+                          <span className="item-sku" title={sku}>{sku || '—'}</span>
                         </Td>
-                        <Td label="Category" title={item.category}>{item.category}</Td>
+                        <Td label="Category" title={categoryLabel(item.category, t)}>{categoryLabel(item.category, t) || '—'}</Td>
                         <Td label="Group">
                           <span
                             className={`inv-group-label${item.group?.trim() ? '' : ' inv-group-label--empty'}`}

@@ -23,6 +23,7 @@ export const CATEGORY_GROUPS = [
   {
     label: 'Electronics',
     categories: [
+      'Electronics',
       'Mobile Phones',
       'Tablets',
       'Computers & Laptops',
@@ -130,6 +131,23 @@ export function categoryMeta(category) {
   return { icon: gm.icon, color: gm.color, prefix: categoryPrefix(category) };
 }
 
+/** Older names stored on items, purchases, and grouped lines. */
+const CATEGORY_ALIASES = {
+  bags: 'Bags & Luggage',
+  clothing: 'Clothes',
+  footwear: 'Shoes',
+  'bags + other': 'Bags & Luggage'
+};
+
+/** Return the shared category name used in every module. */
+export function normalizeCategory(value, fallback = '') {
+  const raw = String(value ?? '').trim();
+  if (!raw) return fallback;
+  const exact = INVENTORY_CATEGORIES.find((c) => c.toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
+  return CATEGORY_ALIASES[raw.toLowerCase()] || raw;
+}
+
 export function isValidCategory(value) {
-  return INVENTORY_CATEGORIES.includes(value);
+  return INVENTORY_CATEGORIES.includes(normalizeCategory(value));
 }

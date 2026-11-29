@@ -59,7 +59,7 @@ export default function PurchaseForm({
               <label className="form-label">SKU</label>
               <input
                 className="form-input"
-                placeholder="Auto-generated if empty"
+                placeholder={t('Leave blank to auto-generate a unique SKU')}
                 value={form.sku}
                 onChange={set('sku')}
               />

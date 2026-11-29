@@ -22,6 +22,8 @@ import {
   sheetPayloadFromWorksheet
 } from '../utils/landedCostSheet.js';
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { normalizeCategory } from '../constants/categories.js';
 import {
   getShipmentTracking,
   maybeRegisterTracking,
@@ -96,6 +98,7 @@ export const getShipment = asyncHandler(async (req, res) => {
 });
 
 export const listShipmentItems = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   let data = await getShipmentItems(req.businessId, doc);
 
@@ -105,9 +108,9 @@ export const listShipmentItems = asyncHandler(async (req, res) => {
     0
   );
 
-  const category = String(req.query.category || '').trim();
+  const category = normalizeCategory(req.query.category);
   const search = String(req.query.search || '').trim().toLowerCase();
-  if (category) data = data.filter((r) => r.category === category);
+  if (category) data = data.filter((r) => normalizeCategory(r.category) === category);
   if (search) {
     data = data.filter(
       (r) =>

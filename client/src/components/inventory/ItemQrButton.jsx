@@ -10,7 +10,7 @@ export default function ItemQrButton({
 }) {
   if (!onShowQr || !record) return null;
   const qrRecord = toQrRecord(record, { type, subtitle });
-  if (!qrRecord.sku) return null;
+  if (!qrRecord.sku && !qrRecord.itemId) return null;
 
   const className = variant === 'link' ? 'inv-qr-link' : 'inv-qr-btn';
 

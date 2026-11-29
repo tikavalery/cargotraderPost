@@ -34,6 +34,9 @@ import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 import { canViewCost } from '../utils/costRedaction.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
+import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { normalizeCategory } from '../constants/categories.js';
 
 async function rememberInventoryGroup(businessId, groupName) {
   const name = normalizeGroup(groupName);
@@ -57,7 +60,7 @@ function looseFilter(businessId, query = {}) {
   if (!includeZero) {
     filter.qty = { $gt: 0 };
   }
-  if (query.category) filter.category = query.category;
+  if (query.category) filter.category = normalizeCategory(query.category);
   if (query.location) {
     const q = query.location.trim();
     filter.location = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -137,6 +140,7 @@ function applyGroupFilter(filter, groupQuery) {
 }
 
 export const listLoose = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const filter = looseFilter(req.businessId, req.query);
 
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
@@ -200,6 +204,11 @@ export const listLoose = asyncHandler(async (req, res) => {
       return { ...item, shipmentId: shp.shipmentId || item.shipmentId };
     });
   }
+
+  data = data.map((item) => ({
+    ...item,
+    sku: normalizeSku(item.sku)
+  }));
 
   res.json({
     ok: true,
@@ -646,6 +655,7 @@ export const getLooseOne = asyncHandler(async (req, res) => {
 
   const data = doc.toObject();
   data.id = data.itemId || String(data._id);
+  data.sku = normalizeSku(data.sku);
   if (supplier) {
     data.supplier = { id: String(supplier._id), name: supplier.name, country: supplier.country };
   }
@@ -656,7 +666,11 @@ export const getLooseOne = asyncHandler(async (req, res) => {
 export const createLoose = asyncHandler(async (req, res) => {
   await enforceInventoryItemLimit(req.businessId, Item);
   const body = { ...req.body, business: req.businessId, createdBy: req.userDoc._id };
-  if (!body.sku) body.sku = `SKU-${Date.now()}`;
+  const typedSku = normalizeSku(body.sku);
+  body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
+    onConflict: typedSku ? 'reject' : 'suffix'
+  });
+  body.category = normalizeCategory(body.category, 'Clothes');
   if (!body.itemId) body.itemId = await nextItemId(req.businessId);
   if (!body.status) body.status = 'Stored';
   if (!body.purchaseDate) body.purchaseDate = new Date().toISOString().slice(0, 10);
@@ -697,6 +711,15 @@ export const updateLoose = asyncHandler(async (req, res) => {
   if (body.photos) {
     body.photos = await ensureCloudPhotos(body.photos, { businessId: req.businessId });
   }
+  if ('sku' in body) {
+    const typedSku = normalizeSku(body.sku);
+    if (!typedSku) throw new ApiError(400, 'SKU is required');
+    body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
+      excludeId: existing._id,
+      onConflict: 'reject'
+    });
+  }
+  if ('category' in body) body.category = normalizeCategory(body.category, existing.category || 'Clothes');
   if ('group' in body) body.group = normalizeGroup(body.group);
   if (body.group) await rememberInventoryGroup(req.businessId, body.group);
   if (body.category) applyCategoryDefaults(body);
@@ -798,6 +821,16 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
   // Purchase cost stays on Purchases → Finance; never bulk-edit from inventory.
   delete updates.purchasePrice;
   delete updates.purchaseValue;
+  if ('sku' in updates) {
+    if (ids.length !== 1) throw new ApiError(400, 'Each item needs its own SKU');
+    const typedSku = normalizeSku(updates.sku);
+    if (!typedSku) throw new ApiError(400, 'SKU is required');
+    updates.sku = await claimUniqueItemSku(req.businessId, typedSku, {
+      excludeId: ids[0],
+      onConflict: 'reject'
+    });
+  }
+  if ('category' in updates) updates.category = normalizeCategory(updates.category, 'Clothes');
   if ('group' in updates) updates.group = normalizeGroup(updates.group);
   if (updates.category) applyCategoryDefaults(updates);
 

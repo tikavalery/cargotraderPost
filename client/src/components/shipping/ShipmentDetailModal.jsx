@@ -9,6 +9,8 @@ import { useStores } from '../../hooks/useStores';
 import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
+import { categoryLabel } from '../../constants/categories';
+import { useT } from '../../i18n/LanguageContext';
 import ItemPhotoCell from '../inventory/ItemPhotoCell';
 import ViewItemModal from '../inventory/modals/ViewItemModal';
 import Td from '../common/Td';
@@ -31,6 +33,7 @@ export default function ShipmentDetailModal({
   canViewCost = true,
   showToast
 }) {
+  const t = useT();
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [goodsCostXaf, setGoodsCostXaf] = useState(0);
@@ -333,9 +336,9 @@ export default function ShipmentDetailModal({
                 className="stock-filter ship-detail-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                aria-label="All Categories"
+                aria-label={t('All Categories')}
               >
-                <option value="">All Categories</option>
+                <option value="">{t('All Categories')}</option>
                 <CategorySelectOptions />
               </select>
               <span className="stock-view-hint ship-detail-hint">Cargo items on this shipment</span>
@@ -522,7 +525,7 @@ export default function ShipmentDetailModal({
                               </Td>
                               <Td label="Item Name" className="item-name wh-stock-name-cell">{row.name}</Td>
                               <Td label="SKU" className="sku-code">{row.sku}</Td>
-                              <Td label="Category"><span className="cat-chip">{row.category}</span></Td>
+                              <Td label="Category"><span className="cat-chip">{categoryLabel(row.category, t) || '—'}</span></Td>
                               <Td label="Qty">{row.qty}</Td>
                               {canViewCost && <Td label="Purchase Price" className="val-cell">{formatXaf(row.purchasePrice)}</Td>}
                               {canViewCost && <Td label="Target Price" className="val-cell">{formatXaf(row.targetPrice)}</Td>}

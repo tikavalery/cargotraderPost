@@ -18,6 +18,9 @@ import {
   recalcBale,
   returnedBaleItems
 } from '../utils/baleHelpers.js';
+import { claimUniqueItemSku, skuEqualsFilter } from '../utils/uniqueItemSku.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { normalizeCategory } from '../constants/categories.js';
 import { attachWarehouseFromLocation } from '../utils/warehouseHelpers.js';
 import { findStore } from '../utils/storeHelpers.js';
 import { unpackBaleToStore } from '../utils/baleHelpers.js';
@@ -37,6 +40,7 @@ function formatBale(doc) {
 }
 
 export const listBales = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const filter = baleListQuery(req.businessId, req.query);
   const all = await Bale.find(filter).select('-items').sort({ name: 1 }).limit(500).lean();
   const filtered = all.map((b) => {
@@ -62,7 +66,7 @@ export const createBale = asyncHandler(async (req, res) => {
   if (!name?.trim()) throw new ApiError(400, 'Name is required');
 
   const existing = await Bale.find({ business: req.businessId });
-  const cat = category || 'Clothes';
+  const cat = normalizeCategory(category, 'Clothes');
   const doc = {
     business: req.businessId,
     baleId: await nextBaleHumanId(Bale, req.businessId),
@@ -197,7 +201,7 @@ export const removeBaleItemToStock = asyncHandler(async (req, res) => {
 
     let stock = await Item.findOne({
       business: req.businessId,
-      sku,
+      sku: skuEqualsFilter(sku),
       name: line.name,
       category: line.category,
       status: { $ne: 'Sold' },
@@ -214,7 +218,7 @@ export const removeBaleItemToStock = asyncHandler(async (req, res) => {
       const itemData = {
         business: req.businessId,
         name: line.name,
-        sku,
+        sku: await claimUniqueItemSku(req.businessId, sku, { onConflict: 'suffix' }),
         category: line.category,
         qty: moveQty,
         reorder: 5,
@@ -277,7 +281,7 @@ export const bulkRemoveBaleItemsToStock = asyncHandler(async (req, res) => {
       const sku = baleItemStockSku(line) || `${bale.sku}-${line.id}`;
       let stock = await Item.findOne({
         business: req.businessId,
-        sku,
+        sku: skuEqualsFilter(sku),
         name: line.name,
         status: { $ne: 'Sold' }
       }).session(session);
@@ -290,7 +294,7 @@ export const bulkRemoveBaleItemsToStock = asyncHandler(async (req, res) => {
         const itemData = {
           business: req.businessId,
           name: line.name,
-          sku,
+          sku: await claimUniqueItemSku(req.businessId, sku, { onConflict: 'suffix' }),
           category: line.category,
           qty: moveQty,
           location: bale.location,

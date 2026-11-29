@@ -1,4 +1,6 @@
 import { categoryMeta } from '../../../theme/inventoryConstants';
+import { categoryLabel } from '../../../constants/categories';
+import { useT } from '../../../i18n/LanguageContext';
 import { statusBadgeClass } from '../../../utils/itemDetail';
 import ItemQrDetailBlock from '../ItemQrDetailBlock';
 import ItemDetailStats from './ItemDetailStats';
@@ -7,8 +9,10 @@ import ItemDetailFieldGrid from './ItemDetailFieldGrid';
 import ItemDetailHeader from './ItemDetailHeader';
 
 export default function ItemDetailCard({ item, suppliers = [], onShowQr, hideHeader = false }) {
+  const t = useT();
   if (!item) return null;
   const meta = categoryMeta(item.category);
+  const label = categoryLabel(item.category, t);
 
   return (
     <div className="at-detail-card">
@@ -32,7 +36,7 @@ export default function ItemDetailCard({ item, suppliers = [], onShowQr, hideHea
               </span>
               <span>
                 <i className="fas fa-folder" />
-                {item.category || '—'}
+                {label || '—'}
               </span>
             </div>
 
@@ -49,7 +53,7 @@ export default function ItemDetailCard({ item, suppliers = [], onShowQr, hideHea
               {item.category && (
                 <span className="at-detail-category-chip">
                   <i className={`fas ${meta.icon}`} />
-                  {item.category}
+                  {label}
                 </span>
               )}
               {item.status && (

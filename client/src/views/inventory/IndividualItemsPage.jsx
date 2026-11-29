@@ -23,6 +23,7 @@ import { useInventoryQr } from '../../hooks/useInventoryQr';
 import { useInventoryScanHandlers } from '../../hooks/useInventoryScanHandlers';
 import { filterItemsForScan } from '../../utils/scanFilter';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useT } from '../../i18n/LanguageContext';
 import ClerkStoreNotice from '../../components/ClerkStoreNotice';
 import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
@@ -31,6 +32,7 @@ import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 
 export default function IndividualItemsPage() {
   const { inventoryReadOnly, canViewCost } = usePermissions();
+  const t = useT();
   const warehouseCtx = useWarehouseWorker();
   const activeWarehouseId =
     warehouseCtx?.isWarehouseWorker && warehouseCtx?.warehouseId ? warehouseCtx.warehouseId : '';
@@ -223,7 +225,7 @@ export default function IndividualItemsPage() {
       emitInventoryChanged();
       await refreshAll();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Save failed');
+      showToast(t(err.response?.data?.message || 'Save failed'));
       throw err;
     }
   };

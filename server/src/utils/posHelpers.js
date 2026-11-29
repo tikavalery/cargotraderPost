@@ -1,6 +1,7 @@
 import Item from '../models/Item.js';
 import PosTransaction from '../models/PosTransaction.js';
 import Store from '../models/Store.js';
+import { normalizeCategory } from '../constants/categories.js';
 
 export const STORE_LOCATION_MAP = {
   'store-yde': ['Yaoundé', 'Yaoundé Hub', 'Yde', 'yde'],
@@ -9,19 +10,11 @@ export const STORE_LOCATION_MAP = {
   'store-kri': ['Kribi', 'kri']
 };
 
-export const CATEGORY_LABELS = {
-  Clothes: 'CLOTHES',
-  Shoes: 'SHOES',
-  Electronics: 'ELECTRONICS',
-  Bags: 'BAGS',
-  Accessories: 'ACCESSORIES'
-};
-
 export const FALLBACK_PRODUCTS = [
   { productId: 'fb-1', sku: 'CLT-1042', name: 'Vintage Denim Jacket', category: 'Clothes', price: 12000, qty: 8, icon: 'fa-vest', color: '#E85D26' },
   { productId: 'fb-2', sku: 'SHO-0887', name: 'Nike AF1 Sneakers', category: 'Shoes', price: 28000, qty: 4, icon: 'fa-shoe-prints', color: '#1A3C5E' },
   { productId: 'fb-3', sku: 'ELC-0588', name: 'Samsung Phone A52', category: 'Electronics', price: 95000, qty: 2, icon: 'fa-mobile-alt', color: '#27AE60' },
-  { productId: 'fb-4', sku: 'BAG-0312', name: 'Leather Tote Bag', category: 'Bags', price: 18500, qty: 5, icon: 'fa-shopping-bag', color: '#9B59B6' },
+  { productId: 'fb-4', sku: 'BAG-0312', name: 'Leather Tote Bag', category: 'Bags & Luggage', price: 18500, qty: 5, icon: 'fa-shopping-bag', color: '#9B59B6' },
   { productId: 'fb-5', sku: 'ELC-3301', name: 'Wireless Earbuds', category: 'Electronics', price: 22000, qty: 6, icon: 'fa-headphones', color: '#27AE60' },
   { productId: 'fb-6', sku: 'CLT-0777', name: 'Dashiki Print Top', category: 'Clothes', price: 7500, qty: 15, icon: 'fa-tshirt', color: '#E85D26' },
   { productId: 'fb-7', sku: 'SHO-0444', name: 'Nike Air Max', category: 'Shoes', price: 2500, qty: 1, icon: 'fa-shoe-prints', color: '#1A3C5E' }
@@ -173,8 +166,8 @@ export function mapItemToProduct(item) {
     itemId: item.itemId,
     sku: item.sku,
     name: item.name,
-    category: item.category || 'Clothes',
-    catLabel: CATEGORY_LABELS[item.category] || String(item.category || 'ITEM').toUpperCase(),
+    category: normalizeCategory(item.category, 'Clothes'),
+    catLabel: normalizeCategory(item.category, 'Clothes'),
     price,
     qty: item.qty,
     image: item.photos?.[0] || '',
@@ -188,7 +181,7 @@ export function mapItemToProduct(item) {
 export function mapFallbackProduct(p) {
   return {
     ...p,
-    catLabel: CATEGORY_LABELS[p.category] || p.category.toUpperCase(),
+    catLabel: normalizeCategory(p.category, p.category),
     lowStock: p.qty <= 3,
     outOfStock: p.qty <= 0,
     image: ''
@@ -231,7 +224,8 @@ export async function getStoreProducts(businessId, storeId, { category, search, 
   let products = [...byId.values()].map(mapItemToProduct);
 
   if (category && category !== 'All') {
-    products = products.filter((p) => p.category === category);
+    const wanted = normalizeCategory(category);
+    products = products.filter((p) => normalizeCategory(p.category) === wanted);
   }
 
   if (search?.trim()) {
@@ -291,7 +285,8 @@ export async function getStoreInventoryItems(
   let items = [...byId.values()];
 
   if (category && category !== 'All') {
-    items = items.filter((i) => i.category === category);
+    const wanted = normalizeCategory(category);
+    items = items.filter((i) => normalizeCategory(i.category) === wanted);
   }
 
   if (search?.trim()) {

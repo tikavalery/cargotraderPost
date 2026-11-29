@@ -7,7 +7,9 @@ export {
   CATEGORY_STYLE,
   categoryGroupName,
   categoryPrefix,
-  categoryMeta
+  categoryMeta,
+  normalizeCategory,
+  categoryLabel
 } from '../constants/categories.js';
 
 export {

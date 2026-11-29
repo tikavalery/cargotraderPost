@@ -19,6 +19,7 @@ import {
   reverseRestockFromInventory,
   formatSupplierRecord
 } from '../utils/purchaseHelpers.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import {
   analyzePurchaseImageFromDataUrl,
   analyzePurchaseReceiptFromDataUrl,
@@ -98,6 +99,7 @@ async function removePurchaseInventoryImpact(doc, { userName } = {}) {
 }
 
 export const listPurchases = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const { page, limit, skip } = parsePagination(req.query);
   const filter = { business: req.businessId };
   if (req.query.status) filter.status = req.query.status;

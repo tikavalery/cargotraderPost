@@ -2,6 +2,8 @@ import { formatXaf } from '../../../utils/format';
 import { itemPurchasePrice, itemTargetPrice } from '../../../theme/inventoryConstants';
 import { formatSupplierLabel, resolveSupplierFromList } from '../../../utils/itemDetail';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { useT } from '../../../i18n/LanguageContext';
+import { categoryLabel } from '../../../constants/categories';
 import { Link } from 'react-router-dom';
 
 const ALL_FIELDS = [
@@ -16,7 +18,8 @@ const ALL_FIELDS = [
   { label: 'Record ID', key: 'recordId' }
 ];
 
-function fieldValue(item, field, suppliers) {
+function fieldValue(item, field, suppliers, t) {
+  if (field.key === 'category') return categoryLabel(item.category, t) || '—';
   if (field.format === 'xaf') {
     if (field.key === 'purchasePrice') return formatXaf(itemPurchasePrice(item));
     return formatXaf(itemTargetPrice(item));
@@ -36,6 +39,7 @@ function fieldValue(item, field, suppliers) {
     }
     return label;
   }
+  if (field.key === 'sku') return String(item.sku ?? '').trim() || '—';
   if (field.key === 'recordId') return item.itemId || item.id || item._id || '—';
   const val = item[field.key];
   return val != null && val !== '' ? val : '—';
@@ -43,6 +47,7 @@ function fieldValue(item, field, suppliers) {
 
 export default function ItemDetailFieldGrid({ item, suppliers }) {
   const { canViewCost } = usePermissions();
+  const t = useT();
   const fields = ALL_FIELDS.filter((f) => !f.costOnly || canViewCost);
 
   return (
@@ -50,7 +55,7 @@ export default function ItemDetailFieldGrid({ item, suppliers }) {
       {fields.map((field) => (
         <div key={field.label} className="at-detail-field">
           <div className="at-detail-field-label">{field.label}</div>
-          <div className="at-detail-field-value">{fieldValue(item, field, suppliers)}</div>
+          <div className="at-detail-field-value">{fieldValue(item, field, suppliers, t)}</div>
         </div>
       ))}
     </div>

@@ -18,6 +18,7 @@ import {
   printInventoryReport
 } from '../../utils/inventoryExport';
 import { useT } from '../../i18n/LanguageContext';
+import { categoryLabel } from '../../constants/categories';
 
 const TAB_DEFS = [
   { id: 'stock', label: 'Stock List', icon: 'fa-boxes' },
@@ -189,7 +190,7 @@ export default function WarehouseDetailPanel({
       onRefresh();
       emitInventoryChanged();
     } catch (e) {
-      showToast(e.response?.data?.message || 'Failed to save item');
+      showToast(translate(e.response?.data?.message || 'Failed to save item'));
     } finally {
       setItemSaving(false);
     }
@@ -253,7 +254,7 @@ export default function WarehouseDetailPanel({
                         onChange={(e) => onCategoryChange?.(e.target.value)}
                         aria-label="All Categories"
                       >
-                        <option value="">All Categories</option>
+                        <option value="">{translate('All Categories')}</option>
                         <CategorySelectOptions />
                       </select>
                       <span className="stock-view-hint wh-detail-hint">Stock items in this warehouse</span>
@@ -415,7 +416,7 @@ export default function WarehouseDetailPanel({
                                   {row.name}
                                 </Td>
                                 <Td label="SKU" className="sku-code">{row.sku}</Td>
-                                <Td label="Category"><span className="cat-chip">{row.category}</span></Td>
+                                <Td label="Category"><span className="cat-chip">{categoryLabel(row.category, translate) || '—'}</span></Td>
                                 <Td label="Qty">{row.qty}</Td>
                                 <Td label="Location">{row.location}</Td>
                                 <Td label="Purchase Price" className="val-cell">{formatXaf(row.purchasePrice)}</Td>

@@ -7,10 +7,12 @@ export function buildItemQrPayload({ sku, itemId }) {
 
 export function toQrRecord(record, options = {}) {
   if (!record) return null;
-  const sku = options.sku || record.sku || record.itemId || record.productId || '';
+  const sku = String(options.sku ?? record.sku ?? '').trim();
+  const itemId = String(record.itemId || record.productId || '').trim();
   return {
     name: record.name || 'Product',
     sku,
+    itemId,
     type: 'item',
     subtitle: options.subtitle || record.category || 'Individual Item'
   };

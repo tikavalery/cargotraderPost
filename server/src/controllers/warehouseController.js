@@ -30,6 +30,9 @@ import { StoreLog } from '../models/Store.js';
 import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore } from '../utils/posHelpers.js';
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
+import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { normalizeCategory } from '../constants/categories.js';
 import { shipmentByIdFilter } from '../utils/shipmentHelpers.js';
 import { formatTransitLocationLabel, syncShipmentItemCount } from '../utils/inventoryLocationHelpers.js';
 import {
@@ -163,9 +166,10 @@ export const deleteWarehouse = asyncHandler(async (req, res) => {
 });
 
 export const getStock = asyncHandler(async (req, res) => {
+  await repairCanonicalCategories(req.businessId);
   const wh = await findWarehouseScoped(req, req.params.warehouseId);
   const filter = { business: req.businessId, ...warehouseItemFilter(wh) };
-  if (req.query.category) filter.category = String(req.query.category);
+  if (req.query.category) filter.category = normalizeCategory(req.query.category);
   const search = String(req.query.search || '').trim();
   if (search) {
     const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -207,13 +211,17 @@ export const addStock = asyncHandler(async (req, res) => {
   const purchasePrice = Number(req.body.purchasePrice) || 0;
   const targetPrice = Number(req.body.targetPrice) || 0;
   const photos = await ensureCloudPhotos(req.body.photos || [], { businessId: req.businessId });
+  const typedSku = normalizeSku(req.body.sku);
+  const sku = await claimUniqueItemSku(req.businessId, typedSku, {
+    onConflict: typedSku ? 'reject' : 'suffix'
+  });
   const doc = await Item.saveNew({
     business: req.businessId,
     warehouse: wh._id,
     location: req.body.location || wh.name,
     name: req.body.name,
-    sku: req.body.sku || `SKU-${Date.now()}`,
-    category: req.body.category || 'Clothes',
+    sku,
+    category: normalizeCategory(req.body.category, 'Clothes'),
     qty,
     reorder: Number(req.body.reorder) || 5,
     purchasePrice,
@@ -257,6 +265,15 @@ export const updateStock = asyncHandler(async (req, res) => {
   if (body.photos) {
     body.photos = await ensureCloudPhotos(body.photos, { businessId: req.businessId });
   }
+  if ('sku' in body) {
+    const typedSku = normalizeSku(body.sku);
+    if (!typedSku) throw new ApiError(400, 'SKU is required');
+    body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
+      excludeId: existing._id,
+      onConflict: 'reject'
+    });
+  }
+  if ('category' in body) body.category = normalizeCategory(body.category, existing.category || 'Clothes');
 
   Object.assign(existing, body);
   await existing.save();

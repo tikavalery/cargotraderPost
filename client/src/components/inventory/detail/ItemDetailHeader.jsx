@@ -5,7 +5,7 @@ export default function ItemDetailHeader({ item, onShowQr, onClose }) {
   if (!item) return null;
   const meta = categoryMeta(item.category);
   const icon = item.icon || meta.icon;
-  const recordId = item.itemId || item.id || item._id;
+  const sku = String(item.sku ?? '').trim();
 
   return (
     <div className="at-detail-header at-detail-header-pinned">
@@ -22,7 +22,7 @@ export default function ItemDetailHeader({ item, onShowQr, onClose }) {
           title="View product QR code"
           variant="link"
         />
-        <div className="at-detail-sku-pill">{item.sku || recordId}</div>
+        <div className="at-detail-sku-pill">{sku || '—'}</div>
         {onClose ? (
           <button
             type="button"

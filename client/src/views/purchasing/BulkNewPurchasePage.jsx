@@ -6,6 +6,7 @@ import BulkItemPhotosSection from '../../components/purchasing/BulkItemPhotosSec
 import SupplierSelect from '../../components/purchasing/SupplierSelect';
 import AddEditSupplierModal from '../../components/purchasing/AddEditSupplierModal';
 import { CategorySelectOptions } from '../../components/inventory/CategorySelectOptions';
+import { normalizeCategory } from '../../constants/categories';
 import { useSuppliers } from '../../hooks/useSuppliers';
 import { useGroupedLocations } from '../../hooks/useLocations';
 import { useToast } from '../../context/ToastContext';
@@ -35,7 +36,7 @@ function lineFromAi(item) {
   return {
     ...emptyLine(),
     itemName: item.itemName || '',
-    category: item.category || 'Clothes',
+    category: normalizeCategory(item.category, 'Clothes'),
     quantity: Math.max(1, Number(item.quantity) || 1),
     purchasePrice: item.estimatedPurchasePrice != null ? String(item.estimatedPurchasePrice) : '',
     targetPrice: item.suggestedTargetPrice != null ? String(item.suggestedTargetPrice) : '',
@@ -166,7 +167,7 @@ export default function BulkNewPurchasePage() {
         }
         itemsPayload.push({
           itemName: String(row.itemName).trim(),
-          category: row.category || 'Clothes',
+          category: normalizeCategory(row.category, 'Clothes'),
           quantity: Number(row.quantity) || 1,
           purchasePrice: Number(row.purchasePrice) || 0,
           targetPrice: Number(row.targetPrice) || 0,

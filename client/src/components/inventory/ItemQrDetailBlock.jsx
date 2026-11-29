@@ -3,7 +3,7 @@ import { buildItemQrPayload, toQrRecord } from '../../utils/itemQr';
 export default function ItemQrDetailBlock({ record, type, subtitle, onShowQr, label = 'Product QR Code' }) {
   if (!onShowQr || !record) return null;
   const qrRecord = toQrRecord(record, { type, subtitle });
-  if (!qrRecord.sku) return null;
+  if (!qrRecord.sku && !qrRecord.itemId) return null;
   const payload = buildItemQrPayload(qrRecord);
 
   return (

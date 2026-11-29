@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import ModalShell from './ModalShell';
 import { CategorySelectOptions } from '../../../theme/inventoryConstants';
+import { normalizeCategory } from '../../../constants/categories';
 import { normalizeImageFile } from '../../../utils/imageUpload';
 import { resolvePhotosForSave } from '../../../utils/cloudinaryUpload';
 import { useToast } from '../../../context/ToastContext';
@@ -49,7 +50,7 @@ export default function AddEditItemModal({
       setForm({
         name: item.name || '',
         sku: item.sku || '',
-        category: item.category || 'Clothes',
+        category: normalizeCategory(item.category, 'Clothes'),
         group: item.group || '',
         qty: item.qty ?? 1,
         location: item.location || '',
@@ -152,7 +153,10 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group">
             <label className="form-label">SKU</label>
-            <input className="form-input" value={form.sku} onChange={set('sku')} placeholder="Auto-generated if empty" />
+            <input className="form-input" value={form.sku} onChange={set('sku')} placeholder={t('Leave blank to auto-generate a unique SKU')} />
+            <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
+              {t('Each item needs a unique SKU.')}
+            </p>
           </div>
           <div className="form-group">
             <label className="form-label">Category</label>

@@ -1,6 +1,6 @@
 import { Purchase, Supplier } from '../models/Purchase.js';
 import Item from '../models/Item.js';
-import { categoryMeta, syncItemPricing } from '../constants/inventory.js';
+import { categoryMeta, categoryPrefix, normalizeCategory, syncItemPricing } from '../constants/inventory.js';
 import { enforceInventoryItemLimit } from './inventoryPlanEnforcement.js';
 import { attachWarehouseFromLocation } from './warehouseHelpers.js';
 import {
@@ -11,6 +11,7 @@ import {
 } from './inventoryLocationHelpers.js';
 import { logInventoryActivity } from './inventoryActivityLog.js';
 import Shipment from '../models/Shipment.js';
+import { claimUniqueItemSku, normalizeSku } from './uniqueItemSku.js';
 
 const SHIP_LOCATIONS = new Set(['On Transit', 'Douala Port']);
 
@@ -42,7 +43,7 @@ export function normalizePurchaseBody(body, existing = null) {
     status: body.status === 'saved' ? 'saved' : 'draft',
     itemName: (body.itemName || '').trim(),
     sku: (body.sku || '').trim(),
-    category: body.category || 'Clothes',
+    category: normalizeCategory(body.category || existing?.category, 'Clothes'),
     group: 'group' in body ? normalizeGroup(body.group) : existing?.group ?? null,
     quantity,
     reorder: body.reorder != null && body.reorder !== '' ? Number(body.reorder) : 5,
@@ -73,7 +74,7 @@ export function normalizePurchaseBody(body, existing = null) {
 
 export function autoSku(category, purchaseId, sku) {
   if (sku && sku.trim()) return sku.trim();
-  const prefix = (category || 'Clothes').slice(0, 3).toUpperCase();
+  const prefix = categoryPrefix(normalizeCategory(category, 'Clothes'));
   const num = String(purchaseId || '').replace(/^PUR-/, '');
   return `${prefix}-${num}`;
 }
@@ -96,27 +97,12 @@ export async function nextInventoryItemId(businessId) {
 }
 
 async function resolveInventorySku(businessId, purchase) {
-  let sku = (purchase.sku || '').trim();
-  if (!sku) sku = autoSku(purchase.category, purchase.purchaseId, '');
-  const purchaseId = purchase.purchaseId;
-
-  const conflict = await Item.findOne({
-    business: businessId,
-    sku,
-    purchaseId: { $ne: purchaseId }
-  }).select('_id');
-
-  if (!conflict) return sku;
-
-  const suffix = String(purchaseId).replace(/^PUR-/, '');
-  const alt = `${sku}-${suffix}`;
-  const altConflict = await Item.findOne({
-    business: businessId,
-    sku: alt,
-    purchaseId: { $ne: purchaseId }
-  }).select('_id');
-
-  return altConflict ? `${sku}-${suffix}-${Date.now().toString().slice(-4)}` : alt;
+  const typed = normalizeSku(purchase.sku);
+  const preferred = typed || autoSku(purchase.category, purchase.purchaseId, '');
+  return claimUniqueItemSku(businessId, preferred, {
+    excludePurchaseId: purchase.purchaseId,
+    onConflict: 'suffix'
+  });
 }
 
 async function resolveInventoryItemId(businessId, purchase, existingItem) {
@@ -191,7 +177,7 @@ export function normalizePurchaseRecord(doc, supplierDoc = null) {
     status: raw.status || 'draft',
     itemName: raw.itemName || '',
     sku: raw.sku || '',
-    category: raw.category || 'Clothes',
+    category: normalizeCategory(raw.category, 'Clothes'),
     group: raw.group || null,
     quantity: qty,
     reorder: raw.reorder ?? 5,
@@ -327,6 +313,10 @@ export async function syncPurchaseToInventory(purchase, supplierDoc, { previousQ
     resolveInventorySku(businessId, purchase),
     resolveInventoryItemId(businessId, purchase, existingItem)
   ]);
+  if (normalizeSku(purchase.sku) !== sku && typeof purchase.save === 'function') {
+    purchase.sku = sku;
+    await purchase.save();
+  }
 
   const purchaseOid = String(purchase._id || purchase.id || '');
   const purchaseRef =
