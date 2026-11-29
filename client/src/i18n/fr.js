@@ -273,12 +273,8 @@ const fr = {
   Location: 'Emplacement',
   'Purchase Price': 'Prix d’achat',
   'Target Price': 'Prix cible',
-  'Purchase price is locked so Expenses stay aligned with Purchases. Change cost from All Purchases (edit the purchase).':
-    'Le prix d’achat est verrouillé pour aligner les dépenses sur les achats. Modifiez le coût depuis Tous les achats.',
-  'Purchase price is locked. Change cost from All Purchases so Expenses stay in sync.':
-    'Le prix d’achat est verrouillé. Modifiez le coût depuis Tous les achats pour synchroniser les dépenses.',
-  'Purchase price cannot be edited here — edit the purchase so Finance stays in sync':
-    'Le prix d’achat ne peut pas être modifié ici — modifiez l’achat pour synchroniser la finance',
+  'Changing the purchase price updates the linked purchase and the Expenses total.':
+    'Modifier le prix d’achat met à jour l’achat lié et le total des dépenses.',
   'Quantity is locked to protect stock and financial values. Adjust stock via transfers or sales.':
     'La quantité est verrouillée pour protéger le stock et les valeurs financières. Ajustez via transferts ou ventes.',
   'Quantity is locked. Adjust stock via transfers, sales, or returns.':

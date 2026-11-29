@@ -7,6 +7,25 @@ export function toBusinessObjectId(businessId) {
   return businessId == null ? businessId : String(businessId);
 }
 
+/**
+ * Keep a purchase on the calendar day that was chosen.
+ * Date-only values (`2026-11-29`) parse as UTC midnight, which falls on the
+ * previous local day and drops out of "Today". Noon UTC stays on that day
+ * in every timezone the app is used in.
+ */
+export function purchaseExpenseDate(value) {
+  if (value == null || value === '') return new Date();
+  if (typeof value === 'string') {
+    const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
+    }
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0));
+}
+
 export function toXaf(amount, currency = 'XAF') {
   const n = Number(amount) || 0;
   const code = normalizeCurrency(currency);

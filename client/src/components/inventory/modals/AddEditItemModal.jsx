@@ -110,9 +110,8 @@ export default function AddEditItemModal({
       };
       if (mode === 'edit') {
         delete payload.qty;
-        // Purchase cost is owned by Purchases → Finance; do not change from inventory edit.
-        delete payload.purchasePrice;
         delete payload.purchaseValue;
+        payload.purchasePrice = toXaf(Number(form.purchasePrice) || 0, currency);
       } else {
         payload.qty = Number(form.qty) || 0;
         payload.purchasePrice = toXaf(Number(form.purchasePrice) || 0, currency);
@@ -229,17 +228,10 @@ export default function AddEditItemModal({
               step="any"
               value={form.purchasePrice}
               onChange={set('purchasePrice')}
-              disabled={isEdit}
-              readOnly={isEdit}
-              title={
-                isEdit
-                  ? t('Purchase price cannot be edited here — edit the purchase so Finance stays in sync')
-                  : undefined
-              }
             />
             {isEdit && (
               <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
-                {t('Purchase price is locked so Expenses stay aligned with Purchases. Change cost from All Purchases (edit the purchase).')}
+                {t('Changing the purchase price updates the linked purchase and the Expenses total.')}
               </p>
             )}
           </div>

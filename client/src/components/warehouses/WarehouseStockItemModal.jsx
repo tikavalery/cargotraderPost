@@ -77,8 +77,8 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
             // Qty and purchase cost must not change via stock edit — use proper flows.
             if (isEdit) {
               delete payload.qty;
-              delete payload.purchasePrice;
               delete payload.purchaseValue;
+              payload.purchasePrice = toXaf(form.purchasePrice, currency);
             } else {
               payload.qty = Number(form.qty) || 1;
               payload.purchasePrice = toXaf(form.purchasePrice, currency);
@@ -136,17 +136,10 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
                   className="form-input"
                   value={form.purchasePrice}
                   onChange={set('purchasePrice')}
-                  disabled={isEdit}
-                  readOnly={isEdit}
-                  title={
-                    isEdit
-                      ? t('Purchase price cannot be edited here — edit the purchase so Finance stays in sync')
-                      : undefined
-                  }
                 />
                 {isEdit && (
                   <p style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
-                    {t('Purchase price is locked. Change cost from All Purchases so Expenses stay in sync.')}
+                    {t('Changing the purchase price updates the linked purchase and the Expenses total.')}
                   </p>
                 )}
               </div>

@@ -5,11 +5,12 @@ import Shipment from '../models/Shipment.js';
 import { Warehouse, WarehouseLog } from '../models/Warehouse.js';
 import Store, { StoreLog } from '../models/Store.js';
 import { Purchase, Supplier } from '../models/Purchase.js';
+import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createResourceController } from './resourceController.js';
 import { categoryMeta, syncItemPricing } from '../constants/inventory.js';
-import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { attachWarehouseFromLocation, timeAgo } from '../utils/warehouseHelpers.js';
 import {
   formatTransitLocationLabel,
@@ -765,7 +766,9 @@ export const updateLoose = asyncHandler(async (req, res) => {
   delete body.business;
   // Qty must not change via edit — use purchases, transfers, sales, returns, or write-offs.
   delete body.qty;
-  // Purchase cost is owned by Purchases → Finance ledger; do not change from inventory edit.
+  const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
+    ? Math.round(Number(body.purchasePrice) || 0)
+    : null;
   delete body.purchasePrice;
   delete body.purchaseValue;
   if (body.photos) {
@@ -821,6 +824,22 @@ export const updateLoose = asyncHandler(async (req, res) => {
   }
 
   await existing.save();
+
+  if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
+    const onHand = Math.max(Number(existing.qty) || 0, 0);
+    existing.purchasePrice = postedPurchasePrice;
+    existing.purchaseValue = postedPurchasePrice * onHand;
+    await existing.save();
+    const purchase = existing.purchaseId
+      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+      : null;
+    try {
+      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+    } catch (err) {
+      console.warn('[finance] item cost sync failed:', err?.message || err);
+    }
+  }
+
   res.json({ ok: true, data: existing });
 });
 

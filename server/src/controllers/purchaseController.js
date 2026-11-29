@@ -32,7 +32,7 @@ import {
 } from '../services/subscriptionService.js';
 import { getPlanLimit } from '../constants/plans.js';
 import FinanceEntry from '../models/FinanceEntry.js';
-import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 
 function purchaseFilter(businessId, id) {
@@ -184,7 +184,15 @@ export const createPurchase = asyncHandler(async (req, res) => {
   }
 
   await doc.populate('supplier');
-  invalidateFinanceSync(req.businessId);
+  if (doc.status === 'saved') {
+    try {
+      await commitPurchaseExpenses(req.businessId, [doc]);
+    } catch (err) {
+      console.warn('[finance] purchase expense sync failed:', err?.message || err);
+    }
+  } else {
+    invalidateFinanceSync(req.businessId);
+  }
   res.status(201).json({ ok: true, data: normalizePurchaseRecord(doc, doc.supplier) });
 });
 
@@ -248,7 +256,15 @@ export const updatePurchase = asyncHandler(async (req, res) => {
     throw err;
   }
   await existing.populate('supplier');
-  invalidateFinanceSync(req.businessId);
+  if (existing.status === 'saved') {
+    try {
+      await commitPurchaseExpenses(req.businessId, [existing]);
+    } catch (err) {
+      console.warn('[finance] purchase expense sync failed:', err?.message || err);
+    }
+  } else {
+    invalidateFinanceSync(req.businessId);
+  }
   res.json({ ok: true, data: normalizePurchaseRecord(existing, existing.supplier) });
 });
 
@@ -677,6 +693,7 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
 
   const userName = req.userDoc?.name || req.userDoc?.email || 'System';
   const created = [];
+  const savedDocs = [];
   const errors = [];
 
   for (let i = 0; i < items.length; i += 1) {
@@ -725,6 +742,7 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
         throw err;
       }
 
+      savedDocs.push(doc);
       created.push(normalizePurchaseRecord(doc, supplier));
     } catch (err) {
       errors.push({
@@ -739,7 +757,11 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
     throw new ApiError(400, errors[0]?.message || 'Could not save any purchase lines');
   }
 
-  invalidateFinanceSync(req.businessId);
+  try {
+    await commitPurchaseExpenses(req.businessId, savedDocs);
+  } catch (err) {
+    console.warn('[finance] purchase expense sync failed:', err?.message || err);
+  }
   res.status(201).json({
     ok: true,
     data: created,

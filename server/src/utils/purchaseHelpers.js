@@ -12,6 +12,7 @@ import {
 import { logInventoryActivity } from './inventoryActivityLog.js';
 import Shipment from '../models/Shipment.js';
 import { claimUniqueItemSku, normalizeSku } from './uniqueItemSku.js';
+import { purchaseExpenseDate } from './financeHelpers.js';
 
 const SHIP_LOCATIONS = new Set(['On Transit', 'Douala Port']);
 
@@ -58,7 +59,7 @@ export function normalizePurchaseBody(body, existing = null) {
   };
 
   if (body.purchaseDate) {
-    data.purchaseDate = new Date(body.purchaseDate);
+    data.purchaseDate = purchaseExpenseDate(body.purchaseDate);
   } else if (existing?.purchaseDate) {
     data.purchaseDate = existing.purchaseDate;
   }
@@ -116,6 +117,30 @@ async function resolveInventoryItemId(businessId, purchase, existingItem) {
   }).select('_id');
 
   return idConflict ? nextInventoryItemId(businessId) : preferred;
+}
+
+/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
+export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
+  const unit = Math.round(Number(unitPrice) || 0);
+  if (!businessId || !purchaseId || !(unit > 0)) return null;
+  const purchase = await Purchase.findOne({
+    business: businessId,
+    purchaseId: String(purchaseId),
+    status: 'saved'
+  });
+  if (!purchase) return null;
+  const qty = Math.max(Number(purchase.quantity) || 1, 1);
+  const total = unit * qty;
+  if (
+    Math.round(Number(purchase.purchasePrice) || 0) === unit &&
+    Math.round(Number(purchase.purchaseValue) || 0) === total
+  ) {
+    return purchase;
+  }
+  purchase.purchasePrice = unit;
+  purchase.purchaseValue = total;
+  await purchase.save();
+  return purchase;
 }
 
 export async function resolveSupplier(businessId, supplierRef) {

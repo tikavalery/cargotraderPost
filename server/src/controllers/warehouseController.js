@@ -29,7 +29,8 @@ import { findStore } from '../utils/storeHelpers.js';
 import { StoreLog } from '../models/Store.js';
 import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore } from '../utils/posHelpers.js';
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
-import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
+import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
@@ -252,7 +253,9 @@ export const updateStock = asyncHandler(async (req, res) => {
   // Qty must not change via edit — use transfers, sales, returns, or write-offs.
   delete body.qty;
   delete body.business;
-  // Purchase cost is owned by Purchases → Finance; do not change from warehouse stock edit.
+  const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
+    ? Math.round(Number(body.purchasePrice) || 0)
+    : null;
   delete body.purchasePrice;
   delete body.purchaseValue;
 
@@ -277,6 +280,21 @@ export const updateStock = asyncHandler(async (req, res) => {
 
   Object.assign(existing, body);
   await existing.save();
+
+  if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
+    const onHand = Math.max(Number(existing.qty) || 0, 0);
+    existing.purchasePrice = postedPurchasePrice;
+    existing.purchaseValue = postedPurchasePrice * onHand;
+    await existing.save();
+    const purchase = existing.purchaseId
+      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+      : null;
+    try {
+      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+    } catch (err) {
+      console.warn('[finance] stock cost sync failed:', err?.message || err);
+    }
+  }
   res.json({ ok: true, data: formatStockItem(existing) });
 });
 

@@ -5,7 +5,7 @@ import { Purchase } from '../models/Purchase.js';
 import Shipment from '../models/Shipment.js';
 import SalesReturn from '../models/SalesReturn.js';
 import Item from '../models/Item.js';
-import { toXaf } from '../utils/financeHelpers.js';
+import { purchaseExpenseDate, toXaf } from '../utils/financeHelpers.js';
 import { productsFromLines, revenueDescriptionFromProducts } from '../utils/financeProductHelpers.js';
 
 const SYNC_TTL_MS = 2 * 60 * 1000;
@@ -115,10 +115,11 @@ function buildUpsert(businessId, linkedId, data) {
 }
 
 function purchaseAmount(p) {
-  if (p.purchaseValue > 0) return p.purchaseValue;
   const qty = Math.max(Number(p.quantity) || 1, 1);
-  const price = Number(p.purchasePrice) || 0;
-  return price * qty;
+  const unit = Number(p.purchasePrice) || 0;
+  // Unit price is what the user edits. A stored total can stay stale after that edit.
+  if (unit > 0) return Math.round(unit * qty);
+  return Math.round(Number(p.purchaseValue) || 0);
 }
 
 /** Cost basis for inventory added outside Purchases (warehouse / inventory add). */
@@ -332,7 +333,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     activeLinkedIds.add(linkedId);
     const { doc } = buildUpsert(businessId, linkedId, {
       type: 'expense',
-      date: p.purchaseDate || p.createdAt,
+      date: purchaseExpenseDate(p.purchaseDate || p.createdAt),
       description: `Purchase: ${p.itemName || 'Goods'}`,
       source: 'Purchases',
       category: 'Goods / COGS',
@@ -435,6 +436,8 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     stats.returns += 1;
   }
 
+  if ((syncGeneration.get(key) || 0) !== generation) return stats;
+
   if (bulkOps.length) {
     await FinanceEntry.bulkWrite(bulkOps, { ordered: false });
     stats.upserts = bulkOps.length;
@@ -491,4 +494,41 @@ export function invalidateFinanceSync(businessId) {
   syncCache.delete(key);
   inflight.delete(key);
   syncGeneration.set(key, (syncGeneration.get(key) || 0) + 1);
+}
+
+/** Write Goods / COGS rows for these saved purchases. Last write wins over a stale sync. */
+export async function bookPurchaseExpenses(businessId, purchases = []) {
+  const ops = [];
+  for (const p of purchases) {
+    if (!p || (p.status && p.status !== 'saved')) continue;
+    const amount = purchaseAmount(p);
+    if (!amount || !p.purchaseId) continue;
+    const linkedId = `purchase-${p.purchaseId}`;
+    const { doc } = buildUpsert(businessId, linkedId, {
+      type: 'expense',
+      date: purchaseExpenseDate(p.purchaseDate || p.createdAt),
+      description: `Purchase: ${p.itemName || 'Goods'}`,
+      source: 'Purchases',
+      category: 'Goods / COGS',
+      amount,
+      currency: 'XAF',
+      reference: p.purchaseId
+    });
+    ops.push({
+      updateOne: {
+        filter: { business: businessId, linkedId },
+        update: { $set: doc },
+        upsert: true
+      }
+    });
+  }
+  if (ops.length) await FinanceEntry.bulkWrite(ops, { ordered: false });
+  return ops.length;
+}
+
+/** Drop the sync cache, rebuild the ledger, then write these purchase expenses again. */
+export async function commitPurchaseExpenses(businessId, purchases = []) {
+  invalidateFinanceSync(businessId);
+  await ensureFinanceSynced(businessId, { force: true });
+  return bookPurchaseExpenses(businessId, purchases);
 }
