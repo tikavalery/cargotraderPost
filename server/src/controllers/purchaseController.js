@@ -31,6 +31,7 @@ import {
   getBusinessSubscription
 } from '../services/subscriptionService.js';
 import { getPlanLimit } from '../constants/plans.js';
+import FinanceEntry from '../models/FinanceEntry.js';
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 
@@ -84,6 +85,15 @@ async function applyPurchaseSave(
       purchase: doc.toObject?.() || doc
     });
   }
+}
+
+async function removePurchaseFinanceEntry(businessId, purchaseId) {
+  if (!businessId || !purchaseId) return;
+  await FinanceEntry.deleteMany({
+    business: businessId,
+    auto: true,
+    linkedId: `purchase-${purchaseId}`
+  });
 }
 
 async function removePurchaseInventoryImpact(doc, { userName } = {}) {
@@ -326,6 +336,7 @@ export const bulkDeletePurchases = asyncHandler(async (req, res) => {
     const doc = await Purchase.findOneAndDelete(purchaseFilter(req.businessId, id));
     if (doc) {
       await removePurchaseInventoryImpact(doc, { userName });
+      await removePurchaseFinanceEntry(doc.business, doc.purchaseId);
       deleted += 1;
     }
   }
@@ -340,6 +351,7 @@ export const deletePurchase = asyncHandler(async (req, res) => {
   await removePurchaseInventoryImpact(doc, {
     userName: req.userDoc?.name || req.userDoc?.email || 'System'
   });
+  await removePurchaseFinanceEntry(doc.business, doc.purchaseId);
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, message: 'Deleted' });
 });

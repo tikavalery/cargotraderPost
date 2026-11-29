@@ -446,13 +446,13 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
 
   if ((syncGeneration.get(key) || 0) !== generation) return stats;
 
-  if (activeLinkedIds.size) {
-    await FinanceEntry.deleteMany({
-      business: businessId,
-      auto: true,
-      linkedId: { $exists: true, $ne: '', $nin: [...activeLinkedIds] }
-    });
-  }
+  await FinanceEntry.deleteMany({
+    business: businessId,
+    auto: true,
+    linkedId: activeLinkedIds.size
+      ? { $exists: true, $ne: '', $nin: [...activeLinkedIds] }
+      : { $exists: true, $ne: '' }
+  });
 
   return stats;
 }
