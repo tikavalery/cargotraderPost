@@ -147,6 +147,137 @@ export async function logInventoryActivity({
   });
 }
 
+/** Sources outside the default stock log, shown when that action is selected. */
+export const EXTRA_ACTIVITY_SOURCES = {
+  transfer: ['Transfer', 'Warehouse Transfer', 'Store Transfer'],
+  adjustment: ['Adjustment'],
+  shipping: ['Shipping']
+};
+
+export function parseMovementFields(desc) {
+  const text = String(desc || '');
+  const purchase = text.match(/\b(PUR-[A-Za-z0-9-]+)\b/i);
+  const named = text.match(/\d+\s*[×x]\s+(.+?)(?=\s+(?:from|to)\b|\s+—|\s+–|\s+-\s|\s+·|$)/i);
+  const refs = [...text.matchAll(/\b((?:PUR|TXN|SHP|RET|SALE|PO)-[A-Za-z0-9-]+)\b/gi)].map((m) =>
+    m[1].toUpperCase()
+  );
+  return {
+    itemName: named ? named[1].trim() : '',
+    purchaseId: purchase ? purchase[1].toUpperCase() : '',
+    refs: [...new Set(refs)]
+  };
+}
+
+/** Coarse action used by the activity-log filter. */
+export function classifyInventoryAction(entry) {
+  const source = String(entry?.source || '').trim().toLowerCase();
+  const desc = String(entry?.desc || '').toLowerCase();
+  if (source.includes('transfer') || /\btransferred\b/.test(desc)) return 'transfer';
+  if (source.includes('adjust') || desc.includes('adjustment')) return 'adjustment';
+  if (source === 'shipping' || source.includes('shipment')) return 'shipping';
+  if (source.includes('return') || desc.includes('returned') || desc.includes('return')) return 'return';
+  if (source.includes('sale') || desc.startsWith('sold ')) return 'sale';
+  if (source === 'purchase' || desc.includes('purchase')) {
+    if (entry?.type === 'outbound' || desc.includes('deleted') || desc.includes('removed') || desc.includes('reduced')) {
+      return 'purchase_deleted';
+    }
+    return 'purchase_received';
+  }
+  return 'manual';
+}
+
+export function decorateActivityRow(row) {
+  const parsed = parseMovementFields(row?.desc);
+  return {
+    ...row,
+    itemName: row?.itemName || parsed.itemName,
+    purchaseId: row?.purchaseId || parsed.purchaseId,
+    refs: parsed.refs,
+    action: classifyInventoryAction(row)
+  };
+}
+
+export function activityDay(row) {
+  const raw = row?.date || row?.createdAt || '';
+  const match = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
+  if (match) return match[1];
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
+export function filterActivityRows(rows, query = {}) {
+  const search = String(query.search || '').trim().toLowerCase();
+  const itemQ = String(query.item || '').trim().toLowerCase();
+  const refQ = String(query.ref || '').trim().toLowerCase();
+  const userQ = String(query.user || '').trim().toLowerCase();
+  const action = String(query.action || 'all').trim().toLowerCase();
+  const fromDay = String(query.from || '').slice(0, 10);
+  const toDay = String(query.to || '').slice(0, 10);
+  const minQty = Math.max(0, parseInt(query.minQty, 10) || 0);
+
+  return rows.filter((row) => {
+    if (search) {
+      const hay = `${row.desc || ''} ${row.user || ''} ${row.source || ''} ${row.locationName || ''} ${row.itemName || ''} ${row.sku || ''} ${row.purchaseId || ''}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    if (action !== 'all' && row.action !== action) return false;
+    if (userQ && String(row.user || '').trim().toLowerCase() !== userQ) return false;
+    if (minQty > 0 && Math.abs(Number(row.qty) || 0) < minQty) return false;
+    if (itemQ) {
+      const hay = `${row.itemName || ''} ${row.sku || ''} ${row.itemName || ''} · ${row.sku || ''}`.toLowerCase();
+      if (!hay.includes(itemQ)) return false;
+    }
+    if (refQ) {
+      const hay = `${row.purchaseId || ''} ${(row.refs || []).join(' ')} ${row.desc || ''}`.toLowerCase();
+      if (!hay.includes(refQ)) return false;
+    }
+    if (fromDay || toDay) {
+      const day = activityDay(row);
+      if (!day) return false;
+      if (fromDay && day < fromDay) return false;
+      if (toDay && day > toDay) return false;
+    }
+    return true;
+  });
+}
+
+export function sortActivityRows(rows, sortKey) {
+  const key = String(sortKey || 'newest').toLowerCase();
+  const copy = [...rows];
+  const byTime = (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+  const byText = (field) => (a, b) =>
+    String(a[field] || '').localeCompare(String(b[field] || ''), undefined, { sensitivity: 'base' }) || byTime(a, b);
+
+  if (key === 'oldest') copy.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+  else if (key === 'item') copy.sort(byText('itemName'));
+  else if (key === 'location') copy.sort(byText('locationName'));
+  else if (key === 'user') copy.sort(byText('user'));
+  else if (key === 'qty') {
+    copy.sort((a, b) => (Number(b.qty) || 0) - (Number(a.qty) || 0) || byTime(a, b));
+  } else copy.sort(byTime);
+  return copy;
+}
+
+export function activityFacets(rows) {
+  const users = [...new Set(rows.map((r) => String(r.user || '').trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' })
+  );
+  const seen = new Set();
+  const items = [];
+  for (const row of rows) {
+    const name = String(row.itemName || '').trim();
+    if (!name) continue;
+    const sku = String(row.sku || '').trim();
+    const id = `${name.toLowerCase()}|${sku.toLowerCase()}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    items.push({ name, sku });
+  }
+  items.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.sku.localeCompare(b.sku));
+  return { users, items: items.slice(0, 300) };
+}
+
 /** Convenience: log from an Item document (delete / adjust). */
 export async function logItemActivity(item, { type, qty, desc, source, userName, date } = {}) {
   if (!item) return null;

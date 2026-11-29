@@ -16,7 +16,16 @@ import {
   isTransitLocation,
   syncItemPlacementFromLocation
 } from '../utils/inventoryLocationHelpers.js';
-import { isInventoryStockLog, logItemActivity } from '../utils/inventoryActivityLog.js';
+import {
+  isInventoryStockLog,
+  logItemActivity,
+  INVENTORY_STOCK_SOURCES,
+  EXTRA_ACTIVITY_SOURCES,
+  decorateActivityRow,
+  filterActivityRows,
+  sortActivityRows,
+  activityFacets
+} from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames } from '../utils/clerkScope.js';
 import {
   getAssignedWarehouseIds,
@@ -227,24 +236,65 @@ export const listLoose = asyncHandler(async (req, res) => {
  * Inventory stock log (enter/leave inventory only).
  * Inbound: purchases, purchase qty increases, sales returns
  * Outbound: sales, purchase deletes / qty decreases, inventory deletes
- * Location transfers are excluded (they stay on warehouse/store detail logs).
+ * Location transfers stay off the default list and appear when that action is selected.
  */
+async function attachActivityItems(businessId, rows) {
+  const names = [...new Set(rows.map((r) => String(r.itemName || '').trim()).filter(Boolean))];
+  const pids = [...new Set(rows.map((r) => String(r.purchaseId || '').trim()).filter(Boolean))];
+  if (!names.length && !pids.length) return rows;
+  const or = [];
+  if (pids.length) or.push({ purchaseId: { $in: pids } });
+  if (names.length) or.push({ name: { $in: names } });
+  let items = [];
+  try {
+    items = await Item.find({ business: businessId, $or: or })
+      .select('_id name sku itemId purchaseId')
+      .limit(1000)
+      .lean();
+  } catch {
+    return rows;
+  }
+  const byPurchase = new Map();
+  const byName = new Map();
+  for (const item of items) {
+    const pid = String(item.purchaseId || '').toUpperCase();
+    if (pid && !byPurchase.has(pid)) byPurchase.set(pid, item);
+    const key = String(item.name || '').trim().toLowerCase();
+    if (!key) continue;
+    const list = byName.get(key) || [];
+    list.push(item);
+    byName.set(key, list);
+  }
+  for (const row of rows) {
+    const byPid = row.purchaseId ? byPurchase.get(String(row.purchaseId).toUpperCase()) : null;
+    const named = byName.get(String(row.itemName || '').trim().toLowerCase()) || [];
+    const match = byPid || (named.length === 1 ? named[0] : null);
+    if (!match) continue;
+    row.itemId = String(match._id);
+    row.sku = match.sku || row.sku || '';
+    if (!row.itemName && match.name) row.itemName = match.name;
+  }
+  return rows;
+}
+
 export const listActivityLog = asyncHandler(async (req, res) => {
   const type = String(req.query.type || 'all').toLowerCase();
   const locationKind = String(req.query.locationKind || 'all').toLowerCase();
+  const action = String(req.query.action || 'all').trim().toLowerCase();
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = Math.min(
     100,
     Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25)
   );
-  const search = String(req.query.search || '').trim().toLowerCase();
+  const wantAll = req.query.all === '1' || req.query.all === 'true';
+  const extraSources = EXTRA_ACTIVITY_SOURCES[action];
 
   const typeFilter =
     type === 'inbound' || type === 'outbound' ? { type } : {};
   const sourceFilter = {
-    source: { $in: ['Purchase', 'Inventory', 'POS Sale', 'Sale', 'Sales Return', 'Return'] }
+    source: { $in: extraSources || INVENTORY_STOCK_SOURCES }
   };
-  const includePurchases = type === 'all' || type === 'inbound';
+  const includePurchases = !extraSources && (type === 'all' || type === 'inbound');
   /** Pool size for merge (warehouse + store + purchase synthetic rows). */
   const fetchLimit = 500;
 
@@ -436,7 +486,7 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     })
   ]
     .filter((l) => {
-      if (!isInventoryStockLog(l)) return false;
+      if (!extraSources && !isInventoryStockLog(l)) return false;
       // Prefer real WarehouseLog/StoreLog rows when both exist for the same purchase text
       if (l._purchaseSynthetic && purchaseLoggedKeys.has(l._descKey)) return false;
       // Synthetic purchase rows only cover receives (inbound)
@@ -444,20 +494,28 @@ export const listActivityLog = asyncHandler(async (req, res) => {
       if (locationKind === 'warehouse' && l.locationKind !== 'warehouse') return false;
       if (locationKind === 'store' && l.locationKind !== 'store') return false;
       if (locationKind === 'shipment' && l.locationKind !== 'shipment') return false;
-      if (!search) return true;
-      const hay = `${l.desc || ''} ${l.user || ''} ${l.source || ''} ${l.locationName || ''}`.toLowerCase();
-      return hay.includes(search);
-    })
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      return true;
+    });
 
-  const total = mapped.length;
+  const decorated = mapped.map(decorateActivityRow);
+  await attachActivityItems(req.businessId, decorated);
+  const facets = activityFacets(decorated);
+  const filtered = sortActivityRows(filterActivityRows(decorated, req.query), req.query.sort);
+
+  const total = filtered.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, pages);
   const start = (safePage - 1) * pageSize;
-  const pageRows = mapped.slice(start, start + pageSize);
+  const pageRows = wantAll ? filtered : filtered.slice(start, start + pageSize);
 
-  const inboundCount = mapped.filter((l) => l.type === 'inbound').length;
-  const outboundCount = mapped.filter((l) => l.type === 'outbound').length;
+  const inboundCount = filtered.filter((l) => l.type === 'inbound').length;
+  const outboundCount = filtered.filter((l) => l.type === 'outbound').length;
+  const inboundQty = filtered
+    .filter((l) => l.type === 'inbound')
+    .reduce((sum, l) => sum + (Number(l.qty) || 0), 0);
+  const outboundQty = filtered
+    .filter((l) => l.type === 'outbound')
+    .reduce((sum, l) => sum + (Number(l.qty) || 0), 0);
 
   res.json({
     ok: true,
@@ -465,13 +523,15 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     summary: {
       total,
       inbound: inboundCount,
-      outbound: outboundCount
+      outbound: outboundCount,
+      net: inboundQty - outboundQty
     },
+    facets,
     pagination: {
-      page: safePage,
-      pageSize,
+      page: wantAll ? 1 : safePage,
+      pageSize: wantAll ? Math.max(total, 1) : pageSize,
       total,
-      pages
+      pages: wantAll ? 1 : pages
     }
   });
 });

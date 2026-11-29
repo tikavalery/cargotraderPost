@@ -2289,7 +2289,7 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
   }
 }
 
-@media (min-width: 641px) and (max-width: 1100px) {
+@media (min-width: 641px) and (max-width: 1360px) {
   .inv-activity-page .inv-activity-chrome-strip {
     flex-wrap: wrap !important;
     max-height: none !important;
@@ -2426,6 +2426,118 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
   .inv-activity-page .inv-activity-list {
     max-width: none;
   }
+}
+
+.inv-activity-kpi.net strong { color: var(--success); }
+.inv-activity-kpi.net.neg strong { color: var(--danger); }
+
+.inv-activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.inv-activity-filters .filter-select,
+.inv-activity-mini {
+  height: 32px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text-dark);
+  font-size: 12px;
+  font-family: inherit;
+  padding: 0 10px;
+}
+.inv-activity-filters .filter-select { min-width: 132px; }
+.inv-activity-mini { min-width: 120px; }
+.inv-activity-grow { flex: 1 1 160px; min-width: 140px; }
+.inv-activity-qty { width: 96px; min-width: 96px; }
+.inv-activity-export {
+  margin-left: auto;
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.inv-activity-export:disabled { opacity: 0.6; cursor: default; }
+
+.inv-activity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.inv-activity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-mid);
+  border-radius: 999px;
+  padding: 3px 4px 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.inv-activity-chip button {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-light);
+  cursor: pointer;
+  font-size: 10px;
+}
+.inv-activity-chip button:hover { color: var(--danger); }
+.inv-activity-chip-clear {
+  border: none;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 4px 6px;
+}
+.inv-activity-chip-clear:hover { color: var(--primary); }
+
+.inv-activity-list .log-entry.inbound { background: rgba(39, 174, 96, 0.06); }
+.inv-activity-list .log-entry.outbound { background: rgba(232, 93, 38, 0.06); }
+.inv-activity-list .log-link {
+  color: var(--secondary);
+  font-weight: 700;
+  text-decoration: none;
+}
+.inv-activity-list .log-link:hover { text-decoration: underline; }
+.inv-activity-empty .btn-ghost { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  .inv-activity-page .inv-activity-chrome {
+    max-height: none;
+  }
+  .inv-activity-page .inv-activity-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .inv-activity-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .inv-activity-filters .filter-select,
+  .inv-activity-mini { flex: 0 0 auto; }
+  .inv-activity-export { margin-left: 0; }
+  .inv-activity-list .log-entry { gap: 10px; padding: 12px; }
 }
 
 /* Quick Stats pages — compact phone chrome (shared shell) */

@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { inventoryItemsApi } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { useSyncedSearch } from '../../context/SearchContext';
@@ -33,6 +34,7 @@ import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 export default function IndividualItemsPage() {
   const { inventoryReadOnly, canViewCost } = usePermissions();
   const t = useT();
+  const [searchParams, setSearchParams] = useSearchParams();
   const warehouseCtx = useWarehouseWorker();
   const activeWarehouseId =
     warehouseCtx?.isWarehouseWorker && warehouseCtx?.warehouseId ? warehouseCtx.warehouseId : '';
@@ -88,6 +90,21 @@ export default function IndividualItemsPage() {
   const [editItem, setEditItem] = useState(null);
   const [viewItemId, setViewItemId] = useState(null);
   const [viewItemPreview, setViewItemPreview] = useState(null);
+
+  useEffect(() => {
+    const id = searchParams.get('item');
+    const q = searchParams.get('search');
+    if (!id && !q) return;
+    if (q) setSearch(q);
+    if (id) {
+      setViewItemId(id);
+      setViewItemPreview(null);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('item');
+    next.delete('search');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearch, setSearchParams]);
 
   const refreshAll = async () => {
     await refetch();
