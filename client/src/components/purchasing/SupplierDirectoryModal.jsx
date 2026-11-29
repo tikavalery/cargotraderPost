@@ -42,6 +42,7 @@ export default function SupplierDirectoryModal({ open, onClose, suppliers, onAdd
                     <td>
                       <div className="sup-name">{s.name}</div>
                       {s.email && <div className="sup-email">{s.email}</div>}
+                      {s.website && <div className="sup-email">{s.website}</div>}
                     </td>
                     <td>{s.address || '—'}</td>
                     <td>

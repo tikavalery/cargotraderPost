@@ -7,6 +7,13 @@ function supplierId(s) {
   return s.supplierId || s.id || s._id;
 }
 
+function websiteHref(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `https://${raw}`;
+}
+
 export default function SuppliersTable({
   suppliers,
   loading,
@@ -137,8 +144,21 @@ export default function SuppliersTable({
                     <Td label="Location">{[s.city, s.country].filter(Boolean).join(', ') || '—'}</Td>
                     <Td label="Contact">
                       {s.email && <div className="sup-email">{s.email}</div>}
+                      {s.website && (
+                        <div className="sup-email">
+                          <a
+                            href={websiteHref(s.website)}
+                            className="sup-website"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {s.website}
+                          </a>
+                        </div>
+                      )}
                       {s.phone && <div className="sup-email">{s.phone}</div>}
-                      {!s.email && !s.phone && '—'}
+                      {!s.email && !s.website && !s.phone && '—'}
                     </Td>
                     <Td label="Purchases">
                       {(s.purchaseCount ?? 0) > 0 ? (

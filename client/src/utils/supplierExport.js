@@ -88,6 +88,7 @@ export function suppliersExportRows(suppliers = []) {
     City: s.city || '',
     Country: s.country || '',
     Email: s.email || '',
+    Website: s.website || '',
     Phone: s.phone || '',
     Purchases: s.purchaseCount ?? 0,
     'Total Value (XAF)': s.totalPurchaseValue || 0
@@ -113,7 +114,7 @@ export function exportSuppliersCsv(suppliers, { filename } = {}) {
 export function printSuppliersReport(suppliers = [], { title = 'Supplier List' } = {}) {
   const totalPurchases = suppliers.reduce((s, r) => s + (Number(r.purchaseCount) || 0), 0);
   const totalValue = suppliers.reduce((s, r) => s + (Number(r.totalPurchaseValue) || 0), 0);
-  const withContact = suppliers.filter((r) => r.email || r.phone).length;
+  const withContact = suppliers.filter((r) => r.email || r.website || r.phone).length;
 
   const rows = suppliers
     .map((s) => {
@@ -123,6 +124,7 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
         escapeHtml(s.address || '—'),
         escapeHtml(locationLabel(s) || '—'),
         escapeHtml(s.email || '—'),
+        escapeHtml(s.website || '—'),
         escapeHtml(s.phone || '—'),
         s.purchaseCount ?? 0,
         escapeHtml(formatXaf(s.totalPurchaseValue || 0))
@@ -131,7 +133,7 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
     })
     .join('');
 
-  const head = ['ID', 'Name', 'Address', 'Location', 'Email', 'Phone', 'Purchases', 'Total Value']
+  const head = ['ID', 'Name', 'Address', 'Location', 'Email', 'Website', 'Phone', 'Purchases', 'Total Value']
     .map((h) => `<th>${h}</th>`)
     .join('');
 
@@ -147,7 +149,7 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
      </div>
      <table>
        <thead><tr>${head}</tr></thead>
-       <tbody>${rows || '<tr><td colspan="8">No suppliers</td></tr>'}</tbody>
+       <tbody>${rows || '<tr><td colspan="9">No suppliers</td></tr>'}</tbody>
      </table>`
   );
 }

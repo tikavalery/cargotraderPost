@@ -49,11 +49,21 @@ export default function SupplierDetailModal({
             </div>
           </div>
 
-          {(supplier.email || supplier.phone) && (
+          {(supplier.email || supplier.website || supplier.phone) && (
             <div className="sup-detail-contact">
               {supplier.email && (
                 <a href={`mailto:${supplier.email}`} className="sup-contact-link">
                   <i className="fas fa-envelope" /> {supplier.email}
+                </a>
+              )}
+              {supplier.website && (
+                <a
+                  href={/^https?:\/\//i.test(supplier.website) ? supplier.website : `https://${supplier.website}`}
+                  className="sup-contact-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <i className="fas fa-globe" /> {supplier.website}
                 </a>
               )}
               {supplier.phone && (

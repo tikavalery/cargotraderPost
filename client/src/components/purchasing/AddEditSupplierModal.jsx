@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const EMPTY = { name: '', address: '', city: '', country: '', email: '', phone: '' };
+const EMPTY = { name: '', address: '', city: '', country: '', email: '', phone: '', website: '' };
 
 function supplierToForm(supplier) {
   if (!supplier) return { ...EMPTY };
@@ -10,7 +10,8 @@ function supplierToForm(supplier) {
     city: supplier.city || '',
     country: supplier.country || '',
     email: supplier.email || '',
-    phone: supplier.phone || ''
+    phone: supplier.phone || '',
+    website: supplier.website || ''
   };
 }
 
@@ -113,6 +114,15 @@ export default function AddEditSupplierModal({ open, onClose, onSave, saving, su
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                 />
               </div>
+            </div>
+            <div className="form-group" style={{ marginTop: 14 }}>
+              <label className="form-label">Website (optional)</label>
+              <input
+                className="form-input"
+                placeholder="https://example.com"
+                value={form.website}
+                onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))}
+              />
             </div>
           </div>
           <div className="pur-modal-footer">

@@ -346,6 +346,7 @@ model Supplier {
   country    String   @default("CM")
   email      String   @default("")
   phone      String   @default("")
+  website    String   @default("")
   rating     Float    @default(4.0)
   createdAt  DateTime @default(now())
 

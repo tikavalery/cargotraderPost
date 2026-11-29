@@ -375,7 +375,7 @@ export const deletePurchase = asyncHandler(async (req, res) => {
 export const listSuppliers = asyncHandler(async (req, res) => {
   const filter = {
     business: req.businessId,
-    ...buildSearchFilter(req.query.search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone'])
+    ...buildSearchFilter(req.query.search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone', 'website'])
   };
   const wantsPage = req.query.page != null || req.query.limit != null || req.query.pageSize != null;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -453,7 +453,8 @@ function pickSupplierFields(body) {
     city: (body.city || '').trim(),
     country: body.country || 'CM',
     email: (body.email || '').trim(),
-    phone: (body.phone || '').trim()
+    phone: (body.phone || '').trim(),
+    website: (body.website || '').trim()
   };
 }
 
@@ -474,7 +475,8 @@ export const createSupplier = asyncHandler(async (req, res) => {
     city: fields.city,
     country: fields.country,
     email: fields.email,
-    phone: fields.phone
+    phone: fields.phone,
+    website: fields.website
   });
 
   res.status(201).json({ ok: true, data: formatSupplierRecord(doc) });
@@ -495,6 +497,7 @@ export const updateSupplier = asyncHandler(async (req, res) => {
   if (req.body.country !== undefined) update.country = fields.country;
   if (req.body.email !== undefined) update.email = fields.email;
   if (req.body.phone !== undefined) update.phone = fields.phone;
+  if (req.body.website !== undefined) update.website = fields.website;
 
   const doc = await Supplier.findOneAndUpdate(
     supplierFilter(req.businessId, req.params.id),
