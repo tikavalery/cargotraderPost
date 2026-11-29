@@ -6,6 +6,7 @@ import { applyAiToPurchaseForm } from '../../utils/purchaseAi';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
 import { useT } from '../../i18n/LanguageContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import LocationAddLinks from './LocationAddLinks';
 
 export default function PurchaseForm({
   form,
@@ -134,6 +135,7 @@ export default function PurchaseForm({
                   );
                 })}
               </select>
+              <LocationAddLinks />
             </div>
             <div className="form-group">
               <label className="form-label">

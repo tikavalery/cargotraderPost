@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AppShell from '../../layout/AppShell';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
@@ -26,6 +27,7 @@ export default function ActiveShipmentsPage() {
   const { canManageShipments, canManageInventory, canViewCost, isOperationsReadOnly } = usePermissions();
   const { showToast } = useToast();
   const { search } = useSyncedSearch();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { shipments, pagination, loading, refetch, remove } = useShipments({
@@ -118,6 +120,14 @@ export default function ActiveShipmentsPage() {
     }
     setNewOpen(true);
   };
+
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    setSearchParams(next, { replace: true });
+    if (canManageShipments) handleNewShipment();
+  }, [searchParams, canManageShipments, atShipmentLimit]);
 
   const handleEdit = async (s) => {
     setDetail(null);

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useToast } from '../../context/ToastContext';
@@ -25,6 +25,7 @@ export default function StoresPage() {
   const { isStoreClerk, canManageStores } = usePermissions();
   const { showToast } = useToast();
   const { search } = useSyncedSearch();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { stores, meta, loading, error, refetch } = useStores();
   const { planId, storeLimit, storesUsed, atStoreLimit, reload: reloadUsage } = usePlanUsage();
   const [addOpen, setAddOpen] = useState(false);
@@ -46,6 +47,14 @@ export default function StoresPage() {
     }
     setAddOpen(true);
   };
+
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    setSearchParams(next, { replace: true });
+    if (canManageStores) openAddStore();
+  }, [searchParams, canManageStores, atStoreLimit]);
 
   const handleAdd = async (form) => {
     setSaving(true);

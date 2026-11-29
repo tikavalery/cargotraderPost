@@ -14,6 +14,7 @@ import { purchasesApi, suppliersApi } from '../../api';
 import { resolvePhotosForSave } from '../../utils/cloudinaryUpload';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { useT } from '../../i18n/LanguageContext';
+import LocationAddLinks from '../../components/purchasing/LocationAddLinks';
 import { displayFromUsd, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
 
@@ -297,6 +298,7 @@ export default function BulkNewPurchasePage() {
                     );
                   })}
                 </select>
+                <LocationAddLinks />
                 <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
                   Every item in this batch uses the same location. Leave empty to place stock later.
                 </p>

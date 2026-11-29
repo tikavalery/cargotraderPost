@@ -24,12 +24,14 @@ export default function SupplierSelect({ suppliers, value, onChange, onAddSuppli
       </select>
       <div className="supplier-row">
         <SupplierChip supplier={selected} />
-        <button type="button" className="link-btn" onClick={onAddSupplier}>
-          <i className="fas fa-plus" /> Add New Supplier
-        </button>
-        <Link to="/purchasing/suppliers" className="link-btn">
-          <i className="fas fa-address-book" /> Manage Suppliers
-        </Link>
+        <div className="pur-location-actions">
+          <button type="button" className="pur-location-action" onClick={onAddSupplier}>
+            <i className="fas fa-plus" /> Add New Supplier
+          </button>
+          <Link to="/purchasing/suppliers" className="pur-location-action">
+            <i className="fas fa-address-book" /> Manage Suppliers
+          </Link>
+        </div>
       </div>
     </div>
   );

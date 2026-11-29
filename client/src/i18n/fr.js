@@ -848,6 +848,9 @@ const fr = {
 
   'Search stores, cities, managers…': 'Rechercher magasins, villes, responsables…',
   'Add Store': 'Ajouter un magasin',
+  'Add a store': 'Ajouter un magasin',
+  'Add a warehouse': 'Ajouter un entrepôt',
+  'Add a shipment': 'Ajouter une expédition',
   'Loading stores…': 'Chargement des magasins…',
 
   'All Transactions': 'Toutes les transactions',

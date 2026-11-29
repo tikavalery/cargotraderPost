@@ -8,6 +8,33 @@
 }
 .btn-ghost:hover { border-color: var(--secondary); color: var(--secondary); }
 
+.pur-location-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pur-location-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  font-family: inherit;
+}
+.supplier-row .pur-location-actions { margin-top: 0; }
+.pur-location-action i { font-size: 10px; color: var(--primary); }
+.pur-location-action:hover { border-color: var(--primary); color: var(--primary); }
+
 .form-card {
   background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);

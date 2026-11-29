@@ -117,6 +117,14 @@ export default function WarehousesPage() {
     setAddOpen(true);
   };
 
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    setSearchParams(next, { replace: true });
+    if (canManageWarehouses) openAddWarehouse();
+  }, [searchParams, canManageWarehouses, atWarehouseLimit]);
+
   const openDetail = (wh) => {
     setSelectedId(wh.id);
     setDetailCategory('');

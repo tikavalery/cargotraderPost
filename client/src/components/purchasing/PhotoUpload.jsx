@@ -91,7 +91,7 @@ export default function PhotoUpload({
       )}
       {compact && (
         <>
-          <button type="button" className="pur-ai-btn pur-ai-btn-upload pur-photo-add-more" onClick={() => inputRef.current?.click()}>
+          <button type="button" className="pur-location-action pur-photo-add-more" onClick={() => inputRef.current?.click()}>
             <i className="fas fa-plus" /> Add more photos
           </button>
           <input
