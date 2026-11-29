@@ -65,6 +65,11 @@ export function toXaf(amount, currency = 'XAF') {
   return Math.round(n * rate);
 }
 
+/** Show a US-dollar estimate in the user's current display currency. */
+export function displayFromUsd(usd, currency = 'USD') {
+  return fromXaf(toXaf(usd, 'USD'), currency || 'USD');
+}
+
 /** Convert a stored XAF amount into a display currency. */
 export function fromXaf(xaf, currency = 'USD') {
   const n = Number(xaf) || 0;
@@ -75,7 +80,7 @@ export function fromXaf(xaf, currency = 'USD') {
 }
 
 export function fmtCurrency(currency, amountXaf) {
-  const code = String(currency || 'XAF').toUpperCase();
+  const code = String(currency || 'USD').toUpperCase();
   const amt = fromXaf(amountXaf, code);
   // US/UK grouping: 1,234,567
   const num = groupDigits(amt);

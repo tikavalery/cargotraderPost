@@ -5,6 +5,7 @@ import PurchaseAiPhotoSection from './PurchaseAiPhotoSection';
 import { applyAiToPurchaseForm } from '../../utils/purchaseAi';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
 import { useT } from '../../i18n/LanguageContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 export default function PurchaseForm({
   form,
@@ -20,6 +21,8 @@ export default function PurchaseForm({
   onAddSupplier
 }) {
   const t = useT();
+  const { currency } = useCurrency();
+  const priceStep = currency === 'XAF' || currency === 'XOF' ? '1' : '0.01';
   const set = (key) => (e) => {
     const val = e.target.type === 'number' ? e.target.value : e.target.value;
     setForm((f) => ({ ...f, [key]: val }));
@@ -117,24 +120,29 @@ export default function PurchaseForm({
               <label className="form-label">Location</label>
               <select className="form-select" value={form.location} onChange={set('location')}>
                 <option value="">Select location…</option>
-                {groups.map((grp) => (
-                  <optgroup key={grp.label} label={grp.label}>
-                    {grp.items.map((item) => (
-                      <option key={item.id || item.name} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                {groups.map((grp) => {
+                  const options = grp.items.map((item) => (
+                    <option key={item.id || item.name} value={item.name}>
+                      {item.name}
+                    </option>
+                  ));
+                  if (!grp.label) return options;
+                  return (
+                    <optgroup key={grp.label} label={grp.label}>
+                      {options}
+                    </optgroup>
+                  );
+                })}
               </select>
             </div>
             <div className="form-group">
               <label className="form-label">
-                Purchase Price (XAF) <span className="req">*</span>
+                {t('Purchase Price')} ({currency}) <span className="req">*</span>
               </label>
               <input
                 type="number"
                 min="0"
+                step={priceStep}
                 className="form-input"
                 placeholder="Cost per unit"
                 value={form.purchasePrice}
@@ -143,11 +151,12 @@ export default function PurchaseForm({
             </div>
             <div className="form-group">
               <label className="form-label">
-                Target Price (XAF) <span className="req">*</span>
+                {t('Target Price')} ({currency}) <span className="req">*</span>
               </label>
               <input
                 type="number"
                 min="0"
+                step={priceStep}
                 className="form-input"
                 placeholder="Per unit"
                 value={form.targetPrice}

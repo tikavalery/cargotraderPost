@@ -587,8 +587,8 @@ const fr = {
   '{days}-day free trial for new subscribers': 'Essai gratuit de {days} jours pour les nouveaux abonnés',
   'New paid subscriptions include a {days}-day free trial (card required; billed after the trial).':
     'Les nouveaux abonnements payants incluent un essai gratuit de {days} jours (carte requise ; facturation après l’essai).',
-  'Plan prices are in USD. Inventory and POS amounts in the app can use your preferred currency (for example XAF). Applicable taxes are calculated at Stripe Checkout when tax collection is enabled. See':
-    'Les tarifs sont en USD. Les montants inventaire/POS dans l’app peuvent utiliser votre devise (par ex. XAF). Les taxes applicables sont calculées sur Stripe Checkout si la collecte est activée. Voir',
+  'Plan prices are in USD. Inventory and POS amounts in the app use your preferred currency, which defaults to USD. Applicable taxes are calculated at Stripe Checkout when tax collection is enabled. See':
+    'Les tarifs sont en USD. Les montants inventaire/POS utilisent votre devise préférée, USD par défaut. Les taxes applicables sont calculées sur Stripe Checkout si la collecte est activée. Voir',
   'Contact your business owner or manager to upgrade the subscription.':
     'Contactez le propriétaire ou le responsable pour modifier l’abonnement.',
   'Current plan': 'Formule actuelle',
@@ -908,6 +908,9 @@ const fr = {
 
   'Purchase Price (XAF)': 'Prix d’achat (XAF)',
   'Target Price (XAF)': 'Prix cible (XAF)',
+  Cost: 'Coût',
+  Target: 'Cible',
+  'Est. cost': 'Coût est.',
   'Inventory Report': 'Rapport d’inventaire',
   'Individual Items Inventory Report': 'Rapport d’inventaire des articles individuels',
   'Warehouse Inventory — {name}': 'Inventaire de l’entrepôt — {name}',

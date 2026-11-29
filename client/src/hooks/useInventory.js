@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { inventoryItemsApi } from '../api';
+import { isBuiltInTransitLocation } from './useLocations';
 import { useAuth } from '../context/AuthContext';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 
@@ -91,7 +92,7 @@ export function useInventoryMeta() {
       inventoryItemsApi.suppliers().catch(() => ({ data: { data: [] } })),
       inventoryItemsApi.groups().catch(() => ({ data: { data: [] } }))
     ]);
-    setLocations(locRes.data.data || []);
+    setLocations((locRes.data.data || []).filter((loc) => !isBuiltInTransitLocation(loc)));
     setSuppliers(supRes.data.data || []);
     setGroups(grpRes.data.data || []);
   }, []);

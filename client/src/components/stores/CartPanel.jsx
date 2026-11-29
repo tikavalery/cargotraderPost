@@ -3,6 +3,7 @@ import { formatXaf } from '../../utils/format';
 import { posApi } from '../../services/posApi';
 import PosProductThumb from './PosProductThumb';
 import { useT } from '../../i18n/LanguageContext';
+import { useCurrency } from '../../context/CurrencyContext';
 
 export default function CartPanel({
   lines,
@@ -20,6 +21,7 @@ export default function CartPanel({
   onCancel
 }) {
   const t = useT();
+  const { currency } = useCurrency();
   const [promoInput, setPromoInput] = useState('');
   const [applying, setApplying] = useState(false);
 
@@ -143,7 +145,7 @@ export default function CartPanel({
               className={discType === 'xaf' ? 'active' : ''}
               onClick={() => onDiscTypeChange('xaf')}
             >
-              XAF
+              {currency}
             </button>
           </div>
           <div className="pos-disc-row">
@@ -152,7 +154,7 @@ export default function CartPanel({
               className="pos-disc-input"
               value={discVal}
               min={0}
-              step={discType === 'pct' ? 1 : 100}
+              step={discType === 'pct' ? 1 : (currency === 'XAF' || currency === 'XOF' ? 100 : 0.01)}
               placeholder="0"
               onChange={(e) => onDiscValChange(Number(e.target.value) || 0)}
             />

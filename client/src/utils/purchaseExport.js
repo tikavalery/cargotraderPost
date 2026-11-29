@@ -1,4 +1,6 @@
 import { formatXaf } from './format';
+import { fromXaf } from '../constants/financeConstants';
+import { readStoredCurrency } from './resolveCurrency';
 
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
@@ -96,6 +98,8 @@ function openPrintWindow(title, bodyHtml) {
 }
 
 export function purchasesExportRows(purchases = []) {
+  const currency = readStoredCurrency() || 'USD';
+  const money = (xaf) => fromXaf(xaf, currency);
   return purchases.map((p) => ({
     ID: p.purchaseId || p.id || '',
     Item: p.itemName || '',
@@ -104,9 +108,9 @@ export function purchasesExportRows(purchases = []) {
     Supplier: supplierName(p),
     Qty: p.quantity ?? 0,
     Location: p.location || '',
-    'Purchase Price (XAF)': p.purchasePrice || 0,
-    'Target Price (XAF)': p.targetPrice || 0,
-    'Purchase Value (XAF)': p.purchaseValue || 0,
+    [`Purchase Price (${currency})`]: money(p.purchasePrice || 0),
+    [`Target Price (${currency})`]: money(p.targetPrice || 0),
+    [`Purchase Value (${currency})`]: money(p.purchaseValue || 0),
     Purchased: p.purchaseDate || '',
     Status: statusLabel(p.status),
     Notes: p.notes || ''

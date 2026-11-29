@@ -8,6 +8,8 @@ import { usePosProducts } from '../../hooks/usePosProducts';
 import { useHeldSales } from '../../hooks/useHeldSales';
 import { posApi, storesApi } from '../../services/posApi';
 import { formatXaf } from '../../utils/format';
+import { toXaf } from '../../constants/financeConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 import PosNavbar from '../../components/stores/PosNavbar';
 import ProductGrid from '../../components/stores/ProductGrid';
 import CartPanel from '../../components/stores/CartPanel';
@@ -21,6 +23,7 @@ import { useT } from '../../i18n/LanguageContext';
 
 export default function PosTerminalPage() {
   const t = useT();
+  const { currency } = useCurrency();
   const { activeStore, storeId } = usePosStore();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -107,7 +110,7 @@ export default function PosTerminalPage() {
       parts.push(
         cart.discType === 'pct'
           ? t('{pct}% manual discount', { pct: cart.discVal })
-          : t('{amount} manual discount', { amount: formatXaf(cart.discVal) })
+          : t('{amount} manual discount', { amount: formatXaf(toXaf(cart.discVal, currency)) })
       );
     }
     if (cart.promoCode && Number(cart.promoPct) > 0) {

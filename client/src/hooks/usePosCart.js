@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { calcCartTotals } from '../utils/calcCartTotals';
+import { toXaf } from '../constants/financeConstants';
+import { useCurrency } from '../context/CurrencyContext';
 
 export function usePosCart(initial = {}) {
   const [lines, setLines] = useState(initial.lines || []);
@@ -12,16 +14,17 @@ export function usePosCart(initial = {}) {
   const [tendered, setTendered] = useState(initial.tendered ?? 100000);
   const [momoNumber, setMomoNumber] = useState('');
   const [momoNetwork, setMomoNetwork] = useState('MTN MoMo');
+  const { currency } = useCurrency();
 
   /** Only cash is accepted until Mobile Money / Card are launched. */
   const setPayment = useCallback(() => {
     setPaymentState('Cash');
   }, []);
 
-  const totals = useMemo(
-    () => calcCartTotals(lines, discType, discVal, promoPct),
-    [lines, discType, discVal, promoPct]
-  );
+  const totals = useMemo(() => {
+    const amount = discType === 'pct' ? discVal : toXaf(discVal, currency);
+    return calcCartTotals(lines, discType, amount, promoPct);
+  }, [lines, discType, discVal, promoPct, currency]);
 
   const isMobileMoney = false;
 

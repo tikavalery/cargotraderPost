@@ -135,7 +135,7 @@ export function buildProfitLossSummaryText(data, { businessName = 'Business', ra
 }
 
 /** Export P&L as Excel-compatible CSV. */
-export function exportProfitLossExcel(data, { businessName = 'Business', rangeLabel = '', currency = 'XAF', filename } = {}) {
+export function exportProfitLossExcel(data, { businessName = 'Business', rangeLabel = '', currency = 'USD', filename } = {}) {
   if (!data) return false;
   const kpis = data.kpis || {};
   const statement = data.statement || [];
@@ -160,7 +160,7 @@ export function exportProfitLossExcel(data, { businessName = 'Business', rangeLa
   lines.push([]);
 
   lines.push(['Statement']);
-  lines.push(['Item', 'Amount (XAF)', 'Type']);
+  lines.push(['Item', `Amount (${currency})`, 'Type']);
   if (statement.length) {
     statement.forEach((row) => {
       lines.push([row.label || '', statementAmount(row), row.type || 'line']);
@@ -175,7 +175,7 @@ export function exportProfitLossExcel(data, { businessName = 'Business', rangeLa
 }
 
 /** Printable P&L report (Save as PDF from browser print). */
-export function exportProfitLossPdf(data, { businessName = 'Business', rangeLabel = '', currency = 'XAF' } = {}) {
+export function exportProfitLossPdf(data, { businessName = 'Business', rangeLabel = '', currency = 'USD' } = {}) {
   if (!data) return false;
   const kpis = data.kpis || {};
   const statement = data.statement || [];
@@ -221,7 +221,7 @@ export function exportProfitLossPdf(data, { businessName = 'Business', rangeLabe
 
      <h2>Statement</h2>
      <table>
-       <thead><tr><th>Item</th><th>Amount (XAF)</th></tr></thead>
+       <thead><tr><th>Item</th><th>Amount (${escapeHtml(currency)})</th></tr></thead>
        <tbody>${stmtRows}</tbody>
      </table>
      <p class="sub no-print">Use your browser’s print dialog → Save as PDF.</p>`

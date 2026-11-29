@@ -16,12 +16,12 @@ export function formatGroupedNumber(n, options = {}) {
  */
 export function formatXaf(n) {
   if (n == null || n === '' || Number.isNaN(Number(n))) return '—';
-  const currency = readStoredCurrency() || 'XAF';
+  const currency = readStoredCurrency() || 'USD';
   return fmtCurrency(currency, Number(n) || 0);
 }
 
 /** Explicit currency formatter (XAF base amount). */
 export function formatMoney(n, currency) {
   if (n == null || n === '' || Number.isNaN(Number(n))) return '—';
-  return fmtCurrency(currency || readStoredCurrency() || 'XAF', Number(n) || 0);
+  return fmtCurrency(currency || readStoredCurrency() || 'USD', Number(n) || 0);
 }

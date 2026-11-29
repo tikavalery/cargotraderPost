@@ -475,7 +475,7 @@ export const deleteExpense = asyncHandler(async (req, res) => {
 });
 
 export const cashFlow = asyncHandler(async (req, res) => {
-  const currency = req.query.currency || 'XAF';
+  const currency = req.query.currency || 'USD';
   const range = req.query.range || 'month';
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getCashFlowPage(req.businessId, {
@@ -517,7 +517,7 @@ export const convertRate = asyncHandler(async (req, res) => {
 });
 
 export const profitLoss = asyncHandler(async (req, res) => {
-  const currency = req.query.currency || 'XAF';
+  const currency = req.query.currency || 'USD';
   const range = req.query.range || 'month';
   const { start, end } = req.query;
   const data = await getProfitLossPage(req.businessId, { currency, range, start, end });

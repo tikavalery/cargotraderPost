@@ -13,7 +13,7 @@ const EMPTY_REVENUE = {
   source: REVENUE_SOURCES[0],
   description: '',
   amount: '',
-  currency: 'XAF',
+  currency: 'USD',
   reference: ''
 };
 
@@ -216,7 +216,7 @@ const EMPTY_EXPENSE = {
   category: OPERATING_EXPENSE_CATEGORIES[0],
   description: '',
   amount: '',
-  currency: 'XAF',
+  currency: 'USD',
   reference: '',
   shipmentId: '',
   receipts: []

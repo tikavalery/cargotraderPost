@@ -1,3 +1,12 @@
+import { displayFromUsd } from '../constants/financeConstants';
+import { readStoredCurrency } from './resolveCurrency';
+
+function aiPrice(usd) {
+  if (!(Number(usd) > 0)) return '';
+  const currency = readStoredCurrency() || 'USD';
+  return String(displayFromUsd(usd, currency));
+}
+
 /** Merge AI analysis into purchase form notes without duplicating blocks */
 export function mergeAiNotes(existing = '', { subCategory, suggestedDescription }) {
   const parts = [];
@@ -29,10 +38,8 @@ export function applyAiToPurchaseForm(form, data) {
     itemName: data.itemName || form.itemName,
     category: data.category || form.category,
     condition: data.condition || form.condition,
-    purchasePrice:
-      data.estimatedPurchasePrice > 0 ? String(data.estimatedPurchasePrice) : form.purchasePrice,
-    targetPrice:
-      data.suggestedTargetPrice > 0 ? String(data.suggestedTargetPrice) : form.targetPrice,
+    purchasePrice: aiPrice(data.estimatedPurchasePrice) || form.purchasePrice,
+    targetPrice: aiPrice(data.suggestedTargetPrice) || form.targetPrice,
     notes: mergeAiNotes(form.notes, data)
   };
 }

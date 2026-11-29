@@ -25,7 +25,7 @@ ${ANALYSIS_SCHEMA}
 Allowed category values (pick the closest exact match):
 ${EXPENSE_CATEGORIES.join(', ')}
 
-Allowed currency codes when visible (otherwise use XAF):
+Allowed currency codes when visible (otherwise use USD):
 ${VALID_CURRENCIES.join(', ')}
 
 Guidelines:
@@ -51,9 +51,9 @@ export function matchExpenseCategory(aiCategory) {
 }
 
 function matchCurrency(code) {
-  const raw = String(code || 'XAF').trim().toUpperCase();
+  const raw = String(code || 'USD').trim().toUpperCase();
   if (VALID_CURRENCIES.includes(raw)) return raw;
-  return 'XAF';
+  return 'USD';
 }
 
 function normalizeDate(value) {

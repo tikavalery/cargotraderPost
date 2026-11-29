@@ -14,6 +14,8 @@ import { purchasesApi, suppliersApi } from '../../api';
 import { resolvePhotosForSave } from '../../utils/cloudinaryUpload';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { useT } from '../../i18n/LanguageContext';
+import { displayFromUsd, toXaf } from '../../constants/financeConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -32,14 +34,15 @@ function emptyLine() {
   };
 }
 
-function lineFromAi(item) {
+function lineFromAi(item, currency) {
+  const price = (usd) => (Number(usd) > 0 ? String(displayFromUsd(usd, currency)) : '');
   return {
     ...emptyLine(),
     itemName: item.itemName || '',
     category: normalizeCategory(item.category, 'Clothes'),
     quantity: Math.max(1, Number(item.quantity) || 1),
-    purchasePrice: item.estimatedPurchasePrice != null ? String(item.estimatedPurchasePrice) : '',
-    targetPrice: item.suggestedTargetPrice != null ? String(item.suggestedTargetPrice) : '',
+    purchasePrice: price(item.estimatedPurchasePrice),
+    targetPrice: price(item.suggestedTargetPrice),
     condition: item.condition || '',
     notes: item.suggestedDescription || ''
   };
@@ -47,6 +50,7 @@ function lineFromAi(item) {
 
 export default function BulkNewPurchasePage() {
   const t = useT();
+  const { currency } = useCurrency();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { suppliers, refresh: refreshSuppliers } = useSuppliers();
@@ -98,7 +102,7 @@ export default function BulkNewPurchasePage() {
   const handleAiApply = (data) => {
     const items = Array.isArray(data?.items) ? data.items : [];
     if (items.length) {
-      setLines(items.map(lineFromAi));
+      setLines(items.map((item) => lineFromAi(item, currency)));
       // New line keys — clear previous photo assignments
       setItemPhotos((prev) =>
         prev.map((p) => ({ ...p, lineKey: '', confidence: 0, identifiedAs: p.identifiedAs || '' }))
@@ -169,8 +173,8 @@ export default function BulkNewPurchasePage() {
           itemName: String(row.itemName).trim(),
           category: normalizeCategory(row.category, 'Clothes'),
           quantity: Number(row.quantity) || 1,
-          purchasePrice: Number(row.purchasePrice) || 0,
-          targetPrice: Number(row.targetPrice) || 0,
+          purchasePrice: toXaf(row.purchasePrice, currency),
+          targetPrice: toXaf(row.targetPrice, currency),
           notes: [row.condition, row.notes].filter(Boolean).join(' · ').slice(0, 500),
           photos: readyPhotos
         });
@@ -279,15 +283,19 @@ export default function BulkNewPurchasePage() {
                   onChange={(e) => setLocation(e.target.value)}
                 >
                   <option value="">No location — assign later</option>
-                  {groups.map((grp) => (
-                    <optgroup key={grp.label} label={grp.label}>
-                      {grp.items.map((item) => (
-                        <option key={item.id || item.name} value={item.name}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  {groups.map((grp) => {
+                    const options = grp.items.map((item) => (
+                      <option key={item.id || item.name} value={item.name}>
+                        {item.name}
+                      </option>
+                    ));
+                    if (!grp.label) return options;
+                    return (
+                      <optgroup key={grp.label} label={grp.label}>
+                        {options}
+                      </optgroup>
+                    );
+                  })}
                 </select>
                 <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
                   Every item in this batch uses the same location. Leave empty to place stock later.
@@ -316,8 +324,8 @@ export default function BulkNewPurchasePage() {
                     <th>Item</th>
                     <th>Category</th>
                     <th>Qty</th>
-                    <th>Cost (XAF)</th>
-                    <th>Target (XAF)</th>
+                    <th>{t('Cost')} ({currency})</th>
+                    <th>{t('Target')} ({currency})</th>
                     <th>Notes</th>
                     <th />
                   </tr>
@@ -428,7 +436,14 @@ export default function BulkNewPurchasePage() {
                 {totals.rows} line{totals.rows === 1 ? '' : 's'}
               </span>
               <span>{totals.units} unit{totals.units === 1 ? '' : 's'}</span>
-              <span>Est. cost {totals.cost.toLocaleString('en-US')} XAF</span>
+              <span>
+                {t('Est. cost')}{' '}
+                {(currency === 'XAF' || currency === 'XOF'
+                  ? Math.round(totals.cost).toLocaleString('en-US')
+                  : totals.cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                )}{' '}
+                {currency}
+              </span>
               <span>
                 {itemPhotos.filter((p) => p.lineKey).length}/{itemPhotos.length || 0} photos matched
               </span>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
 import { normalizeCategory } from '../../constants/categories';
+import { fromXaf, toXaf } from '../../constants/financeConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 import { useT } from '../../i18n/LanguageContext';
 
 const EMPTY = {
@@ -17,6 +19,7 @@ const EMPTY = {
 
 export default function WarehouseStockItemModal({ open, warehouseName, item, onClose, onSave, saving }) {
   const t = useT();
+  const { currency } = useCurrency();
   const [form, setForm] = useState(EMPTY);
   const isEdit = Boolean(item);
 
@@ -29,15 +32,19 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
         category: normalizeCategory(item.category, 'Clothes'),
         qty: item.qty ?? 1,
         location: item.location || warehouseName || '',
-        purchasePrice: item.purchasePrice || '',
-        targetPrice: item.targetPrice || '',
+        purchasePrice: item.purchasePrice != null && item.purchasePrice !== ''
+          ? fromXaf(item.purchasePrice, currency)
+          : '',
+        targetPrice: item.targetPrice != null && item.targetPrice !== ''
+          ? fromXaf(item.targetPrice, currency)
+          : '',
         purchaseDate: item.purchaseDate || new Date().toISOString().slice(0, 10),
         notes: item.notes || ''
       });
     } else {
       setForm({ ...EMPTY, location: warehouseName || '' });
     }
-  }, [open, item, warehouseName]);
+  }, [open, item, warehouseName, currency]);
 
   useEffect(() => {
     if (!open) return;
@@ -65,7 +72,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
             e.preventDefault();
             const payload = {
               ...form,
-              targetPrice: Number(form.targetPrice) || 0
+              targetPrice: toXaf(form.targetPrice, currency)
             };
             // Qty and purchase cost must not change via stock edit — use proper flows.
             if (isEdit) {
@@ -74,7 +81,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
               delete payload.purchaseValue;
             } else {
               payload.qty = Number(form.qty) || 1;
-              payload.purchasePrice = Number(form.purchasePrice) || 0;
+              payload.purchasePrice = toXaf(form.purchasePrice, currency);
             }
             onSave(payload);
           }}
@@ -123,7 +130,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
             </div>
             <div className="form-grid-2">
               <div>
-                <label className="form-label">{t('Purchase Price')} (XAF)</label>
+                <label className="form-label">{t('Purchase Price')} ({currency})</label>
                 <input
                   type="number"
                   className="form-input"
@@ -144,7 +151,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
                 )}
               </div>
               <div>
-                <label className="form-label">{t('Target Price')} (XAF)</label>
+                <label className="form-label">{t('Target Price')} ({currency})</label>
                 <input type="number" className="form-input" value={form.targetPrice} onChange={set('targetPrice')} />
               </div>
             </div>

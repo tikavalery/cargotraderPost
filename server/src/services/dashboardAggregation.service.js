@@ -171,7 +171,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
   const posTodayCount = todayPosStats[0]?.count || 0;
   const todayTotalXaf = posTodayCount > 0 ? posTodayXaf : financeTodayXaf;
   const todayTxnCount = posTodayCount > 0 ? posTodayCount : financeTodayCount;
-  const todaySalesFmt = fmtCurrency(currency || 'XAF', todayTotalXaf);
+  const todaySalesFmt = fmtCurrency(currency || 'USD', todayTotalXaf);
   const { kpis, revenueBySource, expenseByCategory, cashFlow, plSummary } = financeData;
 
   return {

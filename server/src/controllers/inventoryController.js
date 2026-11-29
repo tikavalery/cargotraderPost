@@ -1080,8 +1080,9 @@ export const listLocations = asyncHandler(async (req, res) => {
       .sort()
       .map((name) => ({ name, type: 'store' }));
 
-    const otherNames = new Set(['On Transit', 'Douala Port']);
+    const otherNames = new Set();
     items.forEach((n) => {
+      if (isTransitLocation(n)) return;
       const isWarehouse = warehouseItems.some((w) => w.name === n);
       const isStore =
         storeLabelSet.has(n) ||
@@ -1091,12 +1092,12 @@ export const listLocations = asyncHandler(async (req, res) => {
 
     const groups = [
       { label: 'Warehouses', items: warehouseItems },
-      { label: 'Stores', items: storeItems },
-      {
-        label: 'Other',
-        items: [...otherNames].sort().map((name) => ({ name, type: 'other' }))
-      }
+      { label: 'Stores', items: storeItems }
     ];
+    const customItems = [...otherNames].sort().map((name) => ({ name, type: 'custom' }));
+    if (customItems.length) {
+      groups.push({ label: '', items: customItems });
+    }
 
     return res.json({ ok: true, groups });
   }
@@ -1116,9 +1117,10 @@ export const listLocations = asyncHandler(async (req, res) => {
       names.add(locationLabelForStore(matchedStore));
       return;
     }
+    if (isTransitLocation(n)) return;
     names.add(n);
   });
-  res.json({ ok: true, data: [...names].sort() });
+  res.json({ ok: true, data: [...names].filter((n) => !isTransitLocation(n)).sort() });
 });
 
 export const listSuppliersForPicker = asyncHandler(async (req, res) => {

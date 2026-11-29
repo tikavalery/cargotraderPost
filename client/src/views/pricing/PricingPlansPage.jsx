@@ -255,7 +255,7 @@ export default function PricingPlansPage() {
             </p>
             <p className="pricing-billing-note page-chrome-dense-hide">
               {t(
-                'Plan prices are in USD. Inventory and POS amounts in the app can use your preferred currency (for example XAF). Applicable taxes are calculated at Stripe Checkout when tax collection is enabled. See'
+                'Plan prices are in USD. Inventory and POS amounts in the app use your preferred currency, which defaults to USD. Applicable taxes are calculated at Stripe Checkout when tax collection is enabled. See'
               )}{' '}
               <Link to="/terms">{t('Terms of Service')}</Link>
               {' '}

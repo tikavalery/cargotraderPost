@@ -11,7 +11,7 @@ const ANALYSIS_SCHEMA = `{
   "subCategory": "string — more specific type, e.g. Sneakers, Smartphone",
   "condition": "string — grade like New, Like New, Good, Fair, Used, Damaged",
   "suggestedDescription": "string — 1-3 sentences for purchase notes",
-  "estimatedPurchasePrice": "number — estimated wholesale/cost price in XAF (Central African CFA franc) for resale in Cameroon"
+  "estimatedPurchasePrice": "number — estimated wholesale/cost price in US dollars (USD)"
 }`;
 
 const RECEIPT_SCHEMA = `{
@@ -22,7 +22,7 @@ const RECEIPT_SCHEMA = `{
       "itemName": "string — concise product title for inventory",
       "category": "string — must be one of the allowed categories list",
       "quantity": "number — line quantity (default 1)",
-      "estimatedPurchasePrice": "number — UNIT cost in XAF (Central African CFA franc)",
+      "estimatedPurchasePrice": "number — UNIT cost in US dollars (USD)",
       "condition": "string — New, Like New, Good, Fair, Used, or Damaged",
       "suggestedDescription": "string — short note from the receipt line"
     }
@@ -41,7 +41,7 @@ ${INVENTORY_CATEGORIES.join(', ')}
 
 Guidelines:
 - itemName: specific brand/model when visible, otherwise descriptive name
-- estimatedPurchasePrice: realistic XAF wholesale estimate for similar goods in Cameroon import/resale market
+- estimatedPurchasePrice: realistic wholesale estimate in US dollars (USD) for similar goods. Do not return CFA francs.
 - condition: assess visible wear, packaging, defects
 - Be practical for a thrift/import business buying mixed lots`;
 }
@@ -59,7 +59,7 @@ ${INVENTORY_CATEGORIES.join(', ')}
 Guidelines:
 - Include one object in items[] per purchased product line (skip tax, shipping, totals, payment lines)
 - quantity: use the receipt qty; default 1 if missing
-- estimatedPurchasePrice: UNIT price converted to XAF (approx. 1 USD ≈ 600 XAF, 1 CNY ≈ 85 XAF if needed)
+- estimatedPurchasePrice: UNIT price in US dollars (USD). If the receipt shows another currency, convert it to USD (approx. 600 XAF ≈ 1 USD, 7 CNY ≈ 1 USD).
 - If only a line total is shown, divide by quantity to get unit price
 - itemName: clear inventory title (brand/model when visible)
 - Prefer 1–40 line items; if the receipt is huge, prioritize the clearest lines
@@ -136,8 +136,13 @@ function parseJsonResponse(text) {
   return JSON.parse(raw);
 }
 
+function roundUsd(value) {
+  const n = Number(value) || 0;
+  return Math.max(0, Math.round(n * 100) / 100);
+}
+
 function normalizeAnalysis(raw) {
-  const purchasePrice = Math.max(0, Math.round(Number(raw.estimatedPurchasePrice) || 0));
+  const purchasePrice = roundUsd(raw.estimatedPurchasePrice);
   const category = matchInventoryCategory(raw.category);
   return {
     itemName: String(raw.itemName || '').trim().slice(0, 120),
@@ -146,12 +151,12 @@ function normalizeAnalysis(raw) {
     condition: String(raw.condition || 'Good').trim().slice(0, 40),
     suggestedDescription: String(raw.suggestedDescription || '').trim().slice(0, 500),
     estimatedPurchasePrice: purchasePrice,
-    suggestedTargetPrice: purchasePrice > 0 ? Math.round(purchasePrice * 1.8) : 0
+    suggestedTargetPrice: purchasePrice > 0 ? roundUsd(purchasePrice * 1.8) : 0
   };
 }
 
 function normalizeReceiptLine(raw) {
-  const purchasePrice = Math.max(0, Math.round(Number(raw.estimatedPurchasePrice) || 0));
+  const purchasePrice = roundUsd(raw.estimatedPurchasePrice);
   const quantity = Math.max(1, Math.round(Number(raw.quantity) || 1));
   return {
     itemName: String(raw.itemName || '').trim().slice(0, 120),
@@ -160,7 +165,7 @@ function normalizeReceiptLine(raw) {
     condition: String(raw.condition || 'New').trim().slice(0, 40),
     suggestedDescription: String(raw.suggestedDescription || '').trim().slice(0, 500),
     estimatedPurchasePrice: purchasePrice,
-    suggestedTargetPrice: purchasePrice > 0 ? Math.round(purchasePrice * 1.8) : 0
+    suggestedTargetPrice: purchasePrice > 0 ? roundUsd(purchasePrice * 1.8) : 0
   };
 }
 

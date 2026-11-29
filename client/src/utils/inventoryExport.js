@@ -4,6 +4,8 @@ import { categoryLabel } from '../constants/categories';
 import fr from '../i18n/fr';
 import { formatMessage, readStoredLang } from '../i18n/storage';
 import { itemPurchasePrice, itemTargetPrice } from '../theme/inventoryConstants';
+import { fromXaf } from '../constants/financeConstants';
+import { readStoredCurrency } from './resolveCurrency';
 import { buildItemQrPayload } from './itemQr';
 
 function reportLang() {
@@ -19,6 +21,14 @@ function tr(key, vars) {
   const source = key == null ? '' : String(key);
   const translated = reportLang() === 'en' ? source : fr[source] ?? source;
   return formatMessage(translated, vars);
+}
+
+function reportCurrency() {
+  return readStoredCurrency() || 'USD';
+}
+
+function reportMoney(xaf) {
+  return fromXaf(xaf, reportCurrency());
 }
 
 function groupLabel(item) {
@@ -68,12 +78,12 @@ export function inventoryExportRows(items = [], { includeCost = true } = {}) {
       [tr('Qty')]: item.qty ?? 0,
       [tr('Location')]: item.location || '',
       [tr('Status')]: item.status ? tr(item.status) : '',
-      [tr('Target Price (XAF)')]: itemTargetPrice(item) || 0,
+      [`${tr('Target Price')} (${reportCurrency()})`]: reportMoney(itemTargetPrice(item) || 0),
       [tr('Purchased')]: formatReportDate(item.purchaseDate),
       [tr('Notes')]: item.notes || ''
     };
     if (includeCost) {
-      row[tr('Purchase Price (XAF)')] = itemPurchasePrice(item) || 0;
+      row[`${tr('Purchase Price')} (${reportCurrency()})`] = reportMoney(itemPurchasePrice(item) || 0);
     }
     return row;
   });

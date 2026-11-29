@@ -1,6 +1,10 @@
 import { groupDigits } from '../../utils/numberFormat';
+import { useCurrency } from '../../context/CurrencyContext';
+import { useT } from '../../i18n/LanguageContext';
 
 export default function ProfitLossStatement({ rows = [] }) {
+  const t = useT();
+  const { currency } = useCurrency();
   if (!rows.length) {
     return (
       <div className="fin-card pl-statement-card">
@@ -15,7 +19,7 @@ export default function ProfitLossStatement({ rows = [] }) {
         <thead>
           <tr>
             <th>Item</th>
-            <th className="pl-statement-amt-col">Amount (XAF)</th>
+            <th className="pl-statement-amt-col">{t('Amount')} ({currency})</th>
           </tr>
         </thead>
         <tbody>

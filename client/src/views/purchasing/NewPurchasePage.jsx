@@ -12,6 +12,8 @@ import { resolvePhotosForSave } from '../../utils/cloudinaryUpload';
 import { useInventoryMeta } from '../../hooks/useInventory';
 import { buildPurchaseNotes } from '../../utils/purchaseAi';
 import { normalizeCategory } from '../../constants/categories';
+import { fromXaf, toXaf } from '../../constants/financeConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -38,6 +40,7 @@ export default function NewPurchasePage() {
   const editId = searchParams.get('edit');
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { currency } = useCurrency();
   const formRef = useRef(null);
 
   const { suppliers, refresh: refreshSuppliers } = useSuppliers();
@@ -65,8 +68,12 @@ export default function NewPurchasePage() {
       condition: purchase.condition || '',
       quantity: purchase.quantity ?? 1,
       location: purchase.location || defaultLocation || '',
-      purchasePrice: purchase.purchasePrice ?? '',
-      targetPrice: purchase.targetPrice ?? '',
+      purchasePrice: purchase.purchasePrice != null && purchase.purchasePrice !== ''
+        ? fromXaf(purchase.purchasePrice, currency)
+        : '',
+      targetPrice: purchase.targetPrice != null && purchase.targetPrice !== ''
+        ? fromXaf(purchase.targetPrice, currency)
+        : '',
       photos: purchase.photos || [],
       supplierId: purchase.supplier?.supplierId || purchase.supplierId || '',
       purchaseDate: purchase.purchaseDate
@@ -77,7 +84,7 @@ export default function NewPurchasePage() {
     setTimeout(() => {
       document.getElementById('purchase-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
-  }, [purchase, defaultLocation]);
+  }, [purchase, defaultLocation, currency]);
 
   const validateSaved = () => {
     if (!form.itemName.trim()) {
@@ -115,8 +122,8 @@ export default function NewPurchasePage() {
       category: form.category,
       group: form.group.trim() || null,
       location: form.location,
-      purchasePrice: Number(form.purchasePrice) || 0,
-      targetPrice: Number(form.targetPrice) || 0,
+      purchasePrice: toXaf(form.purchasePrice, currency),
+      targetPrice: toXaf(form.targetPrice, currency),
       supplierId: form.supplierId,
       purchaseDate: form.purchaseDate,
       notes: buildPurchaseNotes(form.notes, form.condition),
