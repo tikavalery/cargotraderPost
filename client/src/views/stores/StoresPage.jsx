@@ -12,6 +12,7 @@ import StoreGrid from '../../components/stores/StoreGrid';
 import AddEditStoreModal from '../../components/stores/AddEditStoreModal';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import PlanLimitBanner from '../../components/plan/PlanLimitBanner';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
 
 const BREADCRUMBS = [
@@ -39,6 +40,7 @@ export default function StoresPage() {
 
   const openAddStore = () => {
     if (atStoreLimit) {
+      showPlanLimit('stores');
       showToast(
         storeLimit != null
           ? `Your plan allows up to ${storeLimit} store${storeLimit === 1 ? '' : 's'} (${storesUsed} used). Existing stores are kept — upgrade or remove one to add another.`
@@ -139,7 +141,8 @@ export default function StoresPage() {
         <AccountantReadOnlyNotice module="stores" />
 
         <PlanLimitBanner
-          label={t('Stores')}
+          feature="stores"
+          label="Stores"
           limit={storeLimit}
           used={storesUsed}
           planId={planId}

@@ -11,6 +11,7 @@ import DeleteStaffConfirmModal from '../../components/settings/DeleteStaffConfir
 import Td from '../../components/common/Td';
 import UserLimitBanner from '../../components/plan/UserLimitBanner';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 
 function staffId(record) {
   return record?.id || record?._id;
@@ -190,6 +191,7 @@ export default function UsersStaffPage() {
 
   const openInvite = () => {
     if (atUserLimit) {
+      showPlanLimit('users');
       showToast(
         userLimit != null
           ? `Your plan allows up to ${userLimit} users. Existing users are kept — upgrade or remove someone to invite more.`
@@ -226,12 +228,7 @@ export default function UsersStaffPage() {
             type="button"
             className="btn-add settings-invite-btn"
             onClick={openInvite}
-            disabled={atUserLimit}
-            title={
-              atUserLimit
-                ? 'User limit reached — upgrade or remove a user to invite more'
-                : 'Invite User'
-            }
+            title="Invite User"
             aria-label="Invite User"
           >
             <i className="fas fa-user-plus" />

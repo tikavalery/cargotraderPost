@@ -179,6 +179,8 @@ const fr = {
   '{plan} plan': 'formule {plan}',
   '{count} remaining': '{count} restants',
   'Upgrade plan': 'Passer à une formule supérieure',
+  'AI analyses': 'Analyses IA',
+  'this month': 'ce mois-ci',
   "You're over this plan's limit after a downgrade. Existing records stay available — remove some or upgrade to add new ones.":
     'Vous dépassez la limite de cette formule après un changement. Les enregistrements existants restent disponibles — retirez-en ou passez à une formule supérieure pour en ajouter.',
   'Limit reached. Existing records are kept; upgrade or free up space to add more.':

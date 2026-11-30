@@ -7,6 +7,8 @@ import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
+import PlanLimitBanner from '../plan/PlanLimitBanner';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 
 const MAX = 12;
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -27,7 +29,7 @@ export default function BulkItemPhotosSection({
   const inputRef = useRef(null);
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
-  const { aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
+  const { planId, aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
   const canAiAssist = hasFeature('purchaseAiFill');
   const [matching, setMatching] = useState(false);
   const [aiBanner, setAiBanner] = useState(null);
@@ -119,6 +121,7 @@ export default function BulkItemPhotosSection({
       return;
     }
     if (atAiLimit) {
+      showPlanLimit('ai');
       showToast('Monthly AI limit reached — upgrade for a higher AI allowance');
       return;
     }
@@ -180,6 +183,7 @@ export default function BulkItemPhotosSection({
 
   return (
     <div className="pur-ai-section pur-bulk-item-photos">
+      <PlanLimitBanner feature="ai" label="AI analyses" limit={aiLimit} used={aiUsed} planId={planId} unit="this month" />
       <div className="pur-ai-header">
         <div className="pur-ai-header-text">
           <h3>
@@ -187,9 +191,7 @@ export default function BulkItemPhotosSection({
           </h3>
           <p>
             {canAiAssist
-              ? atAiLimit
-                ? 'Monthly AI limit reached. Upgrade your plan for a higher AI allowance.'
-                : `Photograph each purchased item — AI matches photos to lines above. ${aiQuotaLabel}.`
+              ? `Photograph each purchased item — AI matches photos to lines above.${atAiLimit ? '' : ` ${aiQuotaLabel}.`}`
               : 'Photograph each item. AI matching is available on Professional and higher — you can still assign photos manually.'}
           </p>
         </div>
@@ -221,17 +223,6 @@ export default function BulkItemPhotosSection({
             <span className="pur-ai-chrome-label">Upload Photo</span>
           </button>
           {canAiAssist ? (
-            atAiLimit ? (
-              <Link
-                to="/pricing"
-                state={{ upgradeFeature: 'purchaseAiFill' }}
-                className="pur-ai-btn pur-ai-btn-analyze"
-                style={{ textDecoration: 'none' }}
-              >
-                <i className="fas fa-arrow-up" />
-                <span className="pur-ai-chrome-label">Upgrade AI limit</span>
-              </Link>
-            ) : (
               <button
                 type="button"
                 className="pur-ai-btn pur-ai-btn-analyze"
@@ -241,7 +232,6 @@ export default function BulkItemPhotosSection({
                 <i className={`fas ${matching ? 'fa-spinner fa-spin' : 'fa-link'}`} />
                 <span className="pur-ai-chrome-label">{matching ? 'Matching…' : 'Match to lines'}</span>
               </button>
-            )
           ) : (
             <Link
               to="/pricing"

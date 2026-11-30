@@ -1,18 +1,54 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { STATIC_PLANS } from '../../constants/plans';
 import { useT } from '../../i18n/LanguageContext';
+import {
+  claimPlanLimitNotice,
+  clearPlanLimitAnnounced,
+  hasAnnouncedPlanLimit,
+  isPlanLimitShowing,
+  markPlanLimitAnnounced,
+  releasePlanLimitNotice,
+  showPlanLimit,
+  subscribePlanLimit
+} from '../../utils/planLimitNotice';
 
 /**
- * Shows resource usage vs plan limit.
- * Grandfather policy: when over limit after downgrade, existing data is kept;
- * only new creates are blocked — copy makes that explicit.
+ * Limit notice. It is hidden while the account is under the limit.
+ * The first time usage reaches the limit it appears for a few seconds.
+ * Later it appears only when showPlanLimit(feature) runs (a blocked attempt).
  */
-export default function PlanLimitBanner({ label, limit, used, planId, unit = '' }) {
+export default function PlanLimitBanner({ feature, label, limit, used, planId, unit = '' }) {
   const t = useT();
-  if (limit == null) return null;
+  const noticeId = useRef(Symbol('plan-limit'));
+  const [isOwner, setIsOwner] = useState(false);
+  const [, setTick] = useState(0);
 
-  const overLimit = used > limit;
-  const atLimit = used >= limit;
+  const overLimit = limit != null && used > limit;
+  const atLimit = limit != null && used >= limit;
+
+  useEffect(() => subscribePlanLimit(() => setTick((n) => n + 1)), []);
+
+  useEffect(() => {
+    if (!feature) return undefined;
+    const id = noticeId.current;
+    setIsOwner(claimPlanLimitNotice(feature, id));
+    return () => releasePlanLimitNotice(feature, id);
+  }, [feature]);
+
+  useEffect(() => {
+    if (!feature || limit == null) return;
+    if (!atLimit) {
+      clearPlanLimitAnnounced(feature, limit);
+      return;
+    }
+    if (hasAnnouncedPlanLimit(feature, limit)) return;
+    markPlanLimitAnnounced(feature, limit);
+    showPlanLimit(feature);
+  }, [feature, limit, atLimit]);
+
+  if (!feature || !isOwner || !atLimit || !isPlanLimitShowing(feature)) return null;
+
   const planName = t(STATIC_PLANS[planId]?.name || planId || 'Current');
   const unitSuffix = unit ? ` ${t(unit)}` : '';
 
@@ -35,21 +71,15 @@ export default function PlanLimitBanner({ label, limit, used, planId, unit = '' 
               "You're over this plan's limit after a downgrade. Existing records stay available — remove some or upgrade to add new ones."
             )}
           </p>
-        ) : atLimit ? (
+        ) : (
           <p className="plan-usage-policy">
             {t('Limit reached. Existing records are kept; upgrade or free up space to add more.')}
           </p>
-        ) : null}
+        )}
       </div>
-      {atLimit ? (
-        <Link to="/pricing" className="btn btn-primary btn-sm">
-          {t('Upgrade plan')}
-        </Link>
-      ) : (
-        <span className="plan-usage-remaining">
-          {t('{count} remaining', { count: limit - used })}
-        </span>
-      )}
+      <Link to="/pricing" className="btn btn-primary btn-sm">
+        {t('Upgrade plan')}
+      </Link>
     </div>
   );
 }

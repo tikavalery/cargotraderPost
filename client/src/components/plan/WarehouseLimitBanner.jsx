@@ -7,6 +7,7 @@ export default function WarehouseLimitBanner() {
 
   return (
     <PlanLimitBanner
+      feature="warehouses"
       label="Warehouses"
       limit={warehouseLimit}
       used={warehousesUsed}

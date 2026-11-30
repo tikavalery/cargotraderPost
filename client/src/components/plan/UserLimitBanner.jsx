@@ -7,6 +7,7 @@ export default function UserLimitBanner() {
 
   return (
     <PlanLimitBanner
+      feature="users"
       label="Users"
       limit={userLimit}
       used={usersUsed}

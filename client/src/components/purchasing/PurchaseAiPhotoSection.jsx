@@ -7,6 +7,8 @@ import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
+import PlanLimitBanner from '../plan/PlanLimitBanner';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 
 const MAX = 12;
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -19,7 +21,7 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
   const inputRef = useRef(null);
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
-  const { aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
+  const { planId, aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
   const canAiAssist = hasFeature('purchaseAiFill');
   const [analyzing, setAnalyzing] = useState(false);
   const [aiBanner, setAiBanner] = useState(null);
@@ -93,6 +95,7 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
       return;
     }
     if (atAiLimit) {
+      showPlanLimit('ai');
       showToast('Monthly AI limit reached — upgrade for a higher AI allowance');
       return;
     }
@@ -124,6 +127,7 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
 
   return (
     <div className="pur-ai-section">
+      <PlanLimitBanner feature="ai" label="AI analyses" limit={aiLimit} used={aiUsed} planId={planId} unit="this month" />
       <div className="pur-ai-header">
         <div className="pur-ai-header-text">
           <h3>
@@ -131,9 +135,7 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
           </h3>
           <p>
             {canAiAssist
-              ? atAiLimit
-                ? 'Monthly AI limit reached. Upgrade your plan for a higher AI allowance.'
-                : `Take or upload a product photo — AI will suggest item details. ${aiQuotaLabel}.`
+              ? `Take or upload a product photo — AI will suggest item details.${atAiLimit ? '' : ` ${aiQuotaLabel}.`}`
               : 'Add product photos here. AI Purchase Assistant is available on Professional (6,000/month) and Professional Plus (20,000/month).'}
           </p>
         </div>
@@ -159,19 +161,6 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
             <span className="pur-ai-chrome-label">Upload Photo</span>
           </button>
           {canAiAssist ? (
-            atAiLimit ? (
-              <Link
-                to="/pricing"
-                state={{ upgradeFeature: 'purchaseAiFill' }}
-                className="pur-ai-btn pur-ai-btn-analyze"
-                style={{ textDecoration: 'none' }}
-                title="Upgrade AI limit"
-                aria-label="Upgrade AI limit"
-              >
-                <i className="fas fa-arrow-up" />
-                <span className="pur-ai-chrome-label">Upgrade AI limit</span>
-              </Link>
-            ) : (
               <button
                 type="button"
                 className="pur-ai-btn pur-ai-btn-analyze"
@@ -183,7 +172,6 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
                 <i className={`fas ${analyzing ? 'fa-spinner fa-spin' : 'fa-robot'}`} />
                 <span className="pur-ai-chrome-label">{analyzing ? 'Analyzing…' : 'Run Assistant'}</span>
               </button>
-            )
           ) : (
             <Link
               to="/pricing"

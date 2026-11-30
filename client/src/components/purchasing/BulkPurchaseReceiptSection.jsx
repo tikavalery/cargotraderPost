@@ -7,6 +7,8 @@ import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
+import PlanLimitBanner from '../plan/PlanLimitBanner';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 
 const MAX = 6;
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -18,7 +20,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
   const inputRef = useRef(null);
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
-  const { aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
+  const { planId, aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
   const canAiAssist = hasFeature('purchaseAiFill');
   const [analyzing, setAnalyzing] = useState(false);
   const [aiBanner, setAiBanner] = useState(null);
@@ -78,6 +80,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
       return;
     }
     if (atAiLimit) {
+      showPlanLimit('ai');
       showToast('Monthly AI limit reached — upgrade for a higher AI allowance');
       return;
     }
@@ -114,6 +117,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
 
   return (
     <div className="pur-ai-section">
+      <PlanLimitBanner feature="ai" label="AI analyses" limit={aiLimit} used={aiUsed} planId={planId} unit="this month" />
       <div className="pur-ai-header">
         <div className="pur-ai-header-text">
           <h3>
@@ -121,9 +125,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
           </h3>
           <p>
             {canAiAssist
-              ? atAiLimit
-                ? 'Monthly AI limit reached. Upgrade your plan for a higher AI allowance.'
-                : `Photograph a receipt or invoice — AI fills multiple purchase lines. ${aiQuotaLabel}.`
+              ? `Photograph a receipt or invoice — AI fills multiple purchase lines.${atAiLimit ? '' : ` ${aiQuotaLabel}.`}`
               : 'Add a receipt photo. AI Receipt Assistant is available on Professional and higher.'}
           </p>
         </div>
@@ -155,17 +157,6 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
             <span className="pur-ai-chrome-label">Upload Photo</span>
           </button>
           {canAiAssist ? (
-            atAiLimit ? (
-              <Link
-                to="/pricing"
-                state={{ upgradeFeature: 'purchaseAiFill' }}
-                className="pur-ai-btn pur-ai-btn-analyze"
-                style={{ textDecoration: 'none' }}
-              >
-                <i className="fas fa-arrow-up" />
-                <span className="pur-ai-chrome-label">Upgrade AI limit</span>
-              </Link>
-            ) : (
               <button
                 type="button"
                 className="pur-ai-btn pur-ai-btn-analyze"
@@ -175,7 +166,6 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
                 <i className={`fas ${analyzing ? 'fa-spinner fa-spin' : 'fa-robot'}`} />
                 <span className="pur-ai-chrome-label">{analyzing ? 'Reading…' : 'Read Receipt'}</span>
               </button>
-            )
           ) : (
             <Link
               to="/pricing"

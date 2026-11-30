@@ -18,6 +18,7 @@ import ShipmentPagination from '../../components/shipping/ShipmentPagination';
 import NewShipmentModal from '../../components/shipping/NewShipmentModal';
 import ShipmentDetailModal from '../../components/shipping/ShipmentDetailModal';
 import PlanLimitBanner from '../../components/plan/PlanLimitBanner';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentExport';
 
@@ -111,6 +112,7 @@ export default function ActiveShipmentsPage() {
 
   const handleNewShipment = () => {
     if (atShipmentLimit) {
+      showPlanLimit('shipments');
       showToast(
         shipmentLimit != null
           ? `Your plan allows ${shipmentLimit} shipment${shipmentLimit === 1 ? '' : 's'} per year (${shipmentsUsed} used). Existing shipments are kept — upgrade to create more.`
@@ -444,7 +446,8 @@ export default function ActiveShipmentsPage() {
           <AccountantReadOnlyNotice module="shipping" />
 
           <PlanLimitBanner
-            label={t('Shipments this year')}
+            feature="shipments"
+            label="Shipments this year"
             limit={shipmentLimit}
             used={shipmentsUsed}
             planId={planId}

@@ -23,6 +23,7 @@ import WarehouseDetailPanel from '../../components/warehouses/WarehouseDetailPan
 import TransferModal from '../../components/warehouses/TransferModal';
 import WarehouseLimitBanner from '../../components/plan/WarehouseLimitBanner';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
+import { showPlanLimit } from '../../utils/planLimitNotice';
 
 const BREADCRUMBS = [
   { label: 'CargoTrader', to: '/dashboard' },
@@ -107,6 +108,7 @@ export default function WarehousesPage() {
 
   const openAddWarehouse = () => {
     if (atWarehouseLimit) {
+      showPlanLimit('warehouses');
       showToast(
         warehouseLimit != null
           ? `Your plan allows up to ${warehouseLimit} warehouse${warehouseLimit === 1 ? '' : 's'}. Existing warehouses are kept — upgrade or remove one to add another.`
@@ -141,6 +143,7 @@ export default function WarehousesPage() {
 
   const handleAdd = async (form) => {
     if (atWarehouseLimit) {
+      showPlanLimit('warehouses');
       showToast(
         warehouseLimit != null
           ? `Your plan allows up to ${warehouseLimit} warehouse${warehouseLimit === 1 ? '' : 's'}. Existing warehouses are kept — upgrade or remove one to add another.`
@@ -304,12 +307,7 @@ export default function WarehousesPage() {
             type="button"
             className="btn-add-warehouse-nav"
             onClick={openAddWarehouse}
-            disabled={atWarehouseLimit}
-            title={
-              atWarehouseLimit
-                ? t('Warehouse limit reached — upgrade or remove a warehouse to add another')
-                : t('Add Warehouse')
-            }
+            title={t('Add Warehouse')}
             aria-label={t('Add Warehouse')}
           >
             <i className="fas fa-plus" />

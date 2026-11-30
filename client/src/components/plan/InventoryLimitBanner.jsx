@@ -7,6 +7,7 @@ export default function InventoryLimitBanner() {
 
   return (
     <PlanLimitBanner
+      feature="inventory"
       label="Inventory"
       limit={inventoryLimit}
       used={inventoryUsed}

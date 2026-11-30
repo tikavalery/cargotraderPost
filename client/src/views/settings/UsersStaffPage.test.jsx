@@ -207,16 +207,17 @@ describe('UsersStaffPage (unit)', () => {
     expect(screen.getByText('Invite form')).toBeInTheDocument();
   });
 
-  it('disables Invite User when at plan user limit', async () => {
+  it('shows a brief limit notice instead of inviting when at plan user limit', async () => {
+    const user = userEvent.setup();
     mockUsage = { userLimit: 2, atUserLimit: true, reload: reloadUsage };
     renderPage();
     await screen.findByRole('heading', { name: /Team members/i });
 
     const inviteBtn = screen.getByRole('button', { name: /Invite User/i });
-    expect(inviteBtn).toBeDisabled();
-    expect(inviteBtn).toHaveAttribute(
-      'title',
-      'User limit reached — upgrade or remove a user to invite more'
+    expect(inviteBtn).toBeEnabled();
+    await user.click(inviteBtn);
+    expect(showToast).toHaveBeenCalledWith(
+      expect.stringMatching(/plan allows up to 2 users/i)
     );
     expect(screen.queryByRole('dialog', { name: 'Invite user' })).not.toBeInTheDocument();
   });
