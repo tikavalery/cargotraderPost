@@ -2029,6 +2029,33 @@
 .pos-success-body { text-align: center; }
 .pos-success-body h2 { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
 .pos-success-body p { font-size: 13px; color: var(--text-mid); margin-bottom: 4px; }
+.pos-receipt {
+  text-align: left;
+  margin-top: 12px;
+  padding: 14px 14px 10px;
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--text-dark);
+  max-height: min(420px, 48vh);
+  overflow: auto;
+}
+.pos-receipt-brand { text-align: center; line-height: 1.35; }
+.pos-receipt-brand strong { display: block; font-size: 14px; }
+.pos-receipt-brand div, .pos-receipt-sku, .pos-receipt-meta { color: var(--text-mid); }
+.pos-receipt-rule { border: none; border-top: 1px dashed var(--border); margin: 8px 0; }
+.pos-receipt-row, .pos-receipt-item-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 3px 0;
+}
+.pos-receipt-item { margin: 8px 0; }
+.pos-receipt-item-name { font-weight: 700; }
+.pos-receipt-sku { font-size: 11px; }
+.pos-receipt-total { font-weight: 800; font-size: 14px; margin-top: 4px; color: var(--text-dark); }
+.pos-receipt-thanks { text-align: center; margin: 12px 0 0; }
 
 /* Sub-pages */
 .pos-page-header { margin-bottom: 16px; }

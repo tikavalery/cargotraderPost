@@ -533,6 +533,10 @@ const fr = {
   Receipt: 'Reçu',
   'Print Receipt': 'Imprimer le reçu',
   'New Sale': 'Nouvelle vente',
+  'Thank you for your purchase': 'Merci pour votre achat',
+  'Walk-in Customer': 'Client de passage',
+  '{count} items': '{count} articles',
+  '1 item': '1 article',
   'Apply a discount to this sale?\n\nYou are about to reduce the sale total. Confirm only if this discount is intentional.':
     'Appliquer une remise à cette vente ?\n\nVous allez réduire le total. Confirmez uniquement si cette remise est intentionnelle.',
   'Apply promo code {code} for {pct}% off this sale?\n\nConfirm only if this discount is intentional.':

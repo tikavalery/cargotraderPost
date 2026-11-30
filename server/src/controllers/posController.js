@@ -1,4 +1,5 @@
 import Store, { StoreLog } from '../models/Store.js';
+import Business from '../models/Business.js';
 import PosTransaction from '../models/PosTransaction.js';
 import HeldSale from '../models/HeldSale.js';
 import RegisterSession from '../models/RegisterSession.js';
@@ -12,6 +13,7 @@ import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import {
   getStoreProducts,
   lookupProduct,
+  buildSaleReceipt,
   nextTransactionId,
   calcCartTotals,
   decrementInventory,
@@ -211,12 +213,20 @@ export const createTransaction = asyncHandler(async (req, res) => {
   register.transactionCount += 1;
   await register.save();
 
+  let business = null;
+  try {
+    business = await Business.findById(req.businessId).select('name address taxId').lean();
+  } catch {
+    business = null;
+  }
+  const receipt = buildSaleReceipt(txn, { business, store, lines });
+
   res.status(201).json({
     ok: true,
     data: txn,
     transactionId,
     change: txn.change,
-    receipt: { transactionId, total: txn.total, payment: txn.payment }
+    receipt
   });
 });
 

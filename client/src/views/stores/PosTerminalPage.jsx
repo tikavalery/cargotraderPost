@@ -218,7 +218,26 @@ export default function PosTerminalPage() {
         payment: 'Cash',
         promoPct: cart.promoPct
       });
-      setReceipt(res.data?.receipt || res.data?.data);
+      const txn = res.data?.data || {};
+      const slip = res.data?.receipt || {};
+      setReceipt({
+        ...txn,
+        ...slip,
+        lines: slip.lines?.length ? slip.lines : txn.lines || [],
+        subtotal: slip.subtotal ?? txn.subtotal,
+        discount: slip.discount ?? txn.discount,
+        tax: slip.tax ?? txn.tax,
+        total: slip.total ?? txn.total,
+        tendered: slip.tendered ?? txn.tendered,
+        change: slip.change ?? txn.change,
+        cashierName: slip.cashierName || txn.cashierName,
+        customerName: slip.customerName || txn.customerName,
+        storeName: slip.storeName || txn.storeName || activeStore?.name,
+        businessName: slip.businessName || activeStore?.name || 'CargoTrader',
+        storeAddress: slip.storeAddress || [activeStore?.address, activeStore?.city].filter(Boolean).join(', '),
+        storePhone: slip.storePhone || activeStore?.phone || '',
+        date: slip.date || txn.date || txn.createdAt
+      });
       setSuccessOpen(true);
       cart.clearCart();
       refetch();

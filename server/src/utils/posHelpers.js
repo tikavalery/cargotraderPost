@@ -445,6 +445,43 @@ export function calcCartTotals(lines, discType = 'pct', discVal = 0, promoPct = 
   return { subtotal, discount, tax: 0, total, itemCount };
 }
 
+export function buildSaleReceipt(txn, { business, store, lines } = {}) {
+  const sold = (Array.isArray(lines) ? lines : txn?.lines) || [];
+  const items = (Array.isArray(sold) ? sold : []).map((line) => {
+    const qty = Number(line.qty) || 0;
+    const price = Number(line.price) || 0;
+    return {
+      name: line.name || line.sku || 'Item',
+      sku: line.sku || '',
+      qty,
+      price,
+      lineTotal: Math.round(price * qty)
+    };
+  });
+  const address = [store?.address, store?.city].map((part) => String(part || '').trim()).filter(Boolean).join(', ');
+  return {
+    transactionId: txn.transactionId,
+    date: txn.date || txn.createdAt || new Date().toISOString(),
+    businessName: business?.name || store?.name || 'CargoTrader',
+    storeName: txn.storeName || store?.name || '',
+    storeAddress: address,
+    storePhone: store?.phone || '',
+    taxId: business?.taxId || '',
+    cashierName: txn.cashierName || '',
+    customerName: txn.customerName || 'Walk-in Customer',
+    lines: items,
+    subtotal: Number(txn.subtotal) || 0,
+    discount: Number(txn.discount) || 0,
+    tax: Number(txn.tax) || 0,
+    total: Number(txn.total) || 0,
+    itemCount: Number(txn.itemCount) || items.reduce((sum, line) => sum + line.qty, 0),
+    payment: txn.payment || 'Cash',
+    tendered: Number(txn.tendered) || 0,
+    change: Number(txn.change) || 0,
+    promoCode: txn.promoCode || ''
+  };
+}
+
 export async function decrementInventory(businessId, lines) {
   for (const line of lines || []) {
     if (!line.sku && !line.productId) continue;
