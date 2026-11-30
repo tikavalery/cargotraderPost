@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
-import { useT } from '../../i18n/LanguageContext';
+import { useLocale, useT } from '../../i18n/LanguageContext';
 import { printActivityLogReport } from '../../utils/activityLogExport';
 
 const TYPE_FILTERS = [
@@ -64,6 +64,13 @@ function logDay(log) {
   return '';
 }
 
+function logClock(log, locale) {
+  if (!log?.createdAt) return '';
+  const parsed = new Date(log.createdAt);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+}
+
 function logTime(log) {
   if (log?.createdAt) {
     const parsed = new Date(log.createdAt).getTime();
@@ -86,6 +93,7 @@ function csvEscape(value) {
 
 export default function StoreInventoryLog({ logs, loading, storeName }) {
   const t = useT();
+  const locale = useLocale();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
@@ -249,7 +257,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
           row.user || '',
           logReference(row),
           row.type === 'outbound' ? `-${row.qty}` : `+${row.qty}`,
-          row.ago || ''
+          logClock(row, locale)
         ]
           .map(csvEscape)
           .join(',')
@@ -275,6 +283,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     const ok = printActivityLogReport({
       rows: filtered.map((row) => ({
         ...row,
+        ago: logClock(row, locale),
         locationName: storeName || row.source || '',
         action: row.source || '',
         purchaseId: logReference(row)
@@ -494,7 +503,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
                 {log.type === 'inbound' ? '+' : '-'}
                 {log.qty}
               </div>
-              <div className="log-date">{log.ago}</div>
+              <div className="log-date">{logClock(log, locale)}</div>
             </div>
           </div>
         ))
