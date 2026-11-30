@@ -11,7 +11,7 @@ export function usePosCart(initial = {}) {
   const [promoCode, setPromoCode] = useState(initial.promoCode || '');
   const [promoPct, setPromoPct] = useState(initial.promoPct || 0);
   const [payment, setPaymentState] = useState('Cash');
-  const [tendered, setTendered] = useState(initial.tendered ?? 100000);
+  const [tendered, setTendered] = useState(initial.tendered ?? 0);
   const [momoNumber, setMomoNumber] = useState('');
   const [momoNetwork, setMomoNetwork] = useState('MTN MoMo');
   const { currency } = useCurrency();
@@ -78,6 +78,7 @@ export function usePosCart(initial = {}) {
     setPromoCode('');
     setPromoPct(0);
     setMomoNumber('');
+    setTendered(0);
     setCustomer({ name: 'Walk-in Customer' });
   }, []);
 
@@ -89,6 +90,7 @@ export function usePosCart(initial = {}) {
     if (payload.promoCode) setPromoCode(payload.promoCode);
     if (payload.promoPct) setPromoPct(payload.promoPct);
     setPaymentState('Cash');
+    setTendered(Number(payload.tendered) || 0);
     if (payload.momoNumber) setMomoNumber(payload.momoNumber);
   }, []);
 
