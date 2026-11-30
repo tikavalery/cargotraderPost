@@ -294,6 +294,13 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
         <p className="stock-view-hint store-inv-log-sub">
           {t('Inbound and outbound movements for {name}').replace('{name}', storeName)}
         </p>
+        <div className="store-inv-log-head-tools">
+          <button type="button" className="btn-ghost inv-activity-export" onClick={printReport} title={t('Print Report')} aria-label={t('Print Report')}>
+            <i className="fas fa-print" />
+          </button>
+          <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} title={t('Export')} aria-label={t('Export')}>
+            <i className="fas fa-download" />
+          </button>
         <div className="inv-activity-summary" aria-label={t('Movement summary')}>
           <div className="inv-activity-kpi">
             <span>{t('Shown')}</span>
@@ -311,6 +318,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             <span>{t('Net change')}</span>
             <strong>{netText}</strong>
           </div>
+        </div>
         </div>
       </div>
 
@@ -429,20 +437,10 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
         >
           {SORTS.map((option) => (
             <option key={option.id} value={option.id}>
-              {t('Sort by')}: {t(option.label)}
+              {t(option.label)}
             </option>
           ))}
         </select>
-        <div className="inv-activity-actions">
-          <button type="button" className="btn-ghost inv-activity-export" onClick={printReport}>
-            <i className="fas fa-print" />
-            {t('Print Report')}
-          </button>
-          <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv}>
-            <i className="fas fa-download" />
-            {t('Export')}
-          </button>
-        </div>
       </div>
       </div>
 
