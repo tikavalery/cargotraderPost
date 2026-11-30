@@ -94,9 +94,11 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
 
-  const { items, summary } = await getStoreInventoryItems(req.businessId, storeId, {
+  const { items, summary, groups } = await getStoreInventoryItems(req.businessId, storeId, {
     category: normalizeCategory(req.query.category) || undefined,
     search: req.query.search,
+    group: req.query.group,
+    sort: req.query.sort,
     inStockOnly: req.query.inStockOnly !== '0'
   });
 
@@ -106,6 +108,7 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
       data: items.map(formatStockItem),
       items: items.map(formatStockItem),
       summary,
+      groups,
       store: card
     });
   }
@@ -121,6 +124,7 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
     data: pageItems,
     items: pageItems,
     summary,
+    groups,
     store: card,
     pagination: {
       page: safePage,

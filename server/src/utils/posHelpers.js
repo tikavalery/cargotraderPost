@@ -2,6 +2,7 @@ import Item from '../models/Item.js';
 import PosTransaction from '../models/PosTransaction.js';
 import Store from '../models/Store.js';
 import { normalizeCategory } from '../constants/categories.js';
+import { compareInventoryItems } from './inventorySort.js';
 
 export const STORE_LOCATION_MAP = {
   'store-yde': ['Yaoundé', 'Yaoundé Hub', 'Yde', 'yde'],
@@ -244,9 +245,9 @@ export async function getStoreProducts(businessId, storeId, { category, search, 
 export async function getStoreInventoryItems(
   businessId,
   storeId,
-  { category, search, inStockOnly = true } = {}
+  { category, search, group, sort, inStockOnly = true } = {}
 ) {
-  if (!storeId) return { items: [], summary: { itemsCount: 0, skuCount: 0, valueXaf: 0 } };
+  if (!storeId) return { items: [], groups: [], summary: { itemsCount: 0, skuCount: 0, valueXaf: 0 } };
 
   const store = await loadStore(businessId, storeId);
   const sid = String(storeId);
@@ -284,9 +285,20 @@ export async function getStoreInventoryItems(
 
   let items = [...byId.values()];
 
+  const groups = [
+    ...new Set(items.map((item) => String(item.group || '').trim()).filter(Boolean))
+  ].sort((a, b) => a.localeCompare(b));
+
   if (category && category !== 'All') {
     const wanted = normalizeCategory(category);
     items = items.filter((i) => normalizeCategory(i.category) === wanted);
+  }
+
+  if (group === '__ungrouped__') {
+    items = items.filter((i) => !String(i.group || '').trim());
+  } else if (group?.trim()) {
+    const wanted = group.trim();
+    items = items.filter((i) => String(i.group || '').trim() === wanted);
   }
 
   if (search?.trim()) {
@@ -295,9 +307,12 @@ export async function getStoreInventoryItems(
       (i) =>
         i.name?.toLowerCase().includes(q) ||
         i.sku?.toLowerCase().includes(q) ||
-        i.itemId?.toLowerCase().includes(q)
+        i.itemId?.toLowerCase().includes(q) ||
+        String(i.group || '').toLowerCase().includes(q)
     );
   }
+
+  items.sort((a, b) => compareInventoryItems(a, b, sort));
 
   const summary = items.reduce(
     (acc, item) => {
@@ -327,7 +342,7 @@ export async function getStoreInventoryItems(
     items = items.map((item) => ({ ...item, location: storeLabel }));
   }
 
-  return { items, summary };
+  return { items, summary, groups };
 }
 
 export function parseScanCode(raw) {

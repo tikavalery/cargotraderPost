@@ -6,8 +6,11 @@ import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { useStoreInventory } from '../../hooks/useStoreInventory';
 import { useStoreLogs } from '../../hooks/useStoreLogs';
 import { useToast } from '../../context/ToastContext';
-import { CategorySelectOptions } from '../../theme/inventoryConstants';
+import { CategoryFilterOptions } from '../../theme/inventoryConstants';
 import { categoryLabel } from '../../constants/categories';
+import { inventorySortOptions } from '../../constants/inventorySort';
+import { UNGROUPED_FILTER } from '../../hooks/useInventory';
+import { usePermissions } from '../../hooks/usePermissions';
 import {
   exportInventoryCsv,
   printInventoryLabels,
@@ -38,12 +41,16 @@ export default function StoreInventoryPanel({
 }) {
   const t = useT();
   const { showToast } = useToast();
+  const { canViewCost } = usePermissions();
   const [tab, setTab] = useState('stock');
   const [category, setCategory] = useState('');
+  const [group, setGroup] = useState('');
+  const [sort, setSort] = useState('updated-desc');
   const [stockSearch, setStockSearch] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const sortOptions = inventorySortOptions({ includeCost: canViewCost, includeLocation: false });
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
@@ -52,10 +59,12 @@ export default function StoreInventoryPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [category, searchDebounced, storeId]);
+  }, [category, group, sort, searchDebounced, storeId]);
 
-  const { items, store, pagination, loading, error, refetch } = useStoreInventory(storeId, {
+  const { items, groups, store, pagination, loading, error, refetch } = useStoreInventory(storeId, {
     category,
+    group,
+    sort,
     search: searchDebounced,
     page,
     limit: pageSize,
@@ -78,6 +87,8 @@ export default function StoreInventoryPanel({
   useEffect(() => {
     setTab('stock');
     setCategory('');
+    setGroup('');
+    setSort('updated-desc');
     setStockSearch('');
     setSearchDebounced('');
     setPage(1);
@@ -240,31 +251,7 @@ export default function StoreInventoryPanel({
               </button>
             ))}
           </div>
-          <div className="fw-modal-tabs-right">
-            {tab === 'stock' && (
-              <>
-                <div className="fw-search-wrap">
-                  <i className="fas fa-search" />
-                  <input
-                    className="fw-search-input"
-                    placeholder="Search items on shelf…"
-                    value={stockSearch}
-                    onChange={(e) => setStockSearch(e.target.value)}
-                  />
-                </div>
-                <select
-                  className="stock-filter store-inv-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  aria-label="All Categories"
-                >
-                  <option value="">{t('All Categories')}</option>
-                  <CategorySelectOptions />
-                </select>
-                <span className="stock-view-hint store-inv-hint">Sellable stock at {store.name}</span>
-              </>
-            )}
-          </div>
+          <div className="fw-modal-tabs-right" />
         </div>
 
         <div className="header-btns store-inv-header-btns">
@@ -305,6 +292,55 @@ export default function StoreInventoryPanel({
       <div className="fw-modal-body">
         {tab === 'stock' && (
           <>
+        <div className="toolbar inv-action-bar store-inv-filters">
+          <div className="toolbar-search">
+            <i className="fas fa-search search-icon" />
+            <input
+              type="search"
+              placeholder={t('Filter items…')}
+              value={stockSearch}
+              onChange={(e) => setStockSearch(e.target.value)}
+              aria-label={t('Filter items…')}
+            />
+          </div>
+          <select
+            className="filter-select"
+            value={category}
+            aria-label={t('All Categories')}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <CategoryFilterOptions allLabel={t('All Categories')} />
+          </select>
+          <select
+            className="filter-select inv-group-filter"
+            value={group}
+            aria-label={t('Filter by Group')}
+            onChange={(e) => setGroup(e.target.value)}
+          >
+            <option value="">{t('All Groups')}</option>
+            <option value={UNGROUPED_FILTER}>{t('Ungrouped')}</option>
+            {groups.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <label className="inv-sort-control">
+            <span className="inv-sort-label">{t('Sort by')}</span>
+            <select
+              className="filter-select inv-sort-select"
+              value={sortOptions.some((opt) => opt.value === sort) ? sort : 'updated-desc'}
+              aria-label={t('Sort by')}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {sortOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {selection.count > 0 && (
           <StockBulkSelectionBar
             count={selection.count}
@@ -404,7 +440,9 @@ export default function StoreInventoryPanel({
                 {!stockRows.length && !loading && (
                   <tr>
                     <td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
-                      No items on this store shelf yet — transfer stock from a warehouse
+                      {category || group || searchDebounced
+                        ? t('No items match these filters.')
+                        : 'No items on this store shelf yet — transfer stock from a warehouse'}
                     </td>
                   </tr>
                 )}
@@ -537,20 +575,6 @@ export default function StoreInventoryPanel({
             )}
           </div>
         )}
-      </div>
-
-      <div className="fw-modal-footer">
-        <span style={{ fontSize: 12, color: 'var(--text-light)' }}>
-          🏪 CargoTrader / Stores / {store.name}
-        </span>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Link to="/stores" className="btn-fw-close">
-            All Stores
-          </Link>
-          <Link to="/stores/pos" className="btn-save-changes">
-            <i className="fas fa-cash-register" /> Open POS
-          </Link>
-        </div>
       </div>
     </div>
   );

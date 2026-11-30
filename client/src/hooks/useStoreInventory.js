@@ -4,12 +4,15 @@ import { onInventoryChanged } from '../utils/inventoryEvents';
 
 export function useStoreInventory(storeId, {
   category = '',
+  group = '',
+  sort = '',
   search = '',
   page = 1,
   limit = 25,
   paginated = true
 } = {}) {
   const [items, setItems] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [summary, setSummary] = useState({ itemsCount: 0, skuCount: 0, valueXaf: 0 });
   const [store, setStore] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
@@ -19,6 +22,7 @@ export function useStoreInventory(storeId, {
   const refetch = useCallback(async () => {
     if (!storeId) {
       setItems([]);
+      setGroups([]);
       setSummary({ itemsCount: 0, skuCount: 0, valueXaf: 0 });
       setStore(null);
       setPagination({ page: 1, pageSize: limit, total: 0, pages: 1 });
@@ -30,6 +34,8 @@ export function useStoreInventory(storeId, {
     try {
       const params = {
         category: category || undefined,
+        group: group || undefined,
+        sort: sort || undefined,
         search: search?.trim() || undefined
       };
       if (paginated) {
@@ -38,6 +44,7 @@ export function useStoreInventory(storeId, {
       }
       const res = await storesApi.inventory(storeId, params);
       setItems(res.data?.items || res.data?.data || []);
+      setGroups(Array.isArray(res.data?.groups) ? res.data.groups : []);
       setSummary(res.data?.summary || { itemsCount: 0, skuCount: 0, valueXaf: 0 });
       setStore(res.data?.store || null);
       const p = res.data?.pagination;
@@ -55,12 +62,13 @@ export function useStoreInventory(storeId, {
     } catch (e) {
       setError(e.response?.data?.message || 'Failed to load store inventory');
       setItems([]);
+      setGroups([]);
       setSummary({ itemsCount: 0, skuCount: 0, valueXaf: 0 });
       setPagination({ page: 1, pageSize: limit, total: 0, pages: 1 });
     } finally {
       setLoading(false);
     }
-  }, [storeId, category, search, page, limit, paginated]);
+  }, [storeId, category, group, sort, search, page, limit, paginated]);
 
   useEffect(() => {
     refetch();
@@ -68,5 +76,5 @@ export function useStoreInventory(storeId, {
 
   useEffect(() => onInventoryChanged(refetch), [refetch]);
 
-  return { items, summary, store, pagination, loading, error, refetch };
+  return { items, groups, summary, store, pagination, loading, error, refetch };
 }

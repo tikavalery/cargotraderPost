@@ -403,6 +403,7 @@ const fr = {
   'All Categories': 'Toutes les catégories',
   'All Locations': 'Tous les emplacements',
   'Filter items…': 'Filtrer les articles…',
+  'No items match these filters.': 'Aucun article ne correspond à ces filtres.',
   'Filter by Group': 'Filtrer par groupe',
   'Loose stock — synced with purchases, warehouses, shipping & stores':
     'Stock libre — synchronisé avec achats, entrepôts, expéditions et magasins',

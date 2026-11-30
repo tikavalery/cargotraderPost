@@ -361,9 +361,9 @@
   background: var(--white);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  overflow: hidden;
+  overflow: visible;
   box-shadow: var(--shadow-sm);
-  min-height: calc(100vh - var(--navbar-h) - 140px);
+  min-height: 0;
 }
 
 .store-inventory-panel .store-inv-chrome {
@@ -474,8 +474,12 @@
 }
 
 .store-inventory-panel .fw-modal-body {
-  flex: 1;
-  min-height: 360px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: visible;
+}
+.store-inventory-panel .store-inv-filters {
+  margin-bottom: 12px;
 }
 
 .store-inventory-panel .store-inv-icon {
