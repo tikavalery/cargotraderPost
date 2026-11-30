@@ -311,6 +311,10 @@ const fr = {
     'La quantité est verrouillée. Ajustez le stock via transferts, ventes ou retours.',
   'Changing quantity updates inventory stock and the finance expense. You cannot go below units already sold or transferred.':
     'Modifier la quantité met à jour le stock et la dépense financière. Vous ne pouvez pas descendre en dessous des unités déjà vendues ou transférées.',
+  'Cannot change the purchase quantity while units from this purchase are away from {location}, where they were received. They are currently at {places}. Move them back to {location} before changing this purchase.':
+    'Impossible de modifier la quantité tant que des unités de cet achat ne sont plus à {location}, où elles ont été reçues. Elles se trouvent actuellement à {places}. Ramenez-les à {location} avant de modifier cet achat.',
+  'its original location': 'son emplacement d’origine',
+  'another location': 'un autre emplacement',
   Purchased: 'Acheté le',
   Ungrouped: 'Sans groupe',
   Electronics: 'Électronique',

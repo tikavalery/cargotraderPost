@@ -7,7 +7,11 @@ import {
   isTransitLocation,
   formatTransitLocationLabel,
   resolveShipmentForTransitItem,
-  syncItemPlacementFromLocation
+  syncItemPlacementFromLocation,
+  loadReceivePlacement,
+  itemIsAtReceivePlacement,
+  describeItemPlacement,
+  normalizeLocationKey
 } from './inventoryLocationHelpers.js';
 import { logInventoryActivity } from './inventoryActivityLog.js';
 import Shipment from '../models/Shipment.js';
@@ -242,14 +246,111 @@ export function unitsGoneFromPurchase(purchaseQty, onHandQty) {
   return Math.max(0, purchased - onHand);
 }
 
+export const PURCHASE_QTY_MOVED_TEMPLATE =
+  'Cannot change the purchase quantity while units from this purchase are away from {location}, where they were received. They are currently at {places}. Move them back to {location} before changing this purchase.';
+
+function fillPurchaseMessage(template, vars) {
+  return String(template).replace(/\{(\w+)\}/g, (_, key) =>
+    vars[key] != null && vars[key] !== '' ? String(vars[key]) : `{${key}}`
+  );
+}
+
+async function findPurchaseStockRows(businessId, purchase) {
+  const purchaseId = String(purchase?.purchaseId || '').trim();
+  const purchaseOid = purchase?._id || purchase?.id;
+  const or = [];
+  if (purchaseId) {
+    or.push({ purchaseId });
+    or.push({ sourcedFromPurchaseId: purchaseId });
+  }
+  if (purchaseOid) or.push({ purchase: purchaseOid });
+  if (!or.length) return [];
+  return Item.find({ business: businessId, $or: or })
+    .select('qty location status storeId warehouse shipment purchaseId sourcedFromPurchaseId')
+    .lean();
+}
+
+/**
+ * Stock from this purchase that is no longer at the receive location.
+ * Quantity edits stay locked until those units are moved back.
+ */
+export async function inspectPurchaseStockPlacement(businessId, purchase) {
+  const location = String(purchase?.location || '').trim();
+  const empty = {
+    locked: false,
+    location: location || 'its original location',
+    places: [],
+    linkedRowAway: false
+  };
+  if (!purchase || purchase.restockOf) return empty;
+
+  const rows = await findPurchaseStockRows(businessId, purchase);
+  if (!rows.length) return empty;
+
+  const ctx = await loadReceivePlacement(businessId, location);
+  const away = rows.filter((row) => !itemIsAtReceivePlacement(row, ctx));
+  const purchaseId = String(purchase.purchaseId || '');
+  const linked = rows.find((row) => String(row.purchaseId || '') === purchaseId);
+  const places = [
+    ...new Set(
+      away.map((row) => describeItemPlacement(row, ctx)).filter(Boolean)
+    )
+  ];
+  return {
+    locked: away.length > 0,
+    location: location || 'its original location',
+    places,
+    linkedRowAway: linked ? !itemIsAtReceivePlacement(linked, ctx) : false
+  };
+}
+
+export function purchaseQuantityLockFields(inspection) {
+  if (!inspection?.locked) {
+    return {
+      quantityLocked: false,
+      quantityLockLocation: '',
+      quantityLockPlaces: ''
+    };
+  }
+  return {
+    quantityLocked: true,
+    quantityLockLocation: inspection.location || 'its original location',
+    quantityLockPlaces: inspection.places.join(', ') || 'another location'
+  };
+}
+
+export function purchaseQuantityMovedMessage(inspection) {
+  return fillPurchaseMessage(PURCHASE_QTY_MOVED_TEMPLATE, {
+    location: inspection?.location || 'its original location',
+    places: inspection?.places?.join(', ') || 'another location'
+  });
+}
+
 /**
  * Validate a purchase quantity change against stock already moved.
  * @returns {{ unitsGone: number, onHand: number, nextOnHand: number }}
  */
-export async function assertPurchaseQuantityEditable(businessId, purchaseId, previousQty, nextQty) {
+export async function assertPurchaseQuantityEditable(businessId, purchaseOrId, previousQty, nextQty) {
   const previous = Math.max(Number(previousQty) || 0, 0);
   const next = Math.max(Number(nextQty) || 0, 0);
-  const item = await Item.findOne({ business: businessId, purchaseId }).select('qty').lean();
+  const purchase =
+    purchaseOrId && typeof purchaseOrId === 'object'
+      ? purchaseOrId
+      : { purchaseId: purchaseOrId };
+  const purchaseId = purchase.purchaseId;
+
+  if (next !== previous && !purchase.restockOf) {
+    const inspection = await inspectPurchaseStockPlacement(businessId, purchase);
+    if (inspection.locked) {
+      const err = new Error(purchaseQuantityMovedMessage(inspection));
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const item = purchaseId
+    ? await Item.findOne({ business: businessId, purchaseId }).select('qty').lean()
+    : null;
   if (!item) {
     return { unitsGone: 0, onHand: 0, nextOnHand: next };
   }
@@ -309,7 +410,11 @@ export async function logPurchaseStockMovement(
   });
 }
 
-export async function syncPurchaseToInventory(purchase, supplierDoc, { previousQuantity, userName } = {}) {
+export async function syncPurchaseToInventory(
+  purchase,
+  supplierDoc,
+  { previousQuantity, previousLocation, userName } = {}
+) {
   const businessId = purchase.business;
   const purchaseId = purchase.purchaseId;
   const meta = categoryMeta(purchase.category);
@@ -390,6 +495,26 @@ export async function syncPurchaseToInventory(purchase, supplierDoc, { previousQ
     if (shipmentOid) {
       const shp = await Shipment.findById(shipmentOid).select('origin dest shipmentId').lean();
       if (shp) itemData.location = formatTransitLocationLabel(shp);
+    }
+  }
+
+  // A quantity edit is blocked once units leave the receive location. Other
+  // purchase edits must not pull that stock back to the original warehouse.
+  const locationUnchanged =
+    previousLocation != null &&
+    normalizeLocationKey(previousLocation) === normalizeLocationKey(purchase.location);
+  if (existingItem && locationUnchanged) {
+    const inspection = await inspectPurchaseStockPlacement(businessId, purchase);
+    if (inspection.linkedRowAway) {
+      itemData.location = existingItem.location || '';
+      itemData.status = existingItem.status || itemData.status;
+      itemData.storeId = existingItem.storeId || '';
+      const warehouseId = existingItem.warehouse?._id || existingItem.warehouse || null;
+      const shipmentId = existingItem.shipment?._id || existingItem.shipment || null;
+      if (warehouseId) itemData.warehouse = warehouseId;
+      else delete itemData.warehouse;
+      if (shipmentId) itemData.shipment = shipmentId;
+      else delete itemData.shipment;
     }
   }
 

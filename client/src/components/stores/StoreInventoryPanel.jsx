@@ -48,7 +48,7 @@ export default function StoreInventoryPanel({
   const [searchDebounced, setSearchDebounced] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const sortOptions = inventorySortOptions({ includeCost: canViewCost, includeLocation: false });
+  const sortOptions = inventorySortOptions({ includeCost: canViewCost, includeLocation: false, includeGroup: false });
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);

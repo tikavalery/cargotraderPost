@@ -25,10 +25,11 @@ export const INVENTORY_SORT_OPTIONS = [
   { value: 'purchased-asc', label: 'Purchase date (oldest)' }
 ];
 
-export function inventorySortOptions({ includeCost = true, includeLocation = true } = {}) {
+export function inventorySortOptions({ includeCost = true, includeLocation = true, includeGroup = true } = {}) {
   return INVENTORY_SORT_OPTIONS.filter((opt) => {
     if (!includeCost && opt.cost) return false;
     if (!includeLocation && String(opt.value).startsWith('location-')) return false;
+    if (!includeGroup && String(opt.value).startsWith('group-')) return false;
     return true;
   });
 }

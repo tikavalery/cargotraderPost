@@ -14,6 +14,7 @@ import { buildPurchaseNotes } from '../../utils/purchaseAi';
 import { normalizeCategory } from '../../constants/categories';
 import { fromXaf, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useT } from '../../i18n/LanguageContext';
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -40,6 +41,7 @@ export default function NewPurchasePage() {
   const editId = searchParams.get('edit');
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const t = useT();
   const { currency } = useCurrency();
   const formRef = useRef(null);
 
@@ -134,6 +136,21 @@ export default function NewPurchasePage() {
   };
 
   const handleSave = async (status) => {
+    if (
+      purchase?.quantityLocked &&
+      Number(form.quantity) !== Number(purchase.quantity)
+    ) {
+      showToast(
+        t(
+          'Cannot change the purchase quantity while units from this purchase are away from {location}, where they were received. They are currently at {places}. Move them back to {location} before changing this purchase.',
+          {
+            location: purchase.quantityLockLocation || t('its original location'),
+            places: purchase.quantityLockPlaces || t('another location')
+          }
+        )
+      );
+      return;
+    }
     if (status === 'saved' && !validateSaved()) return;
     setSaving(true);
     try {
@@ -219,6 +236,9 @@ export default function NewPurchasePage() {
             suppliers={suppliers}
             editing={Boolean(editId)}
             saving={saving}
+            quantityLocked={Boolean(purchase?.quantityLocked)}
+            quantityLockLocation={purchase?.quantityLockLocation || ''}
+            quantityLockPlaces={purchase?.quantityLockPlaces || ''}
             onSave={handleSave}
             onClear={handleClear}
             onAddSupplier={() => setAddSupplierOpen(true)}

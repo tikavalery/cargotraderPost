@@ -15,6 +15,8 @@ import {
   resolveSupplier,
   syncPurchaseToInventory,
   assertPurchaseQuantityEditable,
+  inspectPurchaseStockPlacement,
+  purchaseQuantityLockFields,
   applyRestockToInventory,
   reverseRestockFromInventory,
   formatSupplierRecord
@@ -60,7 +62,7 @@ async function applyPurchaseSave(
   doc,
   supplier,
   isNew,
-  { previousQuantity, wasSaved, userName } = {}
+  { previousQuantity, previousLocation, wasSaved, userName } = {}
 ) {
   if (doc.restockOf) {
     if (doc.status === 'saved') {
@@ -78,7 +80,7 @@ async function applyPurchaseSave(
   }
 
   if (doc.status === 'saved') {
-    await syncPurchaseToInventory(doc, supplier, { previousQuantity, userName });
+    await syncPurchaseToInventory(doc, supplier, { previousQuantity, previousLocation, userName });
   } else if (!isNew) {
     await removeInventoryForPurchase(doc.business, doc.purchaseId, {
       userName,
@@ -145,7 +147,9 @@ export const listPurchases = asyncHandler(async (req, res) => {
 export const getPurchase = asyncHandler(async (req, res) => {
   const doc = await Purchase.findOne(purchaseFilter(req.businessId, req.params.purchaseId)).populate('supplier');
   if (!doc) throw new ApiError(404, 'Purchase not found');
-  res.json({ ok: true, data: normalizePurchaseRecord(doc, doc.supplier) });
+  const record = normalizePurchaseRecord(doc, doc.supplier);
+  const lock = purchaseQuantityLockFields(await inspectPurchaseStockPlacement(req.businessId, doc));
+  res.json({ ok: true, data: { ...record, ...lock } });
 });
 
 export const createPurchase = asyncHandler(async (req, res) => {
@@ -202,6 +206,7 @@ export const updatePurchase = asyncHandler(async (req, res) => {
 
   const body = { ...req.body };
   const previousQuantity = Math.max(Number(existing.quantity) || 0, 0);
+  const previousLocation = existing.location || '';
 
   const normalized = normalizePurchaseBody(body, existing);
   const { supplierRef, ...fields } = normalized;
@@ -220,15 +225,15 @@ export const updatePurchase = asyncHandler(async (req, res) => {
     fields.photos = await ensureCloudPhotos(fields.photos, { businessId: req.businessId });
   }
 
-  // Quantity is editable; block reductions below units already sold/transferred.
-  // Restock purchases adjust an existing item by delta — skip original-purchase stock guards.
+  // Quantity stays editable only while every unit is still at the receive
+  // location. Restock purchases adjust an existing item by delta.
   const willBeSaved = fields.status === 'saved';
   const wasSaved = existing.status === 'saved';
   if (!existing.restockOf && willBeSaved && (wasSaved || Number(fields.quantity) !== previousQuantity)) {
     try {
       await assertPurchaseQuantityEditable(
         req.businessId,
-        existing.purchaseId,
+        existing,
         previousQuantity,
         fields.quantity
       );
@@ -242,6 +247,7 @@ export const updatePurchase = asyncHandler(async (req, res) => {
   try {
     await applyPurchaseSave(existing, supplier, false, {
       previousQuantity: wasSaved ? previousQuantity : undefined,
+      previousLocation,
       wasSaved,
       userName: req.userDoc?.name || req.userDoc?.email || 'System'
     });

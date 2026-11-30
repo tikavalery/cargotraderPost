@@ -156,6 +156,110 @@ export function isTransitLocation(location) {
   return TRANSIT_LOCATIONS.has(loc) || /transit/i.test(loc);
 }
 
+function placementRefId(value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'object') return String(value._id || value.id || '');
+  return String(value);
+}
+
+export function normalizeLocationKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Warehouses, stores, and transit flag for the location stored on a purchase. */
+export async function loadReceivePlacement(businessId, location) {
+  const receiveLocation = String(location || '').trim();
+  const [warehouses, stores] = await Promise.all([
+    Warehouse.find({ business: businessId }).select('name location').lean(),
+    Store.find({ business: businessId }).select('storeId name city').lean()
+  ]);
+  const receiveWarehouse = receiveLocation
+    ? findWarehouseByNameLocation(warehouses, receiveLocation)
+    : null;
+  const receiveStore =
+    receiveLocation && !receiveWarehouse
+      ? stores.find((store) => {
+          const name = String(store.name || '').trim();
+          return receiveLocation === name || receiveLocation === locationLabelForStore(store);
+        }) || null
+      : null;
+  return {
+    receiveLocation,
+    receiveWarehouse,
+    receiveStore,
+    receiveIsTransit: isTransitLocation(receiveLocation),
+    warehouses,
+    stores
+  };
+}
+
+/** True when this stock row is still sitting where the purchase says it was received. */
+export function itemIsAtReceivePlacement(item, ctx) {
+  if (!item) return true;
+  const loc = normalizeLocationKey(item.location);
+  const receive = normalizeLocationKey(ctx?.receiveLocation);
+  const storeId = String(item.storeId || '').trim();
+  const warehouseId = placementRefId(item.warehouse);
+  const shipmentId = placementRefId(item.shipment);
+  const status = String(item.status || '');
+  const onShelf = Boolean(storeId) || status === 'In Store';
+  const onShipment =
+    Boolean(shipmentId) ||
+    status === 'On Ship' ||
+    status === 'In Transit' ||
+    isTransitLocation(item.location);
+
+  if (!ctx?.receiveLocation) {
+    return !onShelf && !onShipment && !warehouseId && !loc;
+  }
+
+  if (ctx.receiveWarehouse) {
+    const whId = placementRefId(ctx.receiveWarehouse);
+    const name = normalizeLocationKey(ctx.receiveWarehouse.name);
+    return !onShelf && !onShipment && (warehouseId === whId || loc === name || loc === receive);
+  }
+
+  if (ctx.receiveStore) {
+    return storeId === String(ctx.receiveStore.storeId) && !warehouseId && !shipmentId;
+  }
+
+  if (ctx.receiveIsTransit) {
+    return onShipment && !onShelf;
+  }
+
+  return loc === receive && !onShelf && !onShipment && !warehouseId;
+}
+
+/** Human label for where a stock row sits now. */
+export function describeItemPlacement(item, { stores = [], warehouses = [] } = {}) {
+  const storeId = String(item?.storeId || '').trim();
+  if (storeId) {
+    const store = stores.find((row) => String(row.storeId) === storeId);
+    return store?.name || item.location || 'a store';
+  }
+  const shipmentId = placementRefId(item?.shipment);
+  const status = String(item?.status || '');
+  if (
+    shipmentId ||
+    status === 'On Ship' ||
+    status === 'In Transit' ||
+    isTransitLocation(item?.location)
+  ) {
+    return item.location || 'a shipment';
+  }
+  const warehouseId = placementRefId(item?.warehouse);
+  if (warehouseId) {
+    const warehouse = warehouses.find((row) => placementRefId(row) === warehouseId);
+    return warehouse?.name || item.location || 'another warehouse';
+  }
+  return item?.location || 'another location';
+}
+
 /** e.g. "On Transit · Guangzhou → Douala" (falls back to shipment id). */
 export function formatTransitLocationLabel(shipment) {
   if (!shipment) return 'On Transit';

@@ -16,6 +16,9 @@ export default function PurchaseForm({
   suppliers,
   editing,
   saving,
+  quantityLocked = false,
+  quantityLockLocation = '',
+  quantityLockPlaces = '',
   onSave,
   onDraft,
   onClear,
@@ -108,14 +111,26 @@ export default function PurchaseForm({
                 className="form-input"
                 value={form.quantity}
                 onChange={set('quantity')}
+                disabled={quantityLocked}
               />
-              {editing && (
+              {editing && quantityLocked ? (
+                <p className="form-hint" style={{ marginTop: 6, fontSize: 12, color: '#9a3412', lineHeight: 1.45 }}>
+                  <i className="fas fa-lock" style={{ marginRight: 6 }} />
+                  {t(
+                    'Cannot change the purchase quantity while units from this purchase are away from {location}, where they were received. They are currently at {places}. Move them back to {location} before changing this purchase.',
+                    {
+                      location: quantityLockLocation || t('its original location'),
+                      places: quantityLockPlaces || t('another location')
+                    }
+                  )}
+                </p>
+              ) : editing ? (
                 <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
                   {t(
                     'Changing quantity updates inventory stock and the finance expense. You cannot go below units already sold or transferred.'
                   )}
                 </p>
-              )}
+              ) : null}
             </div>
             <div className="form-group">
               <label className="form-label">Location</label>
