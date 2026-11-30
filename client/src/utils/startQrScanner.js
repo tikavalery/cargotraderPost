@@ -1,4 +1,17 @@
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+
+const SCAN_FORMATS = [
+  Html5QrcodeSupportedFormats.QR_CODE,
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.CODE_39,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.CODABAR,
+  Html5QrcodeSupportedFormats.ITF,
+  Html5QrcodeSupportedFormats.DATA_MATRIX
+];
 
 /**
  * Scan box must fit inside the live preview.
@@ -86,9 +99,9 @@ function scanConfig() {
 function prepareScannerBox(elementId) {
   const el = document.getElementById(elementId);
   if (!el) return;
-  const width = el.clientWidth;
-  if (width >= 50 && el.clientHeight < 50) {
-    el.style.height = `${Math.round(width * 0.75)}px`;
+  const width = el.clientWidth || 320;
+  if (el.clientHeight < 180) {
+    el.style.height = `${Math.max(240, Math.round(width * 0.75))}px`;
   }
 }
 
@@ -109,7 +122,10 @@ export async function startQrScanner(elementId, onDecode) {
   let lastError = null;
 
   for (const camera of attempts) {
-    const scanner = new Html5Qrcode(elementId, { verbose: false });
+    const scanner = new Html5Qrcode(elementId, {
+      verbose: false,
+      formatsToSupport: SCAN_FORMATS
+    });
     try {
       await scanner.start(
         camera,
@@ -117,6 +133,11 @@ export async function startQrScanner(elementId, onDecode) {
         onDecode,
         () => {}
       );
+      const video = document.getElementById(elementId)?.querySelector('video');
+      if (video && video.clientHeight < 50) {
+        video.style.setProperty('height', '240px', 'important');
+        video.style.setProperty('min-height', '240px', 'important');
+      }
       return scanner;
     } catch (err) {
       lastError = err;

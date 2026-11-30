@@ -345,9 +345,19 @@ export async function getStoreInventoryItems(
   return { items, summary, groups };
 }
 
+function cleanScanText(raw) {
+  return String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+}
+
+function sameScanCode(a, b) {
+  const left = cleanScanText(a).toLowerCase();
+  const right = cleanScanText(b).toLowerCase();
+  return Boolean(left) && left === right;
+}
+
 export function parseScanCode(raw) {
-  if (!raw) return null;
-  const code = String(raw).trim();
+  const code = cleanScanText(raw);
+  if (!code) return null;
   try {
     if (code.startsWith('{')) {
       const j = JSON.parse(code);
@@ -363,7 +373,7 @@ export function parseScanCode(raw) {
   } catch {
     /* fall through */
   }
-  return code;
+  return cleanScanText(code) || null;
 }
 
 export async function lookupProduct(businessId, storeId, code) {
@@ -371,43 +381,41 @@ export async function lookupProduct(businessId, storeId, code) {
   if (!parsed) return null;
 
   const store = await loadStore(businessId, storeId);
+  const onShelf = (row) => itemBelongsToStore(row, storeId, store) && row.qty > 0;
 
-  // Prefer Mongo _id / itemId match so multi-location SKUs resolve correctly
   let item = null;
   if (/^[a-f\d]{24}$/i.test(parsed)) {
     item = await Item.findOne({ business: businessId, _id: parsed }).lean();
   }
-  if (!item) {
-    item = await Item.findOne({
+  if (!item || !onShelf(item)) {
+    const loose = await Item.find({
       business: businessId,
-      itemId: parsed
-    }).lean();
-  }
-  if (!item) {
-    const skuMatches = await Item.find({
-      business: businessId,
-      sku: parsed
-    }).lean();
+      $or: [
+        { sku: { $regex: parsed, $options: 'i' } },
+        { itemId: { $regex: parsed, $options: 'i' } }
+      ]
+    })
+      .limit(40)
+      .lean();
     item =
-      skuMatches.find((row) => itemBelongsToStore(row, storeId, store) && row.qty > 0) ||
-      skuMatches.find((row) => itemBelongsToStore(row, storeId, store)) ||
-      null;
+      loose.find(
+        (row) =>
+          onShelf(row) &&
+          (sameScanCode(row.sku, parsed) ||
+            sameScanCode(row.itemId, parsed) ||
+            sameScanCode(row._id, parsed))
+      ) || null;
   }
 
-  if (
-    item &&
-    itemBelongsToStore(item, storeId, store) &&
-    item.qty > 0
-  ) {
-    return mapItemToProduct(item);
-  }
+  if (item && onShelf(item)) return mapItemToProduct(item);
 
   const products = await getStoreProducts(businessId, storeId, { inStockOnly: true });
   return (
     products.find(
       (p) =>
-        p.sku.toLowerCase() === parsed.toLowerCase() ||
-        String(p.productId).toLowerCase() === parsed.toLowerCase()
+        sameScanCode(p.sku, parsed) ||
+        sameScanCode(p.itemId, parsed) ||
+        sameScanCode(p.productId, parsed)
     ) || null
   );
 }

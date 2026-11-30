@@ -17,9 +17,37 @@ import PaymentPanel from '../../components/stores/PaymentPanel';
 import ProductDetailModal from '../../components/stores/ProductDetailModal';
 import QrScanModal from '../../components/stores/QrScanModal';
 import SaleSuccessModal from '../../components/stores/SaleSuccessModal';
-
 import ClerkStoreNotice from '../../components/ClerkStoreNotice';
 import { useT } from '../../i18n/LanguageContext';
+import { parseScanPayload } from '../../utils/parseScanPayload';
+
+function normalizeScanCode(raw) {
+  const cleaned = String(raw || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  return parseScanPayload(cleaned);
+}
+
+function matchShelfProduct(list, code) {
+  const q = String(code || '').trim().toLowerCase();
+  if (!q) return null;
+  const exact = (list || []).find((product) =>
+    [product.sku, product.itemId, product.productId].some(
+      (value) => String(value || '').toLowerCase() === q
+    )
+  );
+  if (exact) return exact;
+  const partial = (list || []).filter((product) => {
+    const name = String(product.name || '').toLowerCase();
+    const sku = String(product.sku || '').toLowerCase();
+    return name.includes(q) || sku.includes(q);
+  });
+  return partial.length === 1 ? partial[0] : null;
+}
+
+function focusScanInput() {
+  requestAnimationFrame(() => {
+    document.getElementById('pos-scan-input')?.focus();
+  });
+}
 
 export default function PosTerminalPage() {
   const t = useT();
@@ -61,26 +89,40 @@ export default function PosTerminalPage() {
     else showToast(t('Out of stock'), 'error');
   };
 
-  const handleLookup = async (code) => {
+  const handleLookup = async (raw) => {
+    const code = normalizeScanCode(raw);
+    if (!code) return;
     setLookupLoading(true);
+    setSearch('');
     try {
       const res = await storesApi.lookup(code, storeId);
-      handleQuickAdd(res.data?.data);
+      const product = res.data?.data;
+      if (product) handleQuickAdd(product);
+      else showToast(t('Product not found'));
     } catch {
-      const local = products.find(
-        (p) => p.sku.toLowerCase() === code.toLowerCase() || String(p.productId).toLowerCase() === code.toLowerCase()
-      );
+      const local = matchShelfProduct(products, code);
       if (local) handleQuickAdd(local);
       else showToast(t('Product not found'));
     } finally {
       setLookupLoading(false);
+      focusScanInput();
     }
   };
 
-  const handleSearchEnter = async (e) => {
-    if (e.key !== 'Enter' || !search.trim()) return;
-    await handleLookup(search.trim());
-    setSearch('');
+  const handleSearchChange = (value) => {
+    if (/[\r\n\t]/.test(value)) {
+      handleLookup(value);
+      return;
+    }
+    setSearch(value);
+  };
+
+  const handleSearchEnter = (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Tab') return;
+    const code = normalizeScanCode(e.currentTarget?.value);
+    if (!code) return;
+    e.preventDefault();
+    handleLookup(code);
   };
 
   const handleHold = async () => {
@@ -209,7 +251,7 @@ export default function PosTerminalPage() {
                 category={category}
                 onCategoryChange={setCategory}
                 search={search}
-                onSearchChange={setSearch}
+                onSearchChange={handleSearchChange}
                 onScanClick={() => setQrOpen(true)}
                 onPreview={setDetailProduct}
                 onQuickAdd={handleQuickAdd}

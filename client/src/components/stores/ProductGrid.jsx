@@ -32,13 +32,16 @@ export default function ProductGrid({
           <div className={`pos-scan-input-wrap${lookupLoading ? ' is-loading' : ''}`}>
             <i className={`fas ${lookupLoading ? 'fa-spinner fa-spin' : 'fa-barcode'}`} />
             <input
+              id="pos-scan-input"
               type="text"
               className="pos-scan-input"
               placeholder={t('Scan barcode or search item…')}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={onSearchKeyDown}
-              disabled={lookupLoading}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
             />
           </div>
           <button
