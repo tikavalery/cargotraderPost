@@ -92,10 +92,6 @@ export default function StoreDetailPage() {
                 <span>{t('Shelf target')}</span>
                 <strong>{store.shelfTarget || 100}</strong>
               </div>
-              <div className="store-detail-card">
-                <span>{t('Status')}</span>
-                <strong>{store.status || '—'}</strong>
-              </div>
             </div>
 
             <div className="store-detail-staff">

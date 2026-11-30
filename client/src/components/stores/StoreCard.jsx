@@ -1,9 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { storeStatusBadgeClass } from '../../utils/utilizationColors';
 
 export default function StoreCard({ store, onEdit, onDelete }) {
   const navigate = useNavigate();
-  const badgeCls = storeStatusBadgeClass(store.status);
 
   const stop = (e) => e.stopPropagation();
 
@@ -36,10 +34,6 @@ export default function StoreCard({ store, onEdit, onDelete }) {
             <i className="fas fa-map-marker-alt" /> {store.address}
           </div>
         </div>
-        <span className={`badge ${badgeCls}`}>
-          {store.status === 'Open' && <i className="fas fa-circle" style={{ fontSize: 6 }} />}
-          {store.status}
-        </span>
       </div>
       <div className="store-card-body">
         <div className="store-footer">
