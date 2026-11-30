@@ -243,6 +243,7 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
       ];
       if (includeCost) cells.push(escapeHtml(formatXaf(itemPurchasePrice(item) || 0)));
       cells.push(escapeHtml(formatXaf(itemTargetPrice(item) || 0)));
+      cells.push(escapeHtml(item.purchaseDate || '—'));
       return `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     })
     .join('');
@@ -255,12 +256,13 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
     tr('Qty'),
     tr('Location'),
     ...(includeCost ? [tr('Purchase')] : []),
-    tr('Target')
+    tr('Target'),
+    tr('Purchased')
   ]
     .map((h) => `<th>${escapeHtml(h)}</th>`)
     .join('');
 
-  const colCount = (includeCost ? 8 : 7);
+  const colCount = (includeCost ? 9 : 8);
   const generated = tr('Generated {when} · CargoTrader', {
     when: new Date().toLocaleString(reportLocale())
   });
