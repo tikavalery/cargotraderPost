@@ -474,7 +474,7 @@ const fr = {
   'Insufficient tendered amount': 'Montant insuffisant',
   'Clear current cart?': 'Vider le panier en cours ?',
   '{name} added': '{name} ajouté',
-  'Scan barcode or search item…': 'Scanner un code-barres ou rechercher un article…',
+  'Scan QR code or search item…': 'Scanner un code QR ou rechercher un article…',
   Scan: 'Scanner',
   'All categories': 'Toutes les catégories',
   '1 product': '1 produit',
@@ -483,8 +483,8 @@ const fr = {
   'Searching…': 'Recherche…',
   'Searching products…': 'Recherche des produits…',
   'No products on this store shelf yet.': 'Aucun produit sur le rayon de ce magasin pour le moment.',
-  'Scan a barcode or search inventory to add products to this store.':
-    'Scannez un code-barres ou recherchez dans l’inventaire pour ajouter des produits à ce magasin.',
+  'Scan a QR code or search inventory to add products to this store.':
+    'Scannez un code QR ou recherchez dans l’inventaire pour ajouter des produits à ce magasin.',
   'Only {n} left': 'Plus que {n}',
   '{n} in stock': '{n} en stock',
   Low: 'Bas',

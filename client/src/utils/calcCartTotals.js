@@ -1,3 +1,26 @@
+import { fromXaf, toXaf } from '../constants/financeConstants';
+
+/** True when the cash entered covers the sale in the currency the cashier sees. */
+export function displayTenderedCovers(tenderedXaf, totalXaf, currency) {
+  if (!(Number(totalXaf) > 0)) return false;
+  const due = fromXaf(totalXaf, currency);
+  const paid = fromXaf(tenderedXaf, currency);
+  return paid + 0.001 >= due;
+}
+
+/**
+ * Store a typed tender amount as XAF.
+ * If it matches the displayed total but rounds a few XAF short, keep the exact total.
+ */
+export function xafFromTenderInput(displayAmount, currency, totalXaf) {
+  const paid = Number(displayAmount);
+  if (!Number.isFinite(paid) || paid <= 0) return 0;
+  const xaf = toXaf(paid, currency);
+  const due = Number(totalXaf) || 0;
+  if (displayTenderedCovers(xaf, due, currency) && xaf < due) return due;
+  return xaf;
+}
+
 export function calcCartTotals(lines, discType = 'pct', discVal = 0, promoPct = 0) {
   const subtotal = (lines || []).reduce((s, l) => s + (l.price || 0) * (l.qty || 1), 0);
   let discount =

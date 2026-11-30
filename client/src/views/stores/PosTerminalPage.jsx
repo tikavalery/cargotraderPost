@@ -8,6 +8,7 @@ import { usePosProducts } from '../../hooks/usePosProducts';
 import { useHeldSales } from '../../hooks/useHeldSales';
 import { posApi, storesApi } from '../../services/posApi';
 import { formatXaf } from '../../utils/format';
+import { displayTenderedCovers } from '../../utils/calcCartTotals';
 import { toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
 import PosNavbar from '../../components/stores/PosNavbar';
@@ -203,7 +204,7 @@ export default function PosTerminalPage() {
 
   const handleComplete = async () => {
     if (!cart.lines.length) return;
-    if (cart.tendered < cart.totals.total) {
+    if (!displayTenderedCovers(cart.tendered, cart.totals.total, currency)) {
       showToast(t('Insufficient tendered amount'));
       return;
     }

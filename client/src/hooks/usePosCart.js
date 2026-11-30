@@ -99,14 +99,14 @@ export function usePosCart(initial = {}) {
       customerName: customer.name,
       customerId: customer._id,
       discType,
-      discVal,
+      discVal: discType === 'pct' ? Number(discVal) || 0 : toXaf(discVal, currency),
       promoCode,
       promoPct,
       payment: 'Cash',
       tendered,
       ...totals
     }),
-    [lines, customer, discType, discVal, promoCode, promoPct, tendered, totals]
+    [lines, customer, discType, discVal, promoCode, promoPct, tendered, totals, currency]
   );
 
   return {

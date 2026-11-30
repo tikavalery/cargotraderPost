@@ -30,12 +30,12 @@ export default function ProductGrid({
       <div className="pos-card-body">
         <div className="pos-scan-row">
           <div className={`pos-scan-input-wrap${lookupLoading ? ' is-loading' : ''}`}>
-            <i className={`fas ${lookupLoading ? 'fa-spinner fa-spin' : 'fa-barcode'}`} />
+            <i className={`fas ${lookupLoading ? 'fa-spinner fa-spin' : 'fa-qrcode'}`} />
             <input
               id="pos-scan-input"
               type="text"
               className="pos-scan-input"
-              placeholder={t('Scan barcode or search item…')}
+              placeholder={t('Scan QR code or search item…')}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={onSearchKeyDown}
@@ -103,7 +103,7 @@ export default function ProductGrid({
             <div className="pos-empty-products">
               <i className="fas fa-box-open" />
               <p>{t('No products on this store shelf yet.')}</p>
-              <span>{t('Scan a barcode or search inventory to add products to this store.')}</span>
+              <span>{t('Scan a QR code or search inventory to add products to this store.')}</span>
             </div>
           )}
           {!loading &&
