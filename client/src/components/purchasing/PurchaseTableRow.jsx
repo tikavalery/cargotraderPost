@@ -50,7 +50,7 @@ export default function PurchaseTableRow({ purchase, selected, onToggle, onClick
         )}
       </Td>
       <Td label="Qty">{purchase.quantity}</Td>
-      <Td label="Location">{purchase.location || '—'}</Td>
+      <Td label="Initial Location">{purchase.location || '—'}</Td>
       <Td label="Purchase Price" className="value-cell">{formatCurrency(purchase.purchasePrice)}</Td>
       <Td label="Target Price" className="value-cell">{formatCurrency(purchase.targetPrice)}</Td>
       <Td label="Purchased">{purchase.purchaseDate || '—'}</Td>

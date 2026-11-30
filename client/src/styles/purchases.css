@@ -1068,12 +1068,12 @@ a.sup-website:hover { color: var(--primary); }
 
 .pur-table-card .pur-col-check { width: 2.8%; }
 .pur-table-card .pur-col-photo { width: 4%; }
-.pur-table-card .pur-col-name { width: 22%; }
+.pur-table-card .pur-col-name { width: 18.5%; }
 .pur-table-card .pur-col-sku { width: 7%; }
 .pur-table-card .pur-col-category { width: 7.5%; }
 .pur-table-card .pur-col-supplier { width: 9.5%; }
 .pur-table-card .pur-col-qty { width: 3.5%; }
-.pur-table-card .pur-col-location { width: 8.5%; }
+.pur-table-card .pur-col-location { width: 12%; }
 .pur-table-card .pur-col-price { width: 8%; }
 .pur-table-card .pur-col-date { width: 7.5%; }
 .pur-table-card .pur-col-status { width: 7.5%; }

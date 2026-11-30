@@ -2,6 +2,7 @@ import PurchaseTableRow from './PurchaseTableRow';
 import PurchaseTableFooter from './PurchaseTableFooter';
 import PurchaseBulkActions from './PurchaseBulkActions';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
+import { useT } from '../../i18n/LanguageContext';
 
 export default function PurchasesTable({
   rows,
@@ -15,6 +16,7 @@ export default function PurchasesTable({
   onBulkDelete,
   readOnly = false
 }) {
+  const t = useT();
   const { selectedIds, toggleRow, toggleAll, visibleIds, allVisibleSelected, someVisibleSelected } =
     selection;
   const count = selection.count;
@@ -149,7 +151,7 @@ export default function PurchasesTable({
               <th>Category</th>
               <th>Supplier</th>
               <th>Qty</th>
-              <th>Location</th>
+              <th>{t('Initial Location')}</th>
               <th>Purchase Price</th>
               <th>Target Price</th>
               <th>Purchased</th>

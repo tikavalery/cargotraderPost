@@ -301,6 +301,7 @@ const fr = {
   Category: 'Catégorie',
   Group: 'Groupe',
   Location: 'Emplacement',
+  'Initial Location': 'Emplacement initial',
   'Purchase Price': 'Prix d’achat',
   'Target Price': 'Prix cible',
   'Changing the purchase price updates the linked purchase and the Expenses total.':
