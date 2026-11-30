@@ -290,29 +290,31 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
 
   return (
     <div className="store-inv-log">
-      <p className="stock-view-hint store-inv-log-sub">
-        {t('Inbound and outbound movements for {name}').replace('{name}', storeName)}
-      </p>
-
-      <div className="inv-activity-summary" aria-label={t('Movement summary')}>
-        <div className="inv-activity-kpi">
-          <span>{t('Shown')}</span>
-          <strong>{summary.total}</strong>
-        </div>
-        <div className="inv-activity-kpi inbound">
-          <span>{t('Inbound')}</span>
-          <strong>+{summary.inbound}</strong>
-        </div>
-        <div className="inv-activity-kpi outbound">
-          <span>{t('Outbound')}</span>
-          <strong>−{summary.outbound}</strong>
-        </div>
-        <div className={`inv-activity-kpi net${net < 0 ? ' neg' : ''}`} title={t('Units in minus units out')}>
-          <span>{t('Net change')}</span>
-          <strong>{netText}</strong>
+      <div className="store-inv-log-head">
+        <p className="stock-view-hint store-inv-log-sub">
+          {t('Inbound and outbound movements for {name}').replace('{name}', storeName)}
+        </p>
+        <div className="inv-activity-summary" aria-label={t('Movement summary')}>
+          <div className="inv-activity-kpi">
+            <span>{t('Shown')}</span>
+            <strong>{summary.total}</strong>
+          </div>
+          <div className="inv-activity-kpi inbound">
+            <span>{t('Inbound')}</span>
+            <strong>+{summary.inbound}</strong>
+          </div>
+          <div className="inv-activity-kpi outbound">
+            <span>{t('Outbound')}</span>
+            <strong>−{summary.outbound}</strong>
+          </div>
+          <div className={`inv-activity-kpi net${net < 0 ? ' neg' : ''}`} title={t('Units in minus units out')}>
+            <span>{t('Net change')}</span>
+            <strong>{netText}</strong>
+          </div>
         </div>
       </div>
 
+      <div className="store-inv-log-panel">
       <div className="toolbar inv-action-bar inv-activity-toolbar">
         <div className="toolbar-search">
           <i className="fas fa-search search-icon" />
@@ -441,6 +443,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             {t('Export')}
           </button>
         </div>
+      </div>
       </div>
 
       {chips.length > 0 && (
