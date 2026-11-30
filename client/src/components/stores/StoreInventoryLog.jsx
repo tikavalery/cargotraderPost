@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import { printActivityLogReport } from '../../utils/activityLogExport';
+import TablePagination from '../common/TablePagination';
 
 const TYPE_FILTERS = [
   { id: 'all', label: 'All' },
@@ -106,6 +107,12 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   const [user, setUser] = useState('');
   const [minQty, setMinQty] = useState('');
   const [sort, setSort] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, type, source, user, minQty, item, reference, datePreset, customFrom, customTo, sort]);
 
   const users = useMemo(() => {
     const names = new Set();
@@ -165,6 +172,10 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     });
     return rows;
   }, [logs, search, type, source, user, minQty, item, reference, dateRange.from, dateRange.to, sort]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1);
+  const safePage = Math.min(page, pages);
+  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const summary = useMemo(() => {
     const next = filtered.reduce(
@@ -485,7 +496,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
           <div className="empty-title">{t('No movements match your filters.')}</div>
         </div>
       ) : (
-        filtered.map((log) => (
+        pageRows.map((log) => (
           <div key={log._id || `${log.desc}-${log.date}-${log.qty}`} className="log-entry">
             <div className={`log-icon ${log.type}`}>
               <i className={`fas fa-arrow-${log.type === 'inbound' ? 'down' : 'up'}`} />
@@ -508,6 +519,20 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
           </div>
         ))
       )}
+
+      <TablePagination
+        page={safePage}
+        pages={pages}
+        total={filtered.length}
+        pageSize={pageSize}
+        onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        noun="movements"
+        disabled={loading}
+      />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { formatXaf } from '../../utils/format';
-import { storeStatusBadgeClass } from '../../utils/utilizationColors';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { useStoreInventory } from '../../hooks/useStoreInventory';
 import { useStoreLogs } from '../../hooks/useStoreLogs';
@@ -226,9 +225,6 @@ export default function StoreInventoryPanel({
                 {store.city ? `${store.city} · ` : ''}
                 {addressLine}
               </div>
-              <span className={`badge ${storeStatusBadgeClass(store.status)}`}>
-                {store.status}
-              </span>
             </div>
           </div>
         </div>
