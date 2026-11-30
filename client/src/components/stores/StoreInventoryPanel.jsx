@@ -9,7 +9,6 @@ import { useToast } from '../../context/ToastContext';
 import { CategoryFilterOptions } from '../../theme/inventoryConstants';
 import { categoryLabel } from '../../constants/categories';
 import { inventorySortOptions } from '../../constants/inventorySort';
-import { UNGROUPED_FILTER } from '../../hooks/useInventory';
 import { usePermissions } from '../../hooks/usePermissions';
 import {
   exportInventoryCsv,
@@ -44,7 +43,6 @@ export default function StoreInventoryPanel({
   const { canViewCost } = usePermissions();
   const [tab, setTab] = useState('stock');
   const [category, setCategory] = useState('');
-  const [group, setGroup] = useState('');
   const [sort, setSort] = useState('updated-desc');
   const [stockSearch, setStockSearch] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
@@ -59,11 +57,10 @@ export default function StoreInventoryPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [category, group, sort, searchDebounced, storeId]);
+  }, [category, sort, searchDebounced, storeId]);
 
-  const { items, groups, store, pagination, loading, error, refetch } = useStoreInventory(storeId, {
+  const { items, store, pagination, loading, error, refetch } = useStoreInventory(storeId, {
     category,
-    group,
     sort,
     search: searchDebounced,
     page,
@@ -87,7 +84,6 @@ export default function StoreInventoryPanel({
   useEffect(() => {
     setTab('stock');
     setCategory('');
-    setGroup('');
     setSort('updated-desc');
     setStockSearch('');
     setSearchDebounced('');
@@ -311,20 +307,6 @@ export default function StoreInventoryPanel({
           >
             <CategoryFilterOptions allLabel={t('All Categories')} />
           </select>
-          <select
-            className="filter-select inv-group-filter"
-            value={group}
-            aria-label={t('Filter by Group')}
-            onChange={(e) => setGroup(e.target.value)}
-          >
-            <option value="">{t('All Groups')}</option>
-            <option value={UNGROUPED_FILTER}>{t('Ungrouped')}</option>
-            {groups.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
           <label className="inv-sort-control">
             <span className="inv-sort-label">{t('Sort by')}</span>
             <select
@@ -440,7 +422,7 @@ export default function StoreInventoryPanel({
                 {!stockRows.length && !loading && (
                   <tr>
                     <td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
-                      {category || group || searchDebounced
+                      {category || searchDebounced
                         ? t('No items match these filters.')
                         : 'No items on this store shelf yet — transfer stock from a warehouse'}
                     </td>
