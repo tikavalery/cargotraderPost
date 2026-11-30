@@ -23,6 +23,7 @@ import Td from '../common/Td';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import TablePagination from '../common/TablePagination';
 import StockBulkSelectionBar from '../common/StockBulkSelectionBar';
+import StoreInventoryLog from './StoreInventoryLog';
 
 const TAB_DEFS = [
   { id: 'stock', label: 'Stock List', icon: 'fa-boxes' },
@@ -515,47 +516,7 @@ export default function StoreInventoryPanel({
         )}
 
         {tab === 'log' && (
-          <div>
-            <div className="stock-toolbar">
-              <span className="stock-view-hint">
-                {t('Inbound and outbound movements for {name}').replace('{name}', store.name)}
-              </span>
-            </div>
-            {logsLoading && !logs.length ? (
-              <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-light)' }}>
-                <i className="fas fa-spinner fa-spin" /> Loading log…
-              </div>
-            ) : !logs.length ? (
-              <div className="damage-empty">
-                <i className="fas fa-history" />
-                <div className="empty-title">No activity logged yet</div>
-                <div className="empty-sub">Transfers and POS sales will appear in this log</div>
-              </div>
-            ) : (
-              logs.map((log) => (
-                <div key={log._id} className="log-entry">
-                  <div className={`log-icon ${log.type}`}>
-                    <i className={`fas fa-arrow-${log.type === 'inbound' ? 'down' : 'up'}`} />
-                  </div>
-                  <div className="log-info">
-                    <div className="log-desc">{log.desc}</div>
-                    <div className="log-meta">
-                      <span>{log.date}</span>
-                      <span>{log.user}</span>
-                      <span>{log.source}</span>
-                    </div>
-                  </div>
-                  <div className="log-right">
-                    <div className={`log-qty ${log.type}`}>
-                      {log.type === 'inbound' ? '+' : '-'}
-                      {log.qty}
-                    </div>
-                    <div className="log-date">{log.ago}</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          <StoreInventoryLog logs={logs} loading={logsLoading} storeName={store.name} />
         )}
       </div>
     </div>

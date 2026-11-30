@@ -141,7 +141,7 @@ export const getStoreLogs = asyncHandler(async (req, res) => {
   const store = await findStore(req.businessId, storeId);
   const logs = await StoreLog.find({ business: req.businessId, storeId: store.storeId })
     .sort({ createdAt: -1 })
-    .limit(100);
+    .limit(500);
   res.json({
     ok: true,
     data: logs.map((l) => ({

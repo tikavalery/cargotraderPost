@@ -481,6 +481,9 @@
 .store-inventory-panel .store-inv-filters {
   margin-bottom: 12px;
 }
+.store-inv-log-sub {
+  margin: 0 0 10px;
+}
 
 .store-inventory-panel .store-inv-icon {
   font-size: 18px;
