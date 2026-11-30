@@ -4,7 +4,7 @@ import AppShell from '../../layout/AppShell';
 import { inventoryItemsApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { printActivityLogReport } from '../../utils/activityLogExport';
-import { useT } from '../../i18n/LanguageContext';
+import { useLocale, useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import TablePagination from '../../components/common/TablePagination';
 
@@ -69,6 +69,13 @@ function rangeForPreset(preset) {
   return { from: '', to: '' };
 }
 
+function logClock(log, locale) {
+  if (!log?.createdAt) return '';
+  const parsed = new Date(log.createdAt);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+}
+
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -130,6 +137,7 @@ function LinkedDesc({ log }) {
 
 export default function InventoryActivityLogPage() {
   const t = useT();
+  const locale = useLocale();
   const { user: authUser } = useAuth();
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
@@ -350,7 +358,7 @@ export default function InventoryActivityLogPage() {
             t(actionLabel(row.action)),
             row.purchaseId || (row.refs || []).join(' '),
             row.type === 'outbound' ? `-${row.qty}` : `+${row.qty}`,
-            row.ago || ''
+            logClock(row, locale)
           ]
             .map(csvEscape)
             .join(',')
@@ -380,7 +388,7 @@ export default function InventoryActivityLogPage() {
       if (!rows.length) return;
       const sortText = SORTS.find((s) => s.id === sort)?.label || 'Newest first';
       const ok = printActivityLogReport({
-        rows,
+        rows: rows.map((row) => ({ ...row, ago: logClock(row, locale) })),
         summary: res.data?.summary || summary,
         businessName: authUser?.businessName || 'CargoTrader',
         filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All movements'),
@@ -658,7 +666,7 @@ export default function InventoryActivityLogPage() {
                     {log.type === 'inbound' ? '+' : '-'}
                     {log.qty}
                   </div>
-                  <div className="log-date">{log.ago}</div>
+                  <div className="log-date">{logClock(log, locale)}</div>
                 </div>
               </div>
             ))}
