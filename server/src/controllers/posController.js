@@ -9,6 +9,7 @@ import SalesReturn from '../models/SalesReturn.js';
 import { ensureFinanceSynced, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { toXaf } from '../utils/financeHelpers.js';
 import PromoCode from '../models/PromoCode.js';
+import { Prisma } from '@prisma/client';
 import prisma from '../db/prisma.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import {
@@ -34,6 +35,7 @@ import {
 import { assertClerkStoreAccess, clerkStoreFilter } from '../utils/clerkScope.js';
 import { reconcileStoreAssignments } from '../utils/inventoryLocationHelpers.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { categoryMatchValues } from '../constants/categories.js';
 
 export const getStoreProductsHandler = asyncHandler(async (req, res) => {
   const storeId = clerkStoreFilter(req, req.params.storeId);
@@ -93,6 +95,29 @@ function txnLikePattern(value) {
   return `%${escaped}%`;
 }
 
+async function transactionIdsMatchingCategory(businessId, category) {
+  const values = categoryMatchValues(category);
+  if (!values.length) return [];
+  const rows = await prisma.$queryRaw`
+    SELECT "transactionId"
+    FROM "pos_transactions"
+    WHERE "businessId" = ${businessId}
+      AND "deletedAt" IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(
+          CASE
+            WHEN jsonb_typeof("lines"::jsonb) = 'array' THEN "lines"::jsonb
+            ELSE '[]'::jsonb
+          END
+        ) AS line
+        WHERE lower(btrim(COALESCE(line->>'category', line->>'catLabel', ''))) IN (${Prisma.join(values)})
+      )
+    LIMIT 5000
+  `;
+  return (rows || []).map((row) => row.transactionId).filter(Boolean);
+}
+
 async function transactionIdsMatchingLines(businessId, search) {
   const rows = await prisma.$queryRaw`
     SELECT "transactionId"
@@ -103,6 +128,20 @@ async function transactionIdsMatchingLines(businessId, search) {
     LIMIT 500
   `;
   return (rows || []).map((row) => row.transactionId).filter(Boolean);
+}
+
+async function distinctCashierNames(businessId, storeId) {
+  const rows = await prisma.posTransaction.findMany({
+    where: {
+      businessId,
+      deletedAt: null,
+      ...(storeId ? { storeId } : {})
+    },
+    distinct: ['cashierName'],
+    select: { cashierName: true },
+    orderBy: { cashierName: 'asc' }
+  }).catch(() => []);
+  return rows.map((row) => String(row.cashierName || '').trim()).filter(Boolean);
 }
 
 export const listTransactions = asyncHandler(async (req, res) => {
@@ -123,6 +162,21 @@ export const listTransactions = asyncHandler(async (req, res) => {
   if (payment) filter.payment = payment;
   const cashier = String(req.query.cashier || '').trim().slice(0, 80);
   if (cashier) filter.cashierName = cashier;
+  const category = String(req.query.category || '').trim().slice(0, 80);
+  if (category) {
+    const categoryIds = await transactionIdsMatchingCategory(req.businessId, category);
+    if (!categoryIds.length) {
+      const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+      const page = Math.max(Number(req.query.page) || 1, 1);
+      return res.json({
+        ok: true,
+        data: [],
+        meta: { cashiers: await distinctCashierNames(req.businessId, storeId) },
+        pagination: { page, limit, total: 0, pages: 1 }
+      });
+    }
+    filter.transactionId = { $in: categoryIds };
+  }
 
   const search = String(req.query.search || '').trim().slice(0, 80);
   if (search) {
@@ -143,29 +197,15 @@ export const listTransactions = asyncHandler(async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
   const skip = (page - 1) * limit;
 
-  const cashierWhere = {
-    businessId: req.businessId,
-    deletedAt: null,
-    ...(storeId ? { storeId } : {})
-  };
-  const [data, total, cashierRows] = await Promise.all([
+  const [data, total, cashiers] = await Promise.all([
     PosTransaction.find(filter).sort(sort).skip(skip).limit(limit).lean(),
     PosTransaction.countDocuments(filter),
-    prisma.posTransaction.findMany({
-      where: cashierWhere,
-      distinct: ['cashierName'],
-      select: { cashierName: true },
-      orderBy: { cashierName: 'asc' }
-    }).catch(() => [])
+    distinctCashierNames(req.businessId, storeId)
   ]);
   res.json({
     ok: true,
     data,
-    meta: {
-      cashiers: cashierRows
-        .map((row) => String(row.cashierName || '').trim())
-        .filter(Boolean)
-    },
+    meta: { cashiers },
     pagination: {
       page,
       limit,

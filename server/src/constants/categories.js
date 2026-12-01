@@ -151,3 +151,14 @@ export function normalizeCategory(value, fallback = '') {
 export function isValidCategory(value) {
   return INVENTORY_CATEGORIES.includes(normalizeCategory(value));
 }
+
+/** Canonical name plus older aliases, lowercased, for sale-line matching. */
+export function categoryMatchValues(value) {
+  const wanted = normalizeCategory(value);
+  if (!wanted) return [];
+  const values = new Set([wanted.toLowerCase()]);
+  for (const [alias, canonical] of Object.entries(CATEGORY_ALIASES)) {
+    if (String(canonical).toLowerCase() === wanted.toLowerCase()) values.add(alias.toLowerCase());
+  }
+  return [...values];
+}

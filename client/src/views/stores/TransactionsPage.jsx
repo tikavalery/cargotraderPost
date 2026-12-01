@@ -8,6 +8,7 @@ import { useLocale, useT } from '../../i18n/LanguageContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { usePosTransactions } from '../../hooks/usePosTransactions';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
+import { CategoryFilterOptions } from '../../components/inventory/CategorySelectOptions';
 import TransactionTable from '../../components/stores/TransactionTable';
 import TransactionDetailModal from '../../components/stores/TransactionDetailModal';
 import ProcessSaleReturnModal from '../../components/stores/ProcessSaleReturnModal';
@@ -38,6 +39,8 @@ function TransactionFilters({
   onStatus,
   payment,
   onPayment,
+  category,
+  onCategory,
   datePreset,
   onDate,
   customFrom,
@@ -111,8 +114,16 @@ function TransactionFilters({
       </select>
       <select
         className="filter-select"
+        value={category}
+        aria-label={t('All categories')}
+        onChange={(e) => onCategory(e.target.value)}
+      >
+        <CategoryFilterOptions allLabel="All categories" />
+      </select>
+      <select
+        className="filter-select"
         value={datePreset}
-        aria-label={t('All dates')}
+        aria-label={t('Date range')}
         onChange={(e) => onDate(e.target.value)}
       >
         {TXN_DATE_FILTERS.map((opt) => (
@@ -188,6 +199,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [payment, setPayment] = useState('');
+  const [category, setCategory] = useState('');
   const [cashier, setCashier] = useState('');
   const [datePreset, setDatePreset] = useState('all');
   const [customFrom, setCustomFrom] = useState('');
@@ -207,7 +219,7 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, status, payment, cashier, datePreset, customFrom, customTo, sort, storeFilter]);
+  }, [search, status, payment, category, cashier, datePreset, customFrom, customTo, sort, storeFilter]);
 
   const scopedStoreId = storeLocked ? storeId : storeFilter === 'all' ? '' : storeFilter;
   const range = useMemo(
@@ -219,6 +231,7 @@ export default function TransactionsPage() {
     search,
     status,
     payment,
+    category,
     cashier,
     sort,
     dateFrom: range.dateFrom,
@@ -298,6 +311,7 @@ export default function TransactionsPage() {
         search,
         status,
         payment,
+        category,
         cashier,
         sort,
         datePreset,
@@ -453,6 +467,8 @@ export default function TransactionsPage() {
             onStatus={setStatus}
             payment={payment}
             onPayment={setPayment}
+            category={category}
+            onCategory={setCategory}
             datePreset={datePreset}
             onDate={setDatePreset}
             customFrom={customFrom}

@@ -1,3 +1,5 @@
+import { normalizeCategory } from './categories';
+
 export const DEFAULT_TXN_SORT = 'date-desc';
 
 export const TXN_SORT_OPTIONS = [
@@ -33,12 +35,16 @@ export const TXN_PAYMENT_FILTERS = [
 ];
 
 export const TXN_DATE_FILTERS = [
-  { value: 'all', label: 'All dates' },
+  { value: 'all', label: 'All time' },
   { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This week' },
   { value: '7', label: 'Last 7 days' },
-  { value: '30', label: 'Last 30 days' },
   { value: 'month', label: 'This month' },
-  { value: 'custom', label: 'Custom range' }
+  { value: 'last_month', label: 'Last month' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+  { value: 'year', label: 'This year' },
+  { value: 'custom', label: 'Custom date range' }
 ];
 
 function dayBound(isoDate, end) {
@@ -71,10 +77,27 @@ export function txnDateRange(preset, now = new Date(), custom = {}) {
   start.setHours(0, 0, 0, 0);
   const end = new Date(now);
   end.setHours(23, 59, 59, 999);
-  if (preset === '7') start.setDate(start.getDate() - 6);
+  if (preset === 'today') {
+    // start and end already bound today
+  } else if (preset === 'week') {
+    const weekday = start.getDay();
+    const mondayOffset = weekday === 0 ? 6 : weekday - 1;
+    start.setDate(start.getDate() - mondayOffset);
+    end.setTime(start.getTime());
+    end.setDate(start.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
+  } else if (preset === '7') start.setDate(start.getDate() - 6);
   else if (preset === '30') start.setDate(start.getDate() - 29);
+  else if (preset === '90') start.setDate(start.getDate() - 89);
   else if (preset === 'month') start.setDate(1);
-  else if (preset !== 'today') return {};
+  else if (preset === 'last_month') {
+    start.setMonth(start.getMonth() - 1, 1);
+    end.setTime(new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime());
+  } else if (preset === 'year') {
+    start.setMonth(0, 1);
+    end.setMonth(11, 31);
+    end.setHours(23, 59, 59, 999);
+  } else return {};
   return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
 }
 
@@ -84,6 +107,7 @@ export function txnListQuery({
   status,
   payment,
   cashier,
+  category,
   sort,
   datePreset,
   customFrom,
@@ -97,8 +121,17 @@ export function txnListQuery({
   if (status) query.status = status;
   if (payment) query.payment = payment;
   if (cashier) query.cashier = cashier;
+  if (category) query.category = category;
   const range = txnDateRange(datePreset, new Date(), { from: customFrom, to: customTo });
   if (range.dateFrom) query.dateFrom = range.dateFrom;
   if (range.dateTo) query.dateTo = range.dateTo;
   return query;
+}
+
+export function txnMatchesCategory(txn, category) {
+  const wanted = normalizeCategory(category);
+  if (!wanted) return true;
+  return (txn?.lines || []).some(
+    (line) => normalizeCategory(line?.category || line?.catLabel) === wanted
+  );
 }

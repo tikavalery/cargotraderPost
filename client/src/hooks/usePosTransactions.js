@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { posApi } from '../services/posApi';
 
 export function usePosTransactions(params = {}) {
-  const { page = 1, limit = 25, storeId, search, status, payment, cashier, sort, dateFrom, dateTo } = params;
+  const { page = 1, limit = 25, storeId, search, status, payment, cashier, category, sort, dateFrom, dateTo } = params;
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, pages: 1 });
   const [meta, setMeta] = useState({ cashiers: [] });
@@ -17,6 +17,7 @@ export function usePosTransactions(params = {}) {
       if (status) query.status = status;
       if (payment) query.payment = payment;
       if (cashier) query.cashier = cashier;
+      if (category) query.category = category;
       if (sort) query.sort = sort;
       if (dateFrom) query.dateFrom = dateFrom;
       if (dateTo) query.dateTo = dateTo;
@@ -40,7 +41,7 @@ export function usePosTransactions(params = {}) {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, storeId, search, status, payment, cashier, sort, dateFrom, dateTo]);
+  }, [page, limit, storeId, search, status, payment, cashier, category, sort, dateFrom, dateTo]);
 
   useEffect(() => {
     fetchAll();

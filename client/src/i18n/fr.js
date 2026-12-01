@@ -46,6 +46,7 @@ const fr = {
   'Start date': 'Date de début',
   'End date': 'Date de fin',
   'All time': 'Toute la période',
+  Today: 'Aujourd’hui',
   'This week': 'Cette semaine',
   'Last month': 'Mois dernier',
   'Last 90 days': '90 derniers jours',
