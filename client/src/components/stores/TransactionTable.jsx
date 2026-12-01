@@ -105,7 +105,7 @@ export default function TransactionTable({
               <th>{t('Payment')}</th>
               <th>{t('Status')}</th>
               <th>{t('Actions')}</th>
-              <th>{t('Receipt')}</th>
+              <th>{t('Print Receipt')}</th>
             </tr>
           </thead>
           <tbody>
@@ -175,17 +175,17 @@ export default function TransactionTable({
                         </button>
                       )}
                     </Td>
-                    <Td label={t('Receipt')} className="pos-txn-receipt">
+                    <Td label={t('Print Receipt')} className="pos-txn-receipt">
                       <button
                         type="button"
                         className="txn-receipt-btn"
                         onClick={() => onDownloadReceipt?.(txn)}
                         disabled={!onDownloadReceipt || receiptBusyId === id}
-                        title={t('Download receipt')}
-                        aria-label={t('Download receipt')}
+                        title={t('Print Receipt')}
+                        aria-label={t('Print Receipt')}
                       >
-                        <i className={`fas ${receiptBusyId === id ? 'fa-spinner fa-spin' : 'fa-download'}`} />
-                        <span>{t('Receipt')}</span>
+                        <i className={`fas ${receiptBusyId === id ? 'fa-spinner fa-spin' : 'fa-print'}`} />
+                        <span>{t('Print Receipt')}</span>
                       </button>
                     </Td>
                   </tr>

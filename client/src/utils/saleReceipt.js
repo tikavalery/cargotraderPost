@@ -141,16 +141,24 @@ export function saleReceiptDocument(source, { t, locale = 'en-US' } = {}) {
 </body></html>`;
 }
 
-export function downloadSaleReceipt(source, options) {
+/** Open the customer receipt in a print window so the user can print or save it. */
+export function printSaleReceipt(source, options) {
   const receipt = receiptFromTransaction(source);
-  const html = saleReceiptDocument(receipt, options);
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const html = saleReceiptDocument(receipt, options).replace(
+    '</body>',
+    `<script>
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.focus(); window.print(); }, 250);
+      });
+    </script></body>`
+  );
+  const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${receipt.transactionId || 'receipt'}-receipt.html`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  const win = window.open(url, '_blank', 'width=420,height=720');
+  if (!win) {
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return true;
 }

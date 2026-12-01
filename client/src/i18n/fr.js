@@ -558,6 +558,8 @@ const fr = {
   'Sale Complete!': 'Vente terminée !',
   Receipt: 'Reçu',
   'Download receipt': 'Télécharger le reçu',
+  'Allow pop-ups to print the receipt': 'Autorisez les fenêtres contextuelles pour imprimer le reçu',
+  'Could not open this receipt': 'Impossible d’ouvrir ce reçu',
   'Could not download this receipt': 'Impossible de télécharger ce reçu',
   'Print Receipt': 'Imprimer le reçu',
   'New Sale': 'Nouvelle vente',

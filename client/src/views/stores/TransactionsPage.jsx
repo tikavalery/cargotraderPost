@@ -18,7 +18,7 @@ import {
   printSelectedTransactions,
   printTransactionsReport
 } from '../../utils/transactionExport';
-import { downloadSaleReceipt } from '../../utils/saleReceipt';
+import { printSaleReceipt } from '../../utils/saleReceipt';
 import { posApi, storesApi } from '../../services/posApi';
 import {
   DEFAULT_TXN_SORT,
@@ -242,9 +242,10 @@ export default function TransactionsPage() {
           storePhone
         };
       }
-      downloadSaleReceipt(copy, { t, locale });
+      const opened = printSaleReceipt(copy, { t, locale });
+      if (!opened) showToast(t('Allow pop-ups to print the receipt'));
     } catch {
-      showToast(t('Could not download this receipt'));
+      showToast(t('Could not open this receipt'));
     } finally {
       setReceiptBusyId('');
     }
