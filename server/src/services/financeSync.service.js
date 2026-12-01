@@ -3,8 +3,8 @@ import PosTransaction from '../models/PosTransaction.js';
 import Sale from '../models/Sale.js';
 import { Purchase } from '../models/Purchase.js';
 import Shipment from '../models/Shipment.js';
-import SalesReturn from '../models/SalesReturn.js';
 import Item from '../models/Item.js';
+import { netPosSaleAmount } from '../utils/posHelpers.js';
 import { purchaseExpenseDate, toXaf } from '../utils/financeHelpers.js';
 import { productsFromLines, revenueDescriptionFromProducts } from '../utils/financeProductHelpers.js';
 
@@ -15,8 +15,13 @@ const syncGeneration = new Map();
 
 /** Re-query operational rows so prune never drops entries created mid-sync. */
 async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
-  const [txns, sales, purchases, shipments, returns, stockItems] = await Promise.all([
-    PosTransaction.find({ business: businessId, status: 'completed' }).select('transactionId').lean(),
+  const [txns, sales, purchases, shipments, stockItems] = await Promise.all([
+    PosTransaction.find({
+      business: businessId,
+      status: { $in: ['completed', 'partially_returned', 'returned'] }
+    })
+      .select('transactionId total refundedTotal status')
+      .lean(),
     Sale.find({ business: businessId, status: 'completed' }).select('saleId source').lean(),
     Purchase.find({ business: businessId, status: 'saved' })
       .select('purchaseId purchaseValue purchasePrice quantity')
@@ -24,7 +29,6 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     Shipment.find({ business: businessId })
       .select('shipmentId shippingCost dutiesCost salesRevenue')
       .lean(),
-    SalesReturn.find({ business: businessId, status: 'Completed' }).select('returnId refundAmount').lean(),
     Item.find({
       business: businessId,
       $and: [
@@ -53,7 +57,9 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
       .lean()
   ]);
 
-  for (const t of txns) activeLinkedIds.add(`pos-${t.transactionId}`);
+  for (const t of txns) {
+    if (netPosSaleAmount(t) > 0) activeLinkedIds.add(`pos-${t.transactionId}`);
+  }
   for (const sale of sales) {
     if ((sale.source || 'POS') === 'POS') continue;
     activeLinkedIds.add(`sale-${sale.saleId}`);
@@ -66,9 +72,6 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     if (s.shippingCost > 0) activeLinkedIds.add(`ship-freight-${s.shipmentId}`);
     if (s.dutiesCost > 0) activeLinkedIds.add(`ship-duties-${s.shipmentId}`);
     if (s.salesRevenue > 0) activeLinkedIds.add(`ship-sales-${s.shipmentId}`);
-  }
-  for (const r of returns) {
-    if (r.refundAmount) activeLinkedIds.add(`sales-return-${r.returnId}`);
   }
   for (const item of stockItems) {
     if (itemCogsAmount(item)) activeLinkedIds.add(itemCogsLinkedId(item));
@@ -243,12 +246,15 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
 
   await backfillSourcedFromPurchaseIds(businessId);
 
-  const [existingRows, txns, sales, purchases, shipments, returns, stockItems] = await Promise.all([
+  const [existingRows, txns, sales, purchases, shipments, stockItems] = await Promise.all([
     FinanceEntry.find({ business: businessId, auto: true, linkedId: { $exists: true, $ne: '' } })
       .select('linkedId amount amountXaf description category date source products')
       .lean(),
-    PosTransaction.find({ business: businessId, status: 'completed' })
-      .select('transactionId date createdAt storeName total lines')
+    PosTransaction.find({
+      business: businessId,
+      status: { $in: ['completed', 'partially_returned', 'returned'] }
+    })
+      .select('transactionId date createdAt storeName total refundedTotal status lines')
       .lean(),
     Sale.find({ business: businessId, status: 'completed' })
       .select('saleId createdAt source storeName total currency lines items')
@@ -258,9 +264,6 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       .lean(),
     Shipment.find({ business: businessId })
       .select('shipmentId shippingCost dutiesCost salesRevenue updatedAt createdAt')
-      .lean(),
-    SalesReturn.find({ business: businessId, status: 'Completed' })
-      .select('returnId originalTransactionId storeName refundAmount reason createdAt')
       .lean(),
     // Inventory/warehouse/bale stock with a cost, not already booked via a saved Purchase
     // (or a transfer split that still carries sourcedFromPurchaseId lineage).
@@ -296,6 +299,8 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
   const activeLinkedIds = new Set();
 
   for (const t of txns) {
+    const amount = netPosSaleAmount(t);
+    if (!amount) continue;
     const linkedId = `pos-${t.transactionId}`;
     activeLinkedIds.add(linkedId);
     const products = productsFromLines(t.lines);
@@ -305,7 +310,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       date: t.date || t.createdAt,
       description: revenueDescriptionFromProducts(products, fallback),
       source: 'POS',
-      amount: t.total,
+      amount,
       currency: 'XAF',
       reference: t.transactionId,
       products
@@ -426,24 +431,6 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       queueUpsert(bulkOps, existing, businessId, linkedId, doc);
       stats.shipments += 1;
     }
-  }
-
-  for (const r of returns) {
-    if (!r.refundAmount) continue;
-    const linkedId = `sales-return-${r.returnId}`;
-    activeLinkedIds.add(linkedId);
-    const { doc } = buildUpsert(businessId, linkedId, {
-      type: 'expense',
-      date: r.createdAt,
-      description: `Store return ${r.returnId} · ${r.originalTransactionId}${r.reason ? ` — ${r.reason}` : ''}`,
-      source: 'POS',
-      category: 'Others (repairs, fees, misc.)',
-      amount: r.refundAmount,
-      currency: 'XAF',
-      reference: r.returnId
-    });
-    queueUpsert(bulkOps, existing, businessId, linkedId, doc);
-    stats.returns += 1;
   }
 
   if ((syncGeneration.get(key) || 0) !== generation) return stats;

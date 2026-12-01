@@ -574,24 +574,9 @@ export const processReturn = asyncHandler(async (req, res) => {
       console.error('[sales-return] activity log failed after successful return:', err.message);
     }
 
-    try {
-      await FinanceEntry.create({
-        business: req.businessId,
-        type: 'expense',
-        date: new Date(),
-        source: 'POS',
-        category: 'Others (repairs, fees, misc.)',
-        amount: refundAmount,
-        currency: 'XAF',
-        linkedId: `sales-return-${returnId}`,
-        description: `Store return ${returnId} · ${txn.transactionId}${reason ? ` — ${reason}` : ''}`,
-        reference: returnId,
-        auto: true
-      });
-      invalidateFinanceSync(req.businessId);
-    } catch (err) {
-      console.error('[sales-return] finance entry failed after successful return:', err.message);
-    }
+    // The refund reduces the original POS revenue. A second expense would
+    // subtract the same money again from profit and cash flow.
+    invalidateFinanceSync(req.businessId);
 
     const register = await RegisterSession.findOne({
       business: req.businessId,

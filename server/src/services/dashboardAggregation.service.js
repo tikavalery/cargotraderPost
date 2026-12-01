@@ -6,7 +6,7 @@ import PosTransaction from '../models/PosTransaction.js';
 import { ensureFinanceSynced, invalidateFinanceSync } from './financeSync.service.js';
 import { getDashboard } from './financeAggregation.service.js';
 import { batchWarehouseStockCounts, flagForCountry } from '../utils/warehouseHelpers.js';
-import { startOfToday } from '../utils/posHelpers.js';
+import { netPosSaleAmount, startOfToday } from '../utils/posHelpers.js';
 import { fromXaf, fmtCurrency, toBusinessObjectId } from '../utils/financeHelpers.js';
 
 const CATEGORY_COLORS = ['#E85D26', '#1A3C5E', '#F5A623', '#8A97A8'];
@@ -81,7 +81,9 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
         business: businessId,
         paymentStatus: 'paid',
         date: { $gte: today }
-      }).lean(),
+      })
+        .select('total refundedTotal status')
+        .lean(),
       getDashboard(businessId, { period: financePeriod, currency })
     ]);
 
@@ -117,7 +119,15 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
     .slice(0, 100);
 
   const todayRevenueStats = [sumGroup(todayRevenue, (e) => e.amountXaf || 0)];
-  const todayPosStats = [sumGroup(todayPos, (e) => e.total || 0)];
+  const todayPosNet = todayPos
+    .map((txn) => netPosSaleAmount(txn))
+    .filter((amount) => amount > 0);
+  const todayPosStats = [
+    {
+      totalXaf: todayPosNet.reduce((sum, amount) => sum + amount, 0),
+      count: todayPosNet.length
+    }
+  ];
 
   const stockByWh = await batchWarehouseStockCounts(businessId, warehouses);
   const stats = itemStats[0] || { itemCount: 0, totalValueXaf: 0 };

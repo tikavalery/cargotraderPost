@@ -550,6 +550,14 @@ export async function restoreInventory(businessId, lines, storeId) {
   return restored;
 }
 
+/** Amount of a POS sale still kept after returns. A full return is zero. */
+export function netPosSaleAmount(txn) {
+  if (!txn || txn.status === 'voided') return 0;
+  const total = Number(txn.total) || 0;
+  const refunded = Number(txn.refundedTotal) || 0;
+  return Math.max(0, Math.round((total - refunded) * 100) / 100);
+}
+
 export function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);

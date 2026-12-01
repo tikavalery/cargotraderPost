@@ -6,7 +6,7 @@ import HeldSale from '../models/HeldSale.js';
 import SalesReturn from '../models/SalesReturn.js';
 import User from '../models/User.js';
 import Store, { StoreLog } from '../models/Store.js';
-import { itemBelongsToStore, locationLabelForStore, matchesStoreLocation, startOfToday } from './posHelpers.js';
+import { itemBelongsToStore, locationLabelForStore, matchesStoreLocation, netPosSaleAmount, startOfToday } from './posHelpers.js';
 import { reassignUserStoreIds } from './userBusinessQuery.js';
 
 export const CITY_FLAGS = {
@@ -72,18 +72,19 @@ export async function getStoreTodaySales(businessId, storeId) {
   const rows = await PosTransaction.find({
     business: businessId,
     storeId,
-    status: 'completed',
+    status: { $in: ['completed', 'partially_returned', 'returned'] },
     date: { $gte: today },
     deletedAt: null
   })
-    .select('total itemCount')
+    .select('total refundedTotal status itemCount')
     .lean();
 
-  if (!rows.length) return { ...EMPTY_SALES };
+  const kept = rows.filter((row) => netPosSaleAmount(row) > 0);
+  if (!kept.length) return { ...EMPTY_SALES };
   return {
-    todaySales: rows.reduce((s, r) => s + (r.total || 0), 0),
-    todayTransactions: rows.length,
-    todayUnits: rows.reduce((s, r) => s + (r.itemCount || 0), 0)
+    todaySales: kept.reduce((s, r) => s + netPosSaleAmount(r), 0),
+    todayTransactions: kept.length,
+    todayUnits: kept.reduce((s, r) => s + (r.itemCount || 0), 0)
   };
 }
 
@@ -119,11 +120,11 @@ export async function buildStoreCardsBatch(businessId, storeDocs) {
       .lean(),
     PosTransaction.find({
       business: businessId,
-      status: 'completed',
+      status: { $in: ['completed', 'partially_returned', 'returned'] },
       date: { $gte: today },
       deletedAt: null
     })
-      .select('storeId total itemCount')
+      .select('storeId total refundedTotal status itemCount')
       .lean(),
     RegisterSession.find({ business: businessId, open: true }).select('storeId').lean()
   ]);
@@ -134,7 +135,9 @@ export async function buildStoreCardsBatch(businessId, storeDocs) {
     if (!salesByStore[key]) {
       salesByStore[key] = { todaySales: 0, todayTransactions: 0, todayUnits: 0 };
     }
-    salesByStore[key].todaySales += row.total || 0;
+    const net = netPosSaleAmount(row);
+    if (!net) continue;
+    salesByStore[key].todaySales += net;
     salesByStore[key].todayTransactions += 1;
     salesByStore[key].todayUnits += row.itemCount || 0;
   }
