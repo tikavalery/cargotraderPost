@@ -4,7 +4,7 @@ import { formatXaf } from '../../utils/format';
 import { REFUND_METHODS, RETURN_REASONS } from '../../constants/salesReturns';
 
 function lineKey(line, index) {
-  return line.sku || line.productId || `line-${index}`;
+  return `${index}:${line.sku || line.productId || 'line'}`;
 }
 
 function buildQtyMap(lines, { prefillReturnable = false } = {}) {
@@ -78,6 +78,7 @@ export default function ProcessSaleReturnModal({
 
     const items = (txn.lines || [])
       .map((line, index) => ({
+        lineIndex: index,
         sku: line.sku,
         productId: line.productId,
         qty: Number(qtyMap[lineKey(line, index)]) || 0

@@ -24,6 +24,7 @@ import {
   formatSalesReturn,
   lineReturnableQty,
   nextSalesReturnId,
+  bumpReturnId,
   REFUND_METHODS,
   restoreInventoryForReturn,
   reverseInventoryForReturn,
@@ -476,10 +477,9 @@ export const processReturn = asyncHandler(async (req, res) => {
 
   // Record the return + update the sale first so a later failure does not leave
   // restocked inventory while status stays "Completed".
-  let returnId;
+  let returnId = await nextSalesReturnId(req.businessId);
   let salesReturn;
   for (let attempt = 0; attempt < 5; attempt += 1) {
-    returnId = await nextSalesReturnId(req.businessId);
     try {
       salesReturn = await SalesReturn.create({
         business: req.businessId,
@@ -498,8 +498,9 @@ export const processReturn = asyncHandler(async (req, res) => {
       });
       break;
     } catch (err) {
-      const isDup = err?.code === 11000 || err?.errorResponse?.code === 11000;
+      const isDup = err?.code === 'P2002' || err?.code === 11000 || err?.errorResponse?.code === 11000;
       if (!isDup || attempt === 4) throw err;
+      returnId = bumpReturnId(returnId);
     }
   }
 

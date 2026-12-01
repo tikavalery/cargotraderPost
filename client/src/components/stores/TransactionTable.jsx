@@ -153,6 +153,9 @@ export default function TransactionTable({
                       </div>
                     </Td>
                     <Td label={t('Actions')} className="pos-txn-actions at-card-actions">
+                      {txn.status === 'partially_returned' && (
+                        <span className="pos-txn-partial-label">{t('Partially Returned')}</span>
+                      )}
                       {onView && (
                         <button
                           type="button"

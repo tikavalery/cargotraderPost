@@ -11,19 +11,24 @@ export { REFUND_METHODS };
 export async function nextSalesReturnId(businessId) {
   const year = new Date().getFullYear();
   const prefix = `RET-${year}-`;
-  const rows = await SalesReturn.find({
-    business: businessId,
-    returnId: { $regex: `^${prefix}\\d+$` }
-  })
-    .select('returnId')
-    .lean();
+  const rows = await SalesReturn.find({ business: businessId }).select('returnId').lean();
 
   let max = 0;
-  for (const row of rows) {
-    const n = parseInt(String(row.returnId).slice(prefix.length), 10);
+  for (const row of rows || []) {
+    const id = String(row?.returnId || '');
+    if (!id.startsWith(prefix)) continue;
+    const n = parseInt(id.slice(prefix.length), 10);
     if (Number.isFinite(n) && n > max) max = n;
   }
   return `${prefix}${String(max + 1).padStart(3, '0')}`;
+}
+
+export function bumpReturnId(returnId) {
+  const match = String(returnId || '').match(/^(.*?)(\d+)$/);
+  if (!match) return `${returnId}-2`;
+  const width = match[2].length;
+  const next = Number(match[2]) + 1;
+  return `${match[1]}${String(next).padStart(width, '0')}`;
 }
 
 export function formatSalesReturn(doc) {
@@ -52,24 +57,34 @@ export function lineReturnableQty(line) {
  * @param {object} txn - PosTransaction document
  * @param {Array<{sku?, productId?, qty}>} picks
  */
+function lineMatchesPick(line, pick) {
+  const skuOk = !pick.sku || line.sku === pick.sku;
+  const idOk = !pick.productId || String(line.productId || '') === String(pick.productId);
+  if (pick.sku && pick.productId) return skuOk && idOk;
+  return (pick.productId && idOk) || (pick.sku && line.sku === pick.sku);
+}
+
 export function validateReturnPicks(txn, picks) {
   if (!picks?.length) {
     throw new Error('Select at least one item to return');
   }
 
+  const lines = txn.lines || [];
+  const used = new Set();
   const normalized = [];
   for (const pick of picks) {
     const qty = Math.floor(Number(pick.qty) || 0);
     if (qty <= 0) continue;
 
-    const line = (txn.lines || []).find(
-      (l) =>
-        (pick.productId && String(l.productId) === String(pick.productId)) ||
-        (pick.sku && l.sku === pick.sku)
-    );
+    let index = Number.isInteger(Number(pick.lineIndex)) ? Number(pick.lineIndex) : -1;
+    if (index < 0 || index >= lines.length || used.has(index) || !lineMatchesPick(lines[index], pick)) {
+      index = lines.findIndex((line, i) => !used.has(i) && lineMatchesPick(line, pick));
+    }
+    const line = index >= 0 ? lines[index] : null;
     if (!line) {
       throw new Error(`Item not found on transaction: ${pick.sku || pick.productId}`);
     }
+    used.add(index);
 
     const available = lineReturnableQty(line);
     if (qty > available) {

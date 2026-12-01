@@ -2338,8 +2338,20 @@
 .history-table .pos-txn-actions.at-card-actions {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  flex-wrap: nowrap;
+  gap: 6px;
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
+.pos-txn-partial-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 166, 35, 0.16);
+  color: #b9770e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
