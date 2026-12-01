@@ -2235,6 +2235,10 @@
     min-width: 160px;
   }
 
+  .txn-page .txn-filters .txn-date-input {
+    min-width: 148px;
+  }
+
   .txn-page .pos-page-header .header-btns .btn-secondary {
     padding: 6px 8px;
     font-size: 12px;
@@ -2242,6 +2246,11 @@
     min-width: 34px;
     justify-content: center;
   }
+}
+
+.txn-page .txn-filters .txn-date-input {
+  min-width: 148px;
+  color: var(--text-dark);
 }
 
 .txn-selection-bar {

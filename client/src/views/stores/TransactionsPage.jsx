@@ -40,6 +40,10 @@ function TransactionFilters({
   onPayment,
   datePreset,
   onDate,
+  customFrom,
+  customTo,
+  onCustomFrom,
+  onCustomTo,
   sort,
   onSort,
   storeFilter,
@@ -117,6 +121,26 @@ function TransactionFilters({
           </option>
         ))}
       </select>
+      {datePreset === 'custom' && (
+        <>
+          <input
+            type="date"
+            className="filter-select txn-date-input"
+            value={customFrom}
+            max={customTo || undefined}
+            onChange={(e) => onCustomFrom(e.target.value)}
+            aria-label={t('Start date')}
+          />
+          <input
+            type="date"
+            className="filter-select txn-date-input"
+            value={customTo}
+            min={customFrom || undefined}
+            onChange={(e) => onCustomTo(e.target.value)}
+            aria-label={t('End date')}
+          />
+        </>
+      )}
       {showCashier && (
         <select
           className="filter-select"
@@ -166,6 +190,8 @@ export default function TransactionsPage() {
   const [payment, setPayment] = useState('');
   const [cashier, setCashier] = useState('');
   const [datePreset, setDatePreset] = useState('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [sort, setSort] = useState(DEFAULT_TXN_SORT);
   const [storeFilter, setStoreFilter] = useState(storeId || '');
 
@@ -181,10 +207,13 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, status, payment, cashier, datePreset, sort, storeFilter]);
+  }, [search, status, payment, cashier, datePreset, customFrom, customTo, sort, storeFilter]);
 
   const scopedStoreId = storeLocked ? storeId : storeFilter === 'all' ? '' : storeFilter;
-  const range = useMemo(() => txnDateRange(datePreset), [datePreset]);
+  const range = useMemo(
+    () => txnDateRange(datePreset, new Date(), { from: customFrom, to: customTo }),
+    [datePreset, customFrom, customTo]
+  );
   const { transactions, pagination, meta, loading, refetch } = usePosTransactions({
     storeId: scopedStoreId,
     search,
@@ -272,6 +301,8 @@ export default function TransactionsPage() {
         cashier,
         sort,
         datePreset,
+        customFrom,
+        customTo,
         page: 1,
         limit: 500
       })
@@ -424,6 +455,10 @@ export default function TransactionsPage() {
             onPayment={setPayment}
             datePreset={datePreset}
             onDate={setDatePreset}
+            customFrom={customFrom}
+            customTo={customTo}
+            onCustomFrom={setCustomFrom}
+            onCustomTo={setCustomTo}
             sort={sort}
             onSort={setSort}
             storeFilter={storeFilter}
@@ -450,7 +485,7 @@ export default function TransactionsPage() {
             onDownloadReceipt={handleDownloadReceipt}
             receiptBusyId={receiptBusyId}
             emptyLabel={
-              search || status || payment || cashier || datePreset !== 'all' || storeFilter === 'all'
+              search || status || payment || cashier || datePreset !== 'all' || customFrom || customTo || storeFilter === 'all'
                 ? t('No transactions match these filters')
                 : ''
             }
