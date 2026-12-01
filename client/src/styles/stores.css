@@ -2215,6 +2215,26 @@
     gap: 4px;
   }
 
+  .txn-page .txn-filters {
+    margin: 0 0 14px;
+  }
+
+  .txn-page .txn-filters .filter-select {
+    flex: 1 1 148px;
+    max-width: 220px;
+  }
+
+  .txn-page .txn-filters .inv-sort-control {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  .txn-page .txn-filters .inv-sort-select {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 160px;
+  }
+
   .txn-page .pos-page-header .header-btns .btn-secondary {
     padding: 6px 8px;
     font-size: 12px;

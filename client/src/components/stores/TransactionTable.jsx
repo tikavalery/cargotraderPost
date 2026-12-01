@@ -16,6 +16,7 @@ export default function TransactionTable({
   onRefundSelected,
   onDownloadReceipt,
   receiptBusyId = '',
+  emptyLabel = '',
   canManage = false
 }) {
   const t = useT();
@@ -111,7 +112,7 @@ export default function TransactionTable({
             {transactions.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className="pos-empty-row">
-                  {t('No transactions')}
+                  {emptyLabel || t('No transactions')}
                 </td>
               </tr>
             ) : (

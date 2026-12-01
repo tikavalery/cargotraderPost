@@ -9,6 +9,7 @@ import SalesReturn from '../models/SalesReturn.js';
 import { ensureFinanceSynced, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { toXaf } from '../utils/financeHelpers.js';
 import PromoCode from '../models/PromoCode.js';
+import prisma from '../db/prisma.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import {
   getStoreProducts,
@@ -70,6 +71,39 @@ export const validatePromo = asyncHandler(async (req, res) => {
   res.json({ ok: true, valid: true, discountPct: promo.discountPct, code: promo.code });
 });
 
+const TXN_STATUSES = new Set(['completed', 'partially_returned', 'returned', 'voided', 'pending']);
+const TXN_SORTS = {
+  'date-desc': { date: -1 },
+  'date-asc': { date: 1 },
+  'total-desc': { total: -1 },
+  'total-asc': { total: 1 },
+  'items-desc': { itemCount: -1 },
+  'items-asc': { itemCount: 1 },
+  'customer-asc': { customerName: 1 },
+  'customer-desc': { customerName: -1 },
+  'cashier-asc': { cashierName: 1 },
+  'cashier-desc': { cashierName: -1 },
+  'store-asc': { storeName: 1 },
+  'store-desc': { storeName: -1 }
+};
+
+function txnLikePattern(value) {
+  const escaped = String(value).replace(/[!%_]/g, (ch) => `!${ch}`);
+  return `%${escaped}%`;
+}
+
+async function transactionIdsMatchingLines(businessId, search) {
+  const rows = await prisma.$queryRaw`
+    SELECT "transactionId"
+    FROM "pos_transactions"
+    WHERE "businessId" = ${businessId}
+      AND "deletedAt" IS NULL
+      AND COALESCE("lines"::text, '') ILIKE ${txnLikePattern(search)} ESCAPE '!'
+    LIMIT 500
+  `;
+  return (rows || []).map((row) => row.transactionId).filter(Boolean);
+}
+
 export const listTransactions = asyncHandler(async (req, res) => {
   const filter = {
     business: req.businessId,
@@ -82,17 +116,55 @@ export const listTransactions = asyncHandler(async (req, res) => {
     if (req.query.dateFrom) filter.date.$gte = new Date(req.query.dateFrom);
     if (req.query.dateTo) filter.date.$lte = new Date(req.query.dateTo);
   }
-  const limit = Math.min(Number(req.query.limit) || 100, 200);
+  const status = String(req.query.status || '').trim();
+  if (TXN_STATUSES.has(status)) filter.status = status;
+  const payment = String(req.query.payment || '').trim().slice(0, 40);
+  if (payment) filter.payment = payment;
+  const cashier = String(req.query.cashier || '').trim().slice(0, 80);
+  if (cashier) filter.cashierName = cashier;
+
+  const search = String(req.query.search || '').trim().slice(0, 80);
+  if (search) {
+    const lineIds = await transactionIdsMatchingLines(req.businessId, search);
+    const matches = [
+      { transactionId: { $regex: search, $options: 'i' } },
+      { customerName: { $regex: search, $options: 'i' } },
+      { cashierName: { $regex: search, $options: 'i' } },
+      { storeName: { $regex: search, $options: 'i' } },
+      { promoCode: { $regex: search, $options: 'i' } }
+    ];
+    if (lineIds.length) matches.push({ transactionId: { $in: lineIds } });
+    filter.$and = [...(filter.$and || []), { $or: matches }];
+  }
+
+  const sort = TXN_SORTS[String(req.query.sort || '').trim()] || TXN_SORTS['date-desc'];
+  const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
   const page = Math.max(Number(req.query.page) || 1, 1);
   const skip = (page - 1) * limit;
 
-  const [data, total] = await Promise.all([
-    PosTransaction.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
-    PosTransaction.countDocuments(filter)
+  const cashierWhere = {
+    businessId: req.businessId,
+    deletedAt: null,
+    ...(storeId ? { storeId } : {})
+  };
+  const [data, total, cashierRows] = await Promise.all([
+    PosTransaction.find(filter).sort(sort).skip(skip).limit(limit).lean(),
+    PosTransaction.countDocuments(filter),
+    prisma.posTransaction.findMany({
+      where: cashierWhere,
+      distinct: ['cashierName'],
+      select: { cashierName: true },
+      orderBy: { cashierName: 'asc' }
+    }).catch(() => [])
   ]);
   res.json({
     ok: true,
     data,
+    meta: {
+      cashiers: cashierRows
+        .map((row) => String(row.cashierName || '').trim())
+        .filter(Boolean)
+    },
     pagination: {
       page,
       limit,
