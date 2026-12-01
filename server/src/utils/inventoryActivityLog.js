@@ -172,6 +172,7 @@ export function parseMovementFields(desc) {
 export function classifyInventoryAction(entry) {
   const source = String(entry?.source || '').trim().toLowerCase();
   const desc = String(entry?.desc || '').toLowerCase();
+  if (source === 'write-off' || desc.startsWith('wrote off')) return 'adjustment';
   if (source.includes('transfer') || /\btransferred\b/.test(desc)) return 'transfer';
   if (source.includes('adjust') || desc.includes('adjustment')) return 'adjustment';
   if (source === 'shipping' || source.includes('shipment')) return 'shipping';

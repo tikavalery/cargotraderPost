@@ -66,6 +66,7 @@ model Business {
   trackingEvents     TrackingEvent[]
   stores             Store[]
   storeLogs          StoreLog[]
+  storeWriteOffs     StoreWriteOff[]
   posTransactions    PosTransaction[]
   heldSales          HeldSale[]
   registerSessions   RegisterSession[]
@@ -477,6 +478,7 @@ model Store {
   updatedAt     DateTime @updatedAt
 
   logs StoreLog[]
+  writeOffs StoreWriteOff[]
 
   @@unique([businessId, storeId])
   @@map("stores")
@@ -501,6 +503,29 @@ model StoreLog {
 
   @@index([businessId, storeId, createdAt])
   @@map("store_logs")
+}
+
+model StoreWriteOff {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  storeIdRef String
+  store      Store    @relation(fields: [storeIdRef], references: [id], onDelete: Cascade)
+  storeId    String
+  storeName  String   @default("")
+  itemName   String   @default("")
+  sku        String   @default("")
+  itemId     String   @default("")
+  quantity   Float    @default(0)
+  unitCost   Float    @default(0)
+  totalCost  Float    @default(0)
+  reason     String
+  note       String   @default("")
+  userName   String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([businessId, storeId, createdAt])
+  @@map("store_write_offs")
 }
 
 model PosTransaction {

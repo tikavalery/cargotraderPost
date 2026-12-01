@@ -1,4 +1,4 @@
-import Store, { StoreLog } from '../models/Store.js';
+import Store, { StoreLog, StoreWriteOff } from '../models/Store.js';
 import { Warehouse } from '../models/Warehouse.js';
 import Item from '../models/Item.js';
 import HeldSale from '../models/HeldSale.js';
@@ -22,6 +22,8 @@ import { reconcileStoreAssignments } from '../utils/inventoryLocationHelpers.js'
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { reassignUserStoreIds } from '../utils/userBusinessQuery.js';
+import { writeOffStoreStock } from '../utils/storeWriteOff.js';
+import { invalidateFinanceSync } from '../services/financeSync.service.js';
 
 export const listStores = asyncHandler(async (req, res) => {
   await reconcileStoreAssignments(req.businessId);
@@ -151,6 +153,33 @@ export const getStoreLogs = asyncHandler(async (req, res) => {
   });
 });
 
+export const writeOffStoreInventory = asyncHandler(async (req, res) => {
+  const storeId = req.params.storeId;
+  assertClerkStoreAccess(req, storeId);
+  const store = await findStore(req.businessId, storeId);
+  let records;
+  try {
+    records = await writeOffStoreStock(req.businessId, store, req.body.lines, {
+      reason: req.body.reason,
+      note: req.body.note,
+      userName: req.userDoc?.name || 'Staff'
+    });
+  } catch (err) {
+    throw new ApiError(err.statusCode || 400, err.message);
+  }
+  invalidateFinanceSync(req.businessId);
+  const units = records.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+  res.json({
+    ok: true,
+    removed: records.length,
+    units,
+    message:
+      units === 1
+        ? '1 unit written off'
+        : `${units} units written off`
+  });
+});
+
 export const listTransferWarehouses = asyncHandler(async (req, res) => {
   const docs = await Warehouse.find({ business: req.businessId }).sort({ name: 1 }).lean();
   const stockByWh = await batchWarehouseStockCounts(req.businessId, docs);
@@ -231,6 +260,7 @@ export const deleteStore = asyncHandler(async (req, res) => {
   await Promise.all([
     Item.deleteMany({ business: businessId, storeId }),
     StoreLog.deleteMany({ business: businessId, storeId }),
+    StoreWriteOff.deleteMany({ business: businessId, storeId }),
     HeldSale.deleteMany({ business: businessId, storeId }),
     RegisterSession.deleteMany({ business: businessId, storeId }),
     reassignUserStoreIds(businessId, storeId, ''),

@@ -17,7 +17,8 @@ const SOURCE_FILTERS = [
   { id: 'Store Return', label: 'Store return' },
   { id: 'POS Sale', label: 'POS sale' },
   { id: 'Sales Return', label: 'Sales return' },
-  { id: 'Shipment', label: 'Shipment' }
+  { id: 'Shipment', label: 'Shipment' },
+  { id: 'Write-off', label: 'Write-off' }
 ];
 
 const DATE_PRESETS = [
@@ -488,7 +489,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
         <div className="damage-empty">
           <i className="fas fa-history" />
           <div className="empty-title">{t('No activity logged yet')}</div>
-          <div className="empty-sub">{t('Transfers and POS sales will appear in this log')}</div>
+          <div className="empty-sub">{t('Transfers, write-offs, and POS sales will appear in this log')}</div>
         </div>
       ) : !filtered.length ? (
         <div className="damage-empty">

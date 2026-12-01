@@ -10,7 +10,7 @@ import {
   WarehouseLog,
   WarehouseDamage
 } from '../models/Warehouse.js';
-import Store, { StoreLog } from '../models/Store.js';
+import Store, { StoreLog, StoreWriteOff } from '../models/Store.js';
 import Shipment from '../models/Shipment.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
 import TrackingEvent from '../models/TrackingEvent.js';
@@ -75,6 +75,7 @@ export async function purgeBusinessAccount(businessId) {
     WarehouseDamage.deleteMany(filter),
     Store.deleteMany(filter),
     StoreLog.deleteMany(filter),
+    StoreWriteOff.deleteMany(filter),
     Shipment.deleteMany(filter),
     ShipmentDocument.deleteMany(filter),
     TrackingEvent.deleteMany(filter),

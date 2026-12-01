@@ -14,7 +14,7 @@ import {
   printInventoryLabels,
   printInventoryReport
 } from '../../utils/inventoryExport';
-import { inventoryItemsApi } from '../../api';
+import { storesApi } from '../../services/posApi';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { useT } from '../../i18n/LanguageContext';
 import ItemPhotoCell from '../inventory/ItemPhotoCell';
@@ -23,6 +23,7 @@ import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import TablePagination from '../common/TablePagination';
 import StockBulkSelectionBar from '../common/StockBulkSelectionBar';
 import StoreInventoryLog from './StoreInventoryLog';
+import StoreWriteOffModal from './StoreWriteOffModal';
 
 const TAB_DEFS = [
   { id: 'stock', label: 'Stock List', icon: 'fa-boxes' },
@@ -48,6 +49,8 @@ export default function StoreInventoryPanel({
   const [searchDebounced, setSearchDebounced] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [writeOffSaving, setWriteOffSaving] = useState(false);
   const sortOptions = inventorySortOptions({ includeCost: canViewCost, includeLocation: false, includeGroup: false });
 
   useEffect(() => {
@@ -156,28 +159,34 @@ export default function StoreInventoryPanel({
     }
   };
 
-  const handleDeleteSelected = async () => {
-    if (!selection.count || !canDelete) return;
-    if (
-      !window.confirm(
-        `Delete ${selection.count} selected item(s) from store inventory? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+  const writeOffLines = selection.selectedRows
+    .map((row) => ({
+      id: row._id || row.id,
+      name: row.name || t('Item'),
+      sku: row.sku || '',
+      onHand: Math.max(1, Math.floor(Number(row.qty) || 1))
+    }))
+    .filter((row) => row.id);
+
+  const handleWriteOff = async ({ reason, note, lines }) => {
+    if (!canDelete || !storeId) return;
+    setWriteOffSaving(true);
     try {
-      const ids = selection.selectedRows.map((r) => r._id || r.id).filter(Boolean);
-      await inventoryItemsApi.bulkDelete(ids);
+      const res = await storesApi.writeOff(storeId, { reason, note, lines });
+      const units = Number(res.data?.units) || lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
       showToast(
-        ids.length === 1 ? 'Item deleted' : `${ids.length} item(s) deleted`,
+        units === 1 ? t('1 unit written off') : t('{count} units written off', { count: units }),
         'success'
       );
+      setWriteOffOpen(false);
       selection.clearSelection();
       emitInventoryChanged();
       await refetch?.();
       onDeleted?.();
     } catch (e) {
-      showToast(e.response?.data?.message || 'Delete failed');
+      showToast(e.response?.data?.message || t('Could not write off this stock'));
+    } finally {
+      setWriteOffSaving(false);
     }
   };
 
@@ -355,11 +364,11 @@ export default function StoreInventoryPanel({
                 hidden: selection.count !== 1
               },
               {
-                key: 'delete',
-                icon: 'fa-trash',
-                label: 'Delete Selected',
-                shortLabel: 'Delete',
-                onClick: handleDeleteSelected,
+                key: 'writeoff',
+                icon: 'fa-clipboard-list',
+                label: 'Write off',
+                shortLabel: 'Write off',
+                onClick: () => setWriteOffOpen(true),
                 danger: true,
                 hidden: !canDelete
               }
@@ -515,6 +524,15 @@ export default function StoreInventoryPanel({
           <StoreInventoryLog logs={logs} loading={logsLoading} storeName={store.name} />
         )}
       </div>
+      <StoreWriteOffModal
+        open={writeOffOpen}
+        lines={writeOffLines}
+        saving={writeOffSaving}
+        onClose={() => {
+          if (!writeOffSaving) setWriteOffOpen(false);
+        }}
+        onConfirm={handleWriteOff}
+      />
     </div>
   );
 }

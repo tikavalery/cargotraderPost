@@ -125,6 +125,10 @@ export const MODEL_FIELD_MAPS = {
     toPrisma: { _id: 'id', business: 'businessId', store: 'storeIdRef' },
     fromPrisma: { businessId: 'business', storeIdRef: 'store' }
   },
+  StoreWriteOff: {
+    toPrisma: { _id: 'id', business: 'businessId', store: 'storeIdRef' },
+    fromPrisma: { businessId: 'business', storeIdRef: 'store' }
+  },
   PosTransaction: {
     toPrisma: {
       _id: 'id',
@@ -224,6 +228,7 @@ export const RELATION_KEYS = new Set([
   'bales',
   'staff',
   'logs',
+  'writeOffs',
   'damages',
   'stockFrom',
   'stockTo',

@@ -9,6 +9,7 @@ export const storesApi = {
   products: (storeId, params) => api.get(`/stores/${storeId}/products`, { params }),
   inventory: (storeId, params) => api.get(`/stores/${storeId}/inventory`, { params }),
   logs: (storeId) => api.get(`/stores/${storeId}/logs`),
+  writeOff: (storeId, data) => api.post(`/stores/${storeId}/write-offs`, data),
   transferWarehouses: () => api.get('/stores/transfer-destinations/warehouses'),
   transferStores: (params) => api.get('/stores/transfer-destinations/stores', { params }),
   lookup: (code, storeId) => api.get('/stores/products/lookup', { params: { code, storeId } })
