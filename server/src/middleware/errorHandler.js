@@ -15,7 +15,18 @@ export default function errorHandler(err, req, res, next) {
   if (isDuplicateKeyError(err)) {
     const kv = err.keyValue || {};
     const target = Array.isArray(err.meta?.target) ? err.meta.target : [];
-    const dupKey =
+    const fieldNames = new Set([
+      'transactionId',
+      'returnId',
+      'shipmentId',
+      'docId',
+      'purchaseId',
+      'saleId',
+      'heldId',
+      'businessId',
+      'business'
+    ]);
+    const dupValue =
       kv.returnId ||
       kv.transactionId ||
       kv.shipmentId ||
@@ -23,12 +34,15 @@ export default function errorHandler(err, req, res, next) {
       kv.purchaseId ||
       kv.saleId ||
       kv.heldId ||
-      target.find((k) => k !== 'businessId' && k !== 'business') ||
       Object.entries(kv).find(([k]) => k !== 'business' && k !== 'businessId')?.[1] ||
       Object.values(kv)[0];
-    const message = dupKey
-      ? `A record with ID "${dupKey}" already exists. Please try again.`
-      : 'Duplicate key error. Please try again.';
+    const dupKey = dupValue && !fieldNames.has(String(dupValue)) ? dupValue : null;
+    const hitTransaction = target.includes('transactionId') || kv.transactionId;
+    const message = hitTransaction
+      ? 'This sale number was already used. Please complete the sale again.'
+      : dupKey
+        ? `A record with ID "${dupKey}" already exists. Please try again.`
+        : 'A matching record already exists. Please try again.';
     return res.status(409).json({ ok: false, message });
   }
   res.status(status).json({

@@ -125,31 +125,42 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
   const promoPct = body.promoPct || 0;
   const totals = calcCartTotals(lines, body.discType, body.discVal, promoPct);
-  const transactionId = await nextTransactionId(req.businessId);
   const store = await Store.findOne({ business: req.businessId, storeId: body.storeId }).lean();
 
-  const txn = await PosTransaction.create({
-    business: req.businessId,
-    storeId: body.storeId,
-    storeName: body.storeName || store?.name || 'Store',
-    transactionId,
-    customerName: body.customerName || 'Walk-in Customer',
-    customerId: body.customerId,
-    lines,
-    subtotal: totals.subtotal,
-    discount: totals.discount,
-    tax: totals.tax,
-    total: totals.total,
-    itemCount: totals.itemCount,
-    // Cash only until Mobile Money / Card POS are enabled in production
-    payment: 'Cash',
-    tendered: body.tendered || 0,
-    change: Math.max(0, (body.tendered || 0) - totals.total),
-    promoCode: body.promoCode,
-    cashierId: req.userDoc._id,
-    cashierName: req.userDoc.name || req.user.name,
-    paymentStatus: 'paid'
-  });
+  let txn;
+  let transactionId = await nextTransactionId(req.businessId);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      txn = await PosTransaction.create({
+        business: req.businessId,
+        storeId: body.storeId,
+        storeName: body.storeName || store?.name || 'Store',
+        transactionId,
+        customerName: body.customerName || 'Walk-in Customer',
+        customerId: body.customerId,
+        lines,
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        tax: totals.tax,
+        total: totals.total,
+        itemCount: totals.itemCount,
+        // Cash only until Mobile Money / Card POS are enabled in production
+        payment: 'Cash',
+        tendered: body.tendered || 0,
+        change: Math.max(0, (body.tendered || 0) - totals.total),
+        promoCode: body.promoCode,
+        cashierId: req.userDoc._id,
+        cashierName: req.userDoc.name || req.user.name,
+        paymentStatus: 'paid'
+      });
+      break;
+    } catch (err) {
+      if (err?.code !== 'P2002' || attempt === 2) throw err;
+      const match = String(transactionId).match(/TXN-(\d+)/i);
+      const next = (match ? parseInt(match[1], 10) : 0) + 1;
+      transactionId = `TXN-${String(next).padStart(4, '0')}`;
+    }
+  }
 
   await decrementInventory(req.businessId, lines);
   txn.inventoryFinalized = true;

@@ -905,6 +905,13 @@ const fr = {
     'Limite d’entrepôts atteinte — passez à une formule supérieure ou supprimez un entrepôt',
 
   'Search stores, cities, managers…': 'Rechercher magasins, villes, responsables…',
+  'No stores match your search': 'Aucun magasin ne correspond à votre recherche',
+  'No stores match “{query}”': 'Aucun magasin ne correspond à « {query} »',
+  'Your stores are still saved. Clear the search in the top bar to see them.':
+    'Vos magasins sont toujours enregistrés. Effacez la recherche dans la barre du haut pour les voir.',
+  'Clear search': 'Effacer la recherche',
+  'No stores yet — add your first retail location':
+    'Aucun magasin pour le moment — ajoutez votre premier point de vente',
   'Add Store': 'Ajouter un magasin',
   'Add a store': 'Ajouter un magasin',
   'Add a warehouse': 'Ajouter un entrepôt',

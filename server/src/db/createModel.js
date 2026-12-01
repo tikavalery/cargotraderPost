@@ -646,10 +646,12 @@ export function createModel(modelName, options = {}) {
   };
 
   Model.findOne = (filter = {}) => {
-    const state = { filter, lean: false, select: null, populate: [] };
+    const state = { filter, lean: false, select: null, populate: [], sort: null };
     const run = async () => {
+      const orderBy = state.sort ? toPrismaOrderBy(modelName, state.sort) : undefined;
       const row = await delegateFor(modelName).findFirst({
-        where: toPrismaWhere(modelName, state.filter)
+        where: toPrismaWhere(modelName, state.filter),
+        ...(orderBy ? { orderBy } : {})
       });
       if (!row) return null;
       const plain = serializeDoc(row, modelName, { lean: true });
@@ -681,7 +683,8 @@ export function createModel(modelName, options = {}) {
         state.populate.push(select != null ? { path, select } : path);
         return this;
       },
-      sort() {
+      sort(sort) {
+        state.sort = sort;
         return this;
       },
       session() {

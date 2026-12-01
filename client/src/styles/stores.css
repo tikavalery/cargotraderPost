@@ -1248,8 +1248,32 @@
 .empty-grid {
   grid-column: 1 / -1;
   text-align: center;
-  padding: 40px;
+  padding: 40px 16px;
   color: var(--text-light);
+}
+.empty-grid-title {
+  margin: 0;
+  color: var(--text-dark);
+  font-size: 15px;
+  font-weight: 700;
+}
+.empty-grid-sub {
+  margin: 8px auto 0;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.empty-grid-clear {
+  margin-top: 14px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--secondary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .pos-nav-extras { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -421,16 +421,13 @@ export async function lookupProduct(businessId, storeId, code) {
 }
 
 export async function nextTransactionId(businessId) {
-  const last = await PosTransaction.findOne({ business: businessId })
-    .sort({ createdAt: -1 })
-    .select('transactionId')
-    .lean();
-  let num = 0;
-  if (last?.transactionId) {
-    const m = last.transactionId.match(/TXN-(\d+)/);
-    if (m) num = parseInt(m[1], 10);
+  const rows = await PosTransaction.find({ business: businessId }).select('transactionId').lean();
+  let max = 0;
+  for (const row of rows || []) {
+    const match = String(row?.transactionId || '').match(/TXN-(\d+)/i);
+    if (match) max = Math.max(max, parseInt(match[1], 10) || 0);
   }
-  return `TXN-${String(num + 1).padStart(4, '0')}`;
+  return `TXN-${String(max + 1).padStart(4, '0')}`;
 }
 
 export function calcCartTotals(lines, discType = 'pct', discVal = 0, promoPct = 0) {

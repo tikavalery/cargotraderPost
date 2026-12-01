@@ -25,7 +25,7 @@ export default function StoresPage() {
   const { user } = useAuth();
   const { isStoreClerk, canManageStores } = usePermissions();
   const { showToast } = useToast();
-  const { search } = useSyncedSearch();
+  const { search, setSearch } = useSyncedSearch();
   const [searchParams, setSearchParams] = useSearchParams();
   const { stores, meta, loading, error, refetch } = useStores();
   const { planId, storeLimit, storesUsed, atStoreLimit, reload: reloadUsage } = usePlanUsage();
@@ -159,6 +159,8 @@ export default function StoresPage() {
             stores={filtered}
             totalCount={stores.length}
             searchActive={Boolean(search?.trim())}
+            searchQuery={search}
+            onClearSearch={() => setSearch('')}
             onEdit={canManageStores ? setEditStore : undefined}
             onDelete={canManageStores ? handleDelete : undefined}
           />
