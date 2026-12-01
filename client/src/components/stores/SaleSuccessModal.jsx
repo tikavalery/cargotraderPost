@@ -1,27 +1,10 @@
-import { useRef } from 'react';
 import { formatXaf } from '../../utils/format';
 import { useLocale, useT } from '../../i18n/LanguageContext';
-
-function receiptLines(receipt) {
-  const rows = Array.isArray(receipt?.lines) ? receipt.lines : [];
-  return rows.map((line) => {
-    const qty = Number(line.qty) || 0;
-    const price = Number(line.price) || 0;
-    const lineTotal = Number(line.lineTotal);
-    return {
-      name: line.name || line.sku || 'Item',
-      sku: line.sku || '',
-      qty,
-      price,
-      lineTotal: Number.isFinite(lineTotal) ? lineTotal : Math.round(price * qty)
-    };
-  });
-}
+import { receiptLines, saleReceiptDocument } from '../../utils/saleReceipt';
 
 export default function SaleSuccessModal({ open, onClose, receipt }) {
   const t = useT();
   const locale = useLocale();
-  const printRef = useRef(null);
 
   if (!receipt) return null;
 
@@ -35,26 +18,9 @@ export default function SaleSuccessModal({ open, onClose, receipt }) {
     : t('{count} items', { count: receipt.itemCount || lines.reduce((sum, line) => sum + line.qty, 0) });
 
   const handlePrint = () => {
-    const content = printRef.current;
-    if (!content) return;
     const win = window.open('', '_blank', 'width=360,height=640');
     if (!win) return;
-    win.document.write(`
-      <!DOCTYPE html>
-      <html><head><title>${t('Receipt')} ${receipt.transactionId || ''}</title>
-      <style>
-        body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #1a2332; padding: 16px; max-width: 300px; margin: 0 auto; }
-        .pos-receipt-brand, .pos-receipt-thanks { text-align: center; }
-        .pos-receipt-brand strong { display: block; font-size: 15px; }
-        .pos-receipt-brand div, .pos-receipt-sku, .pos-receipt-meta { color: #5c6b7a; }
-        .pos-receipt-rule { border: none; border-top: 1px dashed #9aa6b2; margin: 8px 0; }
-        .pos-receipt-row, .pos-receipt-item-row { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0; }
-        .pos-receipt-item { margin: 8px 0; }
-        .pos-receipt-item-name { font-weight: 700; }
-        .pos-receipt-total { font-weight: 800; font-size: 14px; margin-top: 4px; }
-        .pos-receipt-thanks { margin-top: 12px; }
-      </style></head><body>${content.innerHTML}</body></html>
-    `);
+    win.document.write(saleReceiptDocument(receipt, { t, locale }));
     win.document.close();
     win.focus();
     win.print();
@@ -69,7 +35,7 @@ export default function SaleSuccessModal({ open, onClose, receipt }) {
             <i className="fas fa-check" />
           </div>
           <h2 id="pos-sale-complete">{t('Sale Complete!')}</h2>
-          <div ref={printRef} className="pos-receipt">
+          <div className="pos-receipt">
             <div className="pos-receipt-brand">
               <strong>{receipt.businessName || 'CargoTrader'}</strong>
               {receipt.storeName ? <div>{receipt.storeName}</div> : null}

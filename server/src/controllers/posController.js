@@ -113,6 +113,37 @@ export const getTransaction = asyncHandler(async (req, res) => {
   res.json({ ok: true, data: txn });
 });
 
+export const getTransactionReceipt = asyncHandler(async (req, res) => {
+  const txn = await PosTransaction.findOne({
+    business: req.businessId,
+    transactionId: req.params.transactionId,
+    $or: [{ deletedAt: null }, { deletedAt: { $exists: false } }]
+  });
+  if (!txn) throw new ApiError(404, 'Transaction not found');
+  assertClerkStoreAccess(req, txn.storeId);
+
+  const stored = txn.receipt;
+  if (stored && typeof stored === 'object' && Array.isArray(stored.lines)) {
+    return res.json({ ok: true, data: stored });
+  }
+
+  const store = await Store.findOne({ business: req.businessId, storeId: txn.storeId }).lean();
+  let business = null;
+  try {
+    business = await Business.findById(req.businessId).select('name address taxId').lean();
+  } catch {
+    business = null;
+  }
+  const receipt = buildSaleReceipt(txn, { business, store, lines: txn.lines });
+  try {
+    txn.receipt = receipt;
+    await txn.save();
+  } catch {
+    /* The download still returns the copy built from the sale. */
+  }
+  res.json({ ok: true, data: receipt });
+});
+
 export const createTransaction = asyncHandler(async (req, res) => {
   const body = req.body || {};
   const storeId = clerkStoreFilter(req, body.storeId);
@@ -126,11 +157,40 @@ export const createTransaction = asyncHandler(async (req, res) => {
   const promoPct = body.promoPct || 0;
   const totals = calcCartTotals(lines, body.discType, body.discVal, promoPct);
   const store = await Store.findOne({ business: req.businessId, storeId: body.storeId }).lean();
+  let business = null;
+  try {
+    business = await Business.findById(req.businessId).select('name address taxId').lean();
+  } catch {
+    business = null;
+  }
 
   let txn;
   let transactionId = await nextTransactionId(req.businessId);
+  let receipt = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
+      const cashierName = req.userDoc.name || req.user.name;
+      const tendered = body.tendered || 0;
+      receipt = buildSaleReceipt(
+        {
+          transactionId,
+          date: new Date().toISOString(),
+          storeName: body.storeName || store?.name || 'Store',
+          cashierName,
+          customerName: body.customerName || 'Walk-in Customer',
+          lines,
+          subtotal: totals.subtotal,
+          discount: totals.discount,
+          tax: totals.tax,
+          total: totals.total,
+          itemCount: totals.itemCount,
+          payment: 'Cash',
+          tendered,
+          change: Math.max(0, tendered - totals.total),
+          promoCode: body.promoCode || ''
+        },
+        { business, store, lines }
+      );
       txn = await PosTransaction.create({
         business: req.businessId,
         storeId: body.storeId,
@@ -146,11 +206,12 @@ export const createTransaction = asyncHandler(async (req, res) => {
         itemCount: totals.itemCount,
         // Cash only until Mobile Money / Card POS are enabled in production
         payment: 'Cash',
-        tendered: body.tendered || 0,
-        change: Math.max(0, (body.tendered || 0) - totals.total),
+        tendered,
+        change: Math.max(0, tendered - totals.total),
         promoCode: body.promoCode,
+        receipt,
         cashierId: req.userDoc._id,
-        cashierName: req.userDoc.name || req.user.name,
+        cashierName,
         paymentStatus: 'paid'
       });
       break;
@@ -223,14 +284,6 @@ export const createTransaction = asyncHandler(async (req, res) => {
   register.dayTotal += totals.total;
   register.transactionCount += 1;
   await register.save();
-
-  let business = null;
-  try {
-    business = await Business.findById(req.businessId).select('name address taxId').lean();
-  } catch {
-    business = null;
-  }
-  const receipt = buildSaleReceipt(txn, { business, store, lines });
 
   res.status(201).json({
     ok: true,

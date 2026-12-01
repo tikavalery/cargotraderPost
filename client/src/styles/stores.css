@@ -2288,6 +2288,23 @@
 .tbl-btn-view:hover { color: var(--secondary); }
 .tbl-btn-return { color: var(--secondary); background: none; border: none; cursor: pointer; padding: 4px 8px; }
 .tbl-btn-return:hover { color: var(--primary); }
+.txn-receipt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.txn-receipt-btn:hover { border-color: var(--secondary); color: var(--primary); }
+.txn-receipt-btn:disabled { opacity: 0.6; cursor: wait; }
 .pos-txn-actions,
 .history-table .pos-txn-actions.at-card-actions {
   display: inline-flex;

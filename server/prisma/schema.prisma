@@ -551,6 +551,7 @@ model PosTransaction {
   change             Float     @default(0)
   itemCount          Float     @default(0)
   promoCode          String?
+  receipt            Json?
   status             String    @default("completed")
   refundedTotal      Float     @default(0)
   returnReason       String?

@@ -20,6 +20,7 @@ export const posApi = {
   validatePromo: (code) => api.post('/pos/promo/validate', { code }),
   transactions: (params) => api.get('/pos/transactions', { params }),
   getTransaction: (id) => api.get(`/pos/transactions/${id}`),
+  receipt: (id) => api.get(`/pos/transactions/${id}/receipt`),
   createTransaction: (data) => api.post('/pos/transactions', data),
   held: (params) => api.get('/pos/held', { params }),
   createHeld: (data) => api.post('/pos/held', data),

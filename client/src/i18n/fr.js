@@ -557,6 +557,8 @@ const fr = {
     'La caméra n’a pas démarré. Appuyez sur Démarrer la caméra, ou saisissez le SKU et appuyez sur Trouver.',
   'Sale Complete!': 'Vente terminée !',
   Receipt: 'Reçu',
+  'Download receipt': 'Télécharger le reçu',
+  'Could not download this receipt': 'Impossible de télécharger ce reçu',
   'Print Receipt': 'Imprimer le reçu',
   'New Sale': 'Nouvelle vente',
   'Thank you for your purchase': 'Merci pour votre achat',

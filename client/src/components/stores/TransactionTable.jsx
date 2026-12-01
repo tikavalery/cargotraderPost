@@ -14,6 +14,8 @@ export default function TransactionTable({
   onExportSelected,
   onPrintSelected,
   onRefundSelected,
+  onDownloadReceipt,
+  receiptBusyId = '',
   canManage = false
 }) {
   const t = useT();
@@ -37,7 +39,7 @@ export default function TransactionTable({
     clearSelection
   } = selection;
 
-  const colCount = 9;
+  const colCount = 10;
 
   return (
     <div className="pos-card">
@@ -102,6 +104,7 @@ export default function TransactionTable({
               <th>{t('Payment')}</th>
               <th>{t('Status')}</th>
               <th>{t('Actions')}</th>
+              <th>{t('Receipt')}</th>
             </tr>
           </thead>
           <tbody>
@@ -170,6 +173,19 @@ export default function TransactionTable({
                           <i className="fas fa-undo" />
                         </button>
                       )}
+                    </Td>
+                    <Td label={t('Receipt')} className="pos-txn-receipt">
+                      <button
+                        type="button"
+                        className="txn-receipt-btn"
+                        onClick={() => onDownloadReceipt?.(txn)}
+                        disabled={!onDownloadReceipt || receiptBusyId === id}
+                        title={t('Download receipt')}
+                        aria-label={t('Download receipt')}
+                      >
+                        <i className={`fas ${receiptBusyId === id ? 'fa-spinner fa-spin' : 'fa-download'}`} />
+                        <span>{t('Receipt')}</span>
+                      </button>
                     </Td>
                   </tr>
                 );

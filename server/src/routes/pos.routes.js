@@ -14,6 +14,7 @@ const manageAuth = authorizePermission('manageSales');
 router.get('/customers', viewAuth, ctrl.listCustomers);
 router.get('/transactions', viewAuth, ctrl.listTransactions);
 router.get('/transactions/:transactionId/returnable', viewAuth, ctrl.getReturnableTransaction);
+router.get('/transactions/:transactionId/receipt', viewAuth, ctrl.getTransactionReceipt);
 router.get('/transactions/:transactionId', viewAuth, ctrl.getTransaction);
 router.get('/sales-returns', viewAuth, ctrl.listSalesReturns);
 router.get('/sales-returns/:returnId', viewAuth, ctrl.getSalesReturn);

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import { usePosStore } from '../../context/PosStoreContext';
 import { useToast } from '../../context/ToastContext';
-import { useT } from '../../i18n/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
+import { useLocale, useT } from '../../i18n/LanguageContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { usePosTransactions } from '../../hooks/usePosTransactions';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -17,9 +18,13 @@ import {
   printSelectedTransactions,
   printTransactionsReport
 } from '../../utils/transactionExport';
+import { downloadSaleReceipt } from '../../utils/saleReceipt';
+import { posApi, storesApi } from '../../services/posApi';
 
 export default function TransactionsPage() {
   const t = useT();
+  const locale = useLocale();
+  const { user } = useAuth();
   const { storeId } = usePosStore();
   const { showToast } = useToast();
   const { canManageSales } = usePermissions();
@@ -32,6 +37,7 @@ export default function TransactionsPage() {
   });
   const [detail, setDetail] = useState(null);
   const [returnTxnId, setReturnTxnId] = useState(null);
+  const [receiptBusyId, setReceiptBusyId] = useState('');
 
   useEffect(() => {
     setPage(1);
@@ -42,6 +48,49 @@ export default function TransactionsPage() {
     [transactions]
   );
   const selection = usePurchaseSelection(rows);
+
+  const handleDownloadReceipt = async (txn) => {
+    const id = txn?.transactionId;
+    if (!id || receiptBusyId) return;
+    setReceiptBusyId(id);
+    try {
+      let copy = txn.receipt;
+      if (!copy?.lines) {
+        try {
+          const res = await posApi.receipt(id);
+          copy = res.data?.data;
+        } catch {
+          copy = null;
+        }
+      }
+      if (!copy?.lines) {
+        let storeAddress = '';
+        let storePhone = '';
+        try {
+          const res = await storesApi.list();
+          const stores = res.data?.stores || res.data?.data || [];
+          const store = stores.find((row) => row.storeId === txn.storeId || row.name === txn.storeName);
+          if (store) {
+            storeAddress = store.address && store.address !== '—' ? store.address : '';
+            storePhone = store.phone || '';
+          }
+        } catch {
+          storeAddress = '';
+        }
+        copy = {
+          ...txn,
+          businessName: user?.businessName || 'CargoTrader',
+          storeAddress,
+          storePhone
+        };
+      }
+      downloadSaleReceipt(copy, { t, locale });
+    } catch {
+      showToast(t('Could not download this receipt'));
+    } finally {
+      setReceiptBusyId('');
+    }
+  };
 
   const openReturn = (txn) => {
     setDetail(null);
@@ -175,6 +224,8 @@ export default function TransactionsPage() {
             onExportSelected={handleExportSelected}
             onPrintSelected={handlePrintSelected}
             onRefundSelected={canManageSales ? handleRefundSelected : undefined}
+            onDownloadReceipt={handleDownloadReceipt}
+            receiptBusyId={receiptBusyId}
             canManage={canManageSales}
           />
           <TablePagination
