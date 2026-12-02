@@ -21,6 +21,25 @@ import {
 
 const RETURN_STATUSES = new Set(['returned', 'partially_returned']);
 
+function currentShelfTotals(payload) {
+  const items = Array.isArray(payload?.items)
+    ? payload.items
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : null;
+  if (!items) return payload?.summary || { itemsCount: 0, valueXaf: 0, skuCount: 0 };
+  return {
+    skuCount: items.length,
+    itemsCount: items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0),
+    valueXaf: items.reduce((sum, item) => {
+      const qty = Number(item.qty) || 0;
+      const unit = Number(item.targetPrice) || Number(item.priceXaf) || 0;
+      if (unit) return sum + unit * qty;
+      return sum + (Number(item.value) || 0);
+    }, 0)
+  };
+}
+
 function isSameDay(value, now = new Date()) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
@@ -204,7 +223,7 @@ export default function StoresQuickStatsPage() {
         const invResults = await Promise.all(
           storeIds.slice(0, 12).map((id) =>
             storesApi.inventory(id, category ? { category } : undefined)
-              .then((r) => r.data?.summary || {})
+              .then((r) => currentShelfTotals(r.data))
               .catch(() => ({}))
           )
         );
