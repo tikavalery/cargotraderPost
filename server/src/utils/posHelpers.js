@@ -2,6 +2,7 @@ import Item from '../models/Item.js';
 import PosTransaction from '../models/PosTransaction.js';
 import Store from '../models/Store.js';
 import { normalizeCategory } from '../constants/categories.js';
+import { currentItemRetailValue } from '../constants/inventory.js';
 import { compareInventoryItems } from './inventorySort.js';
 
 export const STORE_LOCATION_MAP = {
@@ -318,9 +319,7 @@ export async function getStoreInventoryItems(
     (acc, item) => {
       acc.itemsCount += item.qty || 0;
       acc.skuCount += 1;
-      acc.valueXaf +=
-        item.value ||
-        (item.targetPrice || item.priceXaf || 0) * (item.qty || 0);
+      acc.valueXaf += currentItemRetailValue(item);
       return acc;
     },
     { itemsCount: 0, skuCount: 0, valueXaf: 0 }
@@ -499,6 +498,7 @@ export async function decrementInventory(businessId, lines) {
 
     item.qty = Math.max(0, item.qty - qty);
     if (item.qty === 0) item.status = 'Sold';
+    item.value = currentItemRetailValue(item);
     await item.save();
   }
 }
@@ -533,6 +533,7 @@ export async function restoreInventory(businessId, lines, storeId) {
     if (!item) continue;
 
     item.qty = (item.qty || 0) + qty;
+    item.value = currentItemRetailValue(item);
     item.status = 'In Store';
     if (store) {
       item.storeId = String(storeId);

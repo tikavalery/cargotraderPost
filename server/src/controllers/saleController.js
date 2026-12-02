@@ -2,6 +2,7 @@ import Sale from '../models/Sale.js';
 import Item from '../models/Item.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { createResourceController } from './resourceController.js';
+import { currentItemRetailValue } from '../constants/inventory.js';
 import { logItemActivity } from '../utils/inventoryActivityLog.js';
 
 const base = createResourceController(Sale, {
@@ -35,6 +36,7 @@ const base = createResourceController(Sale, {
         const qty = Math.max(0, Number(line.qty) || 1);
         item.qty = Math.max(0, item.qty - qty);
         if (item.qty === 0) item.status = 'Sold';
+        item.value = currentItemRetailValue(item);
         await item.save();
         if (qty > 0) {
           await logItemActivity(item, {

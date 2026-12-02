@@ -6,6 +6,7 @@ import HeldSale from '../models/HeldSale.js';
 import SalesReturn from '../models/SalesReturn.js';
 import User from '../models/User.js';
 import Store, { StoreLog } from '../models/Store.js';
+import { currentItemRetailValue } from '../constants/inventory.js';
 import { itemBelongsToStore, locationLabelForStore, matchesStoreLocation, netPosSaleAmount, startOfToday } from './posHelpers.js';
 import { reassignUserStoreIds } from './userBusinessQuery.js';
 
@@ -36,7 +37,7 @@ function toPlainStore(store) {
 }
 
 function itemValueXaf(item) {
-  return item.value || (item.targetPrice || item.priceXaf || 0) * (item.qty || 0);
+  return currentItemRetailValue(item);
 }
 
 function addItemToInventory(bucket, item) {

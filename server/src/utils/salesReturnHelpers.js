@@ -1,5 +1,6 @@
 import SalesReturn from '../models/SalesReturn.js';
 import Item from '../models/Item.js';
+import { currentItemRetailValue } from '../constants/inventory.js';
 import { loadStore, restoreInventory, itemBelongsToStore } from './posHelpers.js';
 
 /** Cash and store credit only until Mobile Money / Card are launched. */
@@ -186,6 +187,7 @@ export async function reverseInventoryForReturn(businessId, items, storeId) {
 
     item.qty = Math.max(0, (item.qty || 0) - qty);
     if (item.qty === 0) item.status = 'Sold';
+    item.value = currentItemRetailValue(item);
     await item.save();
   }
 }

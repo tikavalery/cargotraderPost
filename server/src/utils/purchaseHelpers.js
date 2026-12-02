@@ -1,6 +1,6 @@
 import { Purchase, Supplier } from '../models/Purchase.js';
 import Item from '../models/Item.js';
-import { categoryMeta, categoryPrefix, normalizeCategory, syncItemPricing } from '../constants/inventory.js';
+import { categoryMeta, categoryPrefix, currentItemRetailValue, normalizeCategory, syncItemPricing } from '../constants/inventory.js';
 import { enforceInventoryItemLimit } from './inventoryPlanEnforcement.js';
 import { attachWarehouseFromLocation } from './warehouseHelpers.js';
 import {
@@ -628,6 +628,7 @@ export async function applyRestockToInventory(purchase, previousQuantity = 0, { 
   // Keep the existing unit purchase price — restock only adjusts quantity.
   // Changing cost/pricing for an SKU should be done via a new purchase.
   item.purchaseValue = (Number(item.purchasePrice) || 0) * item.qty;
+  item.value = currentItemRetailValue(item);
   await item.save();
 
   await logPurchaseStockMovement(
@@ -651,6 +652,7 @@ export async function reverseRestockFromInventory(purchase, { userName = 'System
   if (!item) return;
   item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
   item.purchaseValue = (Number(item.purchasePrice) || 0) * item.qty;
+  item.value = currentItemRetailValue(item);
   await item.save();
   await logPurchaseStockMovement(
     {
