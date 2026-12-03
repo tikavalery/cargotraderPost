@@ -3,7 +3,6 @@ import FinanceEntry from '../models/FinanceEntry.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { RATE_DISPLAY, EXPENSE_CATEGORIES, REVENUE_SOURCES } from '../constants/financeConstants.js';
 import { convertAmount, toXaf, fmtCurrency } from '../utils/financeHelpers.js';
-import { readFinanceQuery } from '../utils/financeQuery.js';
 import { parseFinancePagination } from '../utils/tokens.js';
 import { VALID_CURRENCIES } from '../constants/currencies.js';
 import { revenueDescriptionFromProducts } from '../utils/financeProductHelpers.js';
@@ -45,14 +44,18 @@ export const sync = asyncHandler(async (req, res) => {
 });
 
 export const dashboard = asyncHandler(async (req, res) => {
-  const data = await getDashboard(req.businessId, readFinanceQuery(req.query));
+  const data = await getDashboard(req.businessId, {
+    period: req.query.period || 'month',
+    currency: req.query.currency || 'USD'
+  });
   res.json({ ok: true, data });
 });
 
 export const revenueOverview = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getRevenueOverview(req.businessId, {
-    ...readFinanceQuery(req.query),
+    range: req.query.range || 'month',
+    currency: req.query.currency || 'USD',
     page,
     pageSize
   });
@@ -287,7 +290,8 @@ export const deleteRevenue = asyncHandler(async (req, res) => {
 export const expensesOverview = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getExpensesOverview(req.businessId, {
-    ...readFinanceQuery(req.query),
+    range: req.query.range || 'month',
+    currency: req.query.currency || 'USD',
     page,
     pageSize
   });
@@ -471,9 +475,12 @@ export const deleteExpense = asyncHandler(async (req, res) => {
 });
 
 export const cashFlow = asyncHandler(async (req, res) => {
+  const currency = req.query.currency || 'USD';
+  const range = req.query.range || 'month';
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getCashFlowPage(req.businessId, {
-    ...readFinanceQuery(req.query),
+    currency,
+    range,
     page,
     pageSize,
     tab: req.query.tab || 'all'
@@ -510,7 +517,10 @@ export const convertRate = asyncHandler(async (req, res) => {
 });
 
 export const profitLoss = asyncHandler(async (req, res) => {
-  const data = await getProfitLossPage(req.businessId, readFinanceQuery(req.query));
+  const currency = req.query.currency || 'USD';
+  const range = req.query.range || 'month';
+  const { start, end } = req.query;
+  const data = await getProfitLossPage(req.businessId, { currency, range, start, end });
   res.json({ ok: true, data });
 });
 

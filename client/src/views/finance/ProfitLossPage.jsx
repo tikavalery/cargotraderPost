@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
-import FinanceFilterBar from '../../components/finance/FinanceFilterBar';
 import ProfitLossKpiCard from '../../components/finance/ProfitLossKpiCard';
 import ProfitLossStatement from '../../components/finance/ProfitLossStatement';
 import { ExportButtons } from '../../components/finance/FinanceNavbar';
@@ -9,8 +8,6 @@ import { useToast } from '../../context/ToastContext';
 import { useT } from '../../i18n/LanguageContext';
 import { financeApi } from '../../services/financeApi';
 import { useCurrency } from '../../context/CurrencyContext';
-import { useFinanceFilters } from '../../context/FinanceFilterContext';
-import { FINANCE_DATE_FILTERS } from '../../constants/financeFilters';
 import { emptyProfitLossData, normalizeProfitLossData } from '../../utils/normalizeProfitLoss';
 import {
   copyProfitLossSummary,
@@ -34,6 +31,12 @@ function formatDisplayDate(iso) {
   if (!iso) return '—';
   const d = new Date(`${iso}T12:00:00`);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function quarterLabel() {
+  const now = new Date();
+  const q = Math.floor(now.getMonth() / 3) + 1;
+  return `Q${q} ${now.getFullYear()}`;
 }
 
 function formatRangeLabel(range, customStart, customEnd) {
@@ -116,9 +119,18 @@ export default function ProfitLossPage() {
   const { currency } = useCurrency();
   const { showToast } = useToast();
   const businessName = user?.businessName || 'That Store';
+  const now = new Date();
   const dataRef = useRef(emptyProfitLossData(currency));
   const metaRef = useRef({ rangeLabel: '', businessName });
   const [shareOpen, setShareOpen] = useState(false);
+
+  const rangeOptions = useMemo(() => [
+    { id: 'month', label: 'This Month' },
+    { id: 'last_month', label: 'Last Month' },
+    { id: 'quarter', label: quarterLabel() },
+    { id: 'ytd', label: 'YTD' },
+    { id: 'custom', label: 'Custom' }
+  ], []);
 
   const exportOpts = () => ({
     businessName: metaRef.current.businessName || businessName,
@@ -195,7 +207,9 @@ export default function ProfitLossPage() {
         {({ tick }) => (
           <PlBody
             tick={tick}
+            rangeOptions={rangeOptions}
             businessName={businessName}
+            periodDefault={now}
             dataRef={dataRef}
             metaRef={metaRef}
             onOpenShare={() => setShareOpen(true)}
@@ -227,22 +241,27 @@ function stampSafe() {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
 
-function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
+function PlBody({ tick, rangeOptions, businessName, periodDefault, dataRef, metaRef, onOpenShare }) {
   const t = useT();
   const { currency } = useCurrency();
-  const { query, filters } = useFinanceFilters();
-  const range = filters.datePreset || 'month';
-  const customStart = filters.customFrom;
-  const customEnd = filters.customTo;
+  const now = periodDefault || new Date();
   const [data, setData] = useState(() => emptyProfitLossData(currency));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [range, setRange] = useState('month');
+  const [customStart, setCustomStart] = useState(toInputDate(monthStart(now)));
+  const [customEnd, setCustomEnd] = useState(toInputDate(now));
 
-  const queryParams = query;
-  const presetLabel = FINANCE_DATE_FILTERS.find((option) => option.value === range)?.label || 'This month';
-  const rangeLabel = range === 'custom' || range === 'month' || range === 'last_month' || range === 'quarter' || range === 'ytd'
-    ? formatRangeLabel(range, customStart, customEnd)
-    : presetLabel;
+  const queryParams = useMemo(() => {
+    const params = { currency, range };
+    if (range === 'custom') {
+      params.start = customStart;
+      params.end = customEnd;
+    }
+    return params;
+  }, [currency, range, customStart, customEnd]);
+
+  const rangeLabel = formatRangeLabel(range, customStart, customEnd);
 
   useEffect(() => {
     if (metaRef) metaRef.current = { businessName, rangeLabel };
@@ -295,12 +314,23 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
 
   return (
     <>
-      <FinanceFilterBar page="profit-loss" />
       <div className="pl-toolbar">
         <div className="pl-toolbar-left">
           <div className="pl-date-range">
             <i className="fas fa-calendar" />
             {rangeLabel}
+          </div>
+          <div className="pl-range-pills">
+            {rangeOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`pl-range-pill${range === opt.id ? ' active' : ''}`}
+                onClick={() => setRange(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
         <button
@@ -314,6 +344,25 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
           <span className="fin-chrome-label">{t('Send to Accountant')}</span>
         </button>
       </div>
+
+      {range === 'custom' && (
+        <div className="pl-custom-range pl-custom-range-bar">
+          <label>
+            <span>From</span>
+            <input type="date" value={customStart} max={customEnd} onChange={(e) => setCustomStart(e.target.value)} />
+          </label>
+          <label>
+            <span>To</span>
+            <input
+              type="date"
+              value={customEnd}
+              min={customStart}
+              max={toInputDate(now)}
+              onChange={(e) => setCustomEnd(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
 
       {loading && <div className="pl-banner loading"><i className="fas fa-spinner fa-spin" /> Loading statement…</div>}
       {loadError && !loading && <div className="pl-banner error" role="alert">{loadError}</div>}

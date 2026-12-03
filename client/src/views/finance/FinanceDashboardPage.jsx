@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import FinanceLayout from '../../components/finance/FinanceLayout';
-import FinanceFilterBar from '../../components/finance/FinanceFilterBar';
 import KpiCard from '../../components/finance/KpiCard';
-import { CurrencyPills, ExportButtons } from '../../components/finance/FinanceNavbar';
+import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
-import { FINANCE_DATE_FILTERS } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { useT } from '../../i18n/LanguageContext';
@@ -16,7 +14,7 @@ import {
 
 export default function FinanceDashboardPage() {
   const t = useT();
-  const { currency, period, setCurrency, query } = useFinanceFilters();
+  const { currency, period } = useFinanceFilters();
   const { showToast } = useToast();
   const dataRef = useRef(null);
 
@@ -43,17 +41,16 @@ export default function FinanceDashboardPage() {
     <FinanceLayout
       title={<><i className="fas fa-chart-pie" /> {t('Finance Dashboard')}</>}
       subtitle={t('Summary across revenue, expenses, cash flow, P&L & more')}
-      hideGlobalFilters
       headerRight={(
         <div className="fin-dashboard-actions">
-          <CurrencyPills value={currency} onChange={setCurrency} />
           <ExportButtons onExport={handleExport} />
         </div>
       )}
     >
       {({ tick }) => (
         <DashboardBody
-          query={query}
+          currency={currency}
+          period={period}
           tick={tick}
           onData={(next) => { dataRef.current = next; }}
         />
@@ -62,17 +59,14 @@ export default function FinanceDashboardPage() {
   );
 }
 
-function DashboardBody({ query, tick, onData }) {
-  const t = useT();
-  const { filters } = useFinanceFilters();
-  const periodLabel = FINANCE_DATE_FILTERS.find((option) => option.value === filters.datePreset)?.label || 'This month';
+function DashboardBody({ currency, period, tick, onData }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    financeApi.dashboard(query)
+    financeApi.dashboard({ currency, period })
       .then((res) => {
         if (cancelled) return;
         const next = res.data?.data || null;
@@ -87,24 +81,10 @@ function DashboardBody({ query, tick, onData }) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
     // onData writes to a parent ref; omit from deps to avoid refetch loops
-  }, [query, tick]);
+  }, [currency, period, tick]);
 
-  if (loading) {
-    return (
-      <>
-        <FinanceFilterBar page="dashboard" />
-        <div className="fin-empty">Loading dashboard…</div>
-      </>
-    );
-  }
-  if (!data) {
-    return (
-      <>
-        <FinanceFilterBar page="dashboard" />
-        <div className="fin-empty">Unable to load finance data</div>
-      </>
-    );
-  }
+  if (loading) return <div className="fin-empty">Loading dashboard…</div>;
+  if (!data) return <div className="fin-empty">Unable to load finance data</div>;
 
   const { kpis, revenueBySource = [], expenseByCategory = [], cashFlow, plSummary } = data;
   const inPct = cashFlow?.inXaf + cashFlow?.outXaf ? Math.round((cashFlow.inXaf / (cashFlow.inXaf + cashFlow.outXaf)) * 100) : 50;
@@ -112,7 +92,6 @@ function DashboardBody({ query, tick, onData }) {
 
   return (
     <>
-      <FinanceFilterBar page="dashboard" />
       <div className="kpi-grid">
         <KpiCard
           label="Total Revenue"
@@ -120,7 +99,7 @@ function DashboardBody({ query, tick, onData }) {
           accent="green"
           footer={(
             <>
-              <span>{kpis.revenueTxnCount} revenue entries · {t(periodLabel)}</span>
+              <span>{kpis.revenueTxnCount} revenue entries · This month</span>
               <Link to="/finance/revenue" className="fin-kpi-link">Full Revenue →</Link>
             </>
           )}

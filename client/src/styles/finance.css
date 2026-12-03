@@ -14,9 +14,6 @@
 }
 .btn-fin-expense-navy:hover { filter: brightness(1.05); }
 .fin-dashboard-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.fin-filters { margin: 0 0 16px; }
-.fin-filters .inv-activity-filters { width: 100%; }
-.fin-filters .inv-activity-chip-clear:disabled { opacity: 0.45; cursor: default; }
 .fin-kpi-link {
   display: block; margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--secondary);
   text-decoration: none;

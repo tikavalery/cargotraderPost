@@ -140,7 +140,7 @@ export function rangeToDateBounds(range, start, end, period) {
   }
 
   const key = range || period;
-  if (!key || key === 'all') return null;
+  if (!key) return null;
 
   if (key === 'today') {
     const gte = new Date(now);
