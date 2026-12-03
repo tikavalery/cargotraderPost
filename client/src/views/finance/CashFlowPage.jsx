@@ -13,6 +13,7 @@ import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emptyCashFlowData, normalizeCashFlowData } from '../../utils/normalizeCashFlow';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import {
   canDeleteCashFlowEntry,
   exportCashFlowCsv,
@@ -160,6 +161,7 @@ function CashFlowHeaderActions({ onExport, openRecordRevenue, openRecordExpense 
 function CashFlowBody({ tick, refresh, rowsRef }) {
   const { showToast } = useToast();
   const { query } = useFinanceFilters();
+  const sourceLabel = useFinanceSourceLabel();
   const range = query.range || 'month';
   const [data, setData] = useState(() => emptyCashFlowData());
   const [loading, setLoading] = useState(true);
@@ -418,7 +420,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
                     </Td>
                     <Td label="Date">{r.dateLabel}</Td>
                     <Td label="Description" className="cf-desc">{r.description}</Td>
-                    <Td label="Source"><span className={r.sourceBadge || 'badge-source'}>{r.source}</span></Td>
+                    <Td label="Source"><span className={r.sourceBadge || 'badge-source'}>{sourceLabel(r.locationKey) || r.source}</span></Td>
                     <Td label="Amount" className={r.type === 'revenue' ? 'profit-pos' : 'profit-neg'}>{r.amountFmt || r.amountXafFmt}</Td>
                     <Td label="Status">
                       <span className={`cf-status-badge${r.status === 'Synced' ? ' synced' : ' pending'}`}>

@@ -9,6 +9,7 @@ import Td from '../../components/common/Td';
 import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
@@ -67,7 +68,7 @@ function expenseSortValue(row, field) {
     case 'status':
       return row.auto ? 1 : 0;
     case 'source':
-      return String(row.source || '').toLowerCase();
+      return String(row.locationLabel || row.source || '').toLowerCase();
     default:
       return '';
   }
@@ -183,6 +184,7 @@ function SortableTh({ label, field, sortValue, onSort }) {
 
 function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const t = useT();
+  const sourceLabel = useFinanceSourceLabel();
   const { currency } = useFinanceFilters();
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
@@ -198,9 +200,13 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const [pageSize, setPageSize] = useState(25);
 
   const rows = useMemo(() => {
-    const mapped = (list.data || []).map((r) => ({ ...r, selectId: r.id }));
+    const mapped = (list.data || []).map((r) => ({
+      ...r,
+      selectId: r.id,
+      locationLabel: sourceLabel(r.locationKey)
+    }));
     return sortExpenseRows(mapped, sortValue);
-  }, [list.data, sortValue]);
+  }, [list.data, sortValue, sourceLabel]);
   const selection = usePurchaseSelection(rows);
   const pagination = list.pagination || { page: 1, pageSize, total: rows.length, pages: 1 };
 
@@ -470,6 +476,7 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
                 </th>
                 <SortableTh label={t('Date')} field="date" sortValue={sortValue} onSort={setSortValue} />
                 <SortableTh label={t('Category')} field="category" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label={t('Source')} field="source" sortValue={sortValue} onSort={setSortValue} />
                 <SortableTh label={t('Description')} field="description" sortValue={sortValue} onSort={setSortValue} />
                 <SortableTh label={t('Amount')} field="amount" sortValue={sortValue} onSort={setSortValue} />
                 <th>{t('Receipts')}</th>
@@ -497,6 +504,7 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
                         {r.category}
                       </span>
                     </Td>
+                    <Td label="Source">{r.locationLabel || r.source || '—'}</Td>
                     <Td label="Description">{r.description}</Td>
                     <Td label="Amount">{fmtCurrency(currency, r.amountXaf)}</Td>
                     <Td label="Receipts">
@@ -535,7 +543,7 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
                 );
               }) : (
                 <tr>
-                  <td colSpan={9} className="fin-empty">
+                  <td colSpan={10} className="fin-empty">
                     No expenses in this period. Use Record Expense to add one.
                   </td>
                 </tr>

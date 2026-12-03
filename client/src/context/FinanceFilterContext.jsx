@@ -7,7 +7,7 @@ const FinanceFilterContext = createContext(null);
 export function FinanceFilterProvider({ children }) {
   const { currency, setCurrency } = useCurrency();
   const [range, setRange] = useState('month');
-  const [storeId, setStoreId] = useState('');
+  const [location, setLocation] = useState('');
 
   const period = periodFromRange(range);
   const setPeriod = useCallback((next) => {
@@ -18,8 +18,8 @@ export function FinanceFilterProvider({ children }) {
     currency,
     range,
     period,
-    ...(storeId ? { storeId } : {})
-  }), [currency, range, period, storeId]);
+    ...(location ? { location } : {})
+  }), [currency, range, period, location]);
 
   const refreshKey = useCallback(() => Date.now(), []);
 
@@ -31,8 +31,8 @@ export function FinanceFilterProvider({ children }) {
       setPeriod,
       range,
       setRange,
-      storeId,
-      setStoreId,
+      location,
+      setLocation,
       query,
       params: query,
       refreshKey

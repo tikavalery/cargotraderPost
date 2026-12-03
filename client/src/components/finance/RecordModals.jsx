@@ -7,10 +7,12 @@ import ExpenseAiReceiptSection from './ExpenseAiReceiptSection';
 import { applyAiToExpenseForm } from '../../utils/expenseAi';
 import { resolvePhotosForSave, mediaSrc } from '../../utils/cloudinaryUpload';
 import { useToast } from '../../context/ToastContext';
+import FinanceSourceSelect, { useFinanceSourceLabel } from './FinanceSourceSelect';
 
 const EMPTY_REVENUE = {
   date: new Date().toISOString().slice(0, 10),
   source: REVENUE_SOURCES[0],
+  locationKey: '',
   description: '',
   amount: '',
   currency: 'USD',
@@ -22,6 +24,7 @@ function revenueToForm(record) {
   return {
     date: record.date ? new Date(record.date).toISOString().slice(0, 10) : EMPTY_REVENUE.date,
     source: record.source || REVENUE_SOURCES[0],
+    locationKey: record.locationKey || '',
     description: record.description || '',
     amount: record.amount != null ? String(record.amount) : '',
     currency: record.currency || 'XAF',
@@ -70,6 +73,7 @@ function RevenueProductsList({ products, currency }) {
 export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mode = 'create', record = null }) {
   const isView = mode === 'view';
   const isEdit = mode === 'edit';
+  const sourceLabel = useFinanceSourceLabel();
   const [form, setForm] = useState(EMPTY_REVENUE);
 
   useEffect(() => {
@@ -87,6 +91,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
     onSubmit({
       date: form.date,
       source: form.source,
+      locationKey: form.locationKey,
       description: form.description.trim(),
       amount: Number(form.amount),
       currency: form.currency,
@@ -124,6 +129,10 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
                 </div>
                 <div>
                   <div className="fin-view-field-label">Source</div>
+                  <div className="fin-view-value">{sourceLabel(record?.locationKey) || '—'}</div>
+                </div>
+                <div>
+                  <div className="fin-view-field-label">Channel</div>
                   <div className="fin-view-value">{record?.source || '—'}</div>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
@@ -165,12 +174,20 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
                   <input type="date" name="date" value={form.date} onChange={set('date')} required className="fin-input" />
                 </label>
                 <label className="fin-field">
-                  <span className="fin-field-label">Source</span>
+                  <span className="fin-field-label">Channel</span>
                   <select name="source" value={form.source} onChange={set('source')} required className="fin-input">
                     {REVENUE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </label>
               </div>
+              <label className="fin-field">
+                <span className="fin-field-label">Source</span>
+                <FinanceSourceSelect
+                  value={form.locationKey}
+                  onChange={set('locationKey')}
+                  required
+                />
+              </label>
               <label className="fin-field">
                 <span className="fin-field-label">Description</span>
                 <input name="description" value={form.description} onChange={set('description')} required className="fin-input" placeholder="e.g. Marketplace order payout" />
@@ -214,6 +231,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
 const EMPTY_EXPENSE = {
   date: new Date().toISOString().slice(0, 10),
   category: OPERATING_EXPENSE_CATEGORIES[0],
+  locationKey: '',
   description: '',
   amount: '',
   currency: 'USD',
@@ -227,6 +245,7 @@ function expenseToForm(record) {
   return {
     date: record.date ? new Date(record.date).toISOString().slice(0, 10) : EMPTY_EXPENSE.date,
     category: resolveExpenseCategory(record.category) || OPERATING_EXPENSE_CATEGORIES[0],
+    locationKey: record.locationKey || '',
     description: record.description || '',
     amount: record.amount != null ? String(record.amount) : '',
     currency: record.currency || 'XAF',
@@ -240,6 +259,7 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
   const isView = mode === 'view';
   const isEdit = mode === 'edit';
   const { showToast } = useToast();
+  const sourceLabel = useFinanceSourceLabel();
   const [form, setForm] = useState(EMPTY_EXPENSE);
   const [uploading, setUploading] = useState(false);
 
@@ -264,6 +284,7 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
       await onSubmit({
         date: form.date,
         category: form.category,
+        locationKey: form.locationKey,
         description: form.description.trim(),
         amount: Number(form.amount),
         currency: form.currency,
@@ -330,7 +351,7 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
                 </div>
                 <div>
                   <div className="fin-view-field-label">Source</div>
-                  <div className="fin-view-value">{record?.source || '—'}</div>
+                  <div className="fin-view-value">{sourceLabel(record?.locationKey) || record?.source || '—'}</div>
                 </div>
               </div>
               <div className="fin-receipt-view">
@@ -368,7 +389,16 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
                   <input type="date" name="date" value={form.date} onChange={set('date')} required className="fin-input" />
                 </label>
                 <label className="fin-field">
-                  <span className="fin-field-label">Category</span>
+                  <span className="fin-field-label">Source</span>
+                  <FinanceSourceSelect
+                    value={form.locationKey}
+                    onChange={set('locationKey')}
+                    required
+                  />
+                </label>
+              </div>
+              <label className="fin-field">
+                <span className="fin-field-label">Category</span>
                   <select name="category" value={form.category} onChange={set('category')} required className="fin-input">
                     {EXPENSE_CATEGORY_GROUPS.map((group) => (
                       <optgroup key={group.label} label={group.label}>
@@ -377,7 +407,6 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
                     ))}
                   </select>
                 </label>
-              </div>
               <label className="fin-field">
                 <span className="fin-field-label">Description</span>
                 <input name="description" value={form.description} onChange={set('description')} required className="fin-input" placeholder="e.g. Douala port freight charges" />
@@ -430,6 +459,7 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
 }
 
 export function ViewCashFlowModal({ open, onClose, record = null }) {
+  const sourceLabel = useFinanceSourceLabel();
   if (!open || !record) return null;
 
   const isRevenue = record.type === 'revenue';
@@ -462,7 +492,7 @@ export function ViewCashFlowModal({ open, onClose, record = null }) {
             </div>
             <div>
               <div className="fin-view-field-label">Source</div>
-              <div className="fin-view-value">{record.source || '—'}</div>
+              <div className="fin-view-value">{sourceLabel(record.locationKey) || record.source || '—'}</div>
             </div>
             <div>
               <div className="fin-view-field-label">Category</div>

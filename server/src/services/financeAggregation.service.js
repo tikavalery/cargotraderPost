@@ -7,7 +7,8 @@ import Sale from '../models/Sale.js';
 import { Warehouse } from '../models/Warehouse.js';
 import {
   RATE_DISPLAY,
-  DONUT_COLORS
+  DONUT_COLORS,
+  FINANCE_AREAS
 } from '../constants/financeConstants.js';
 import {
   inPeriod,
@@ -169,13 +170,86 @@ async function financeStoreClause(businessId, storeId) {
   return { $or: or };
 }
 
-export async function getDashboard(businessId, { period = 'month', currency = 'USD', range, storeId } = {}) {
+function financeLocationKey(location, storeId) {
+  const raw = String(location || storeId || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('store:') || raw.startsWith('warehouse:') || raw.startsWith('area:')) return raw;
+  return `store:${raw}`;
+}
+
+function untaggedAreaClause(area) {
+  const sources = {
+    shipping: ['Shipping', 'Shipment Sales'],
+    purchases: ['Purchases', 'Inventory'],
+    marketplace: ['Marketplace'],
+    wholesale: ['Wholesale'],
+    other: ['Other'],
+    general: ['Manual']
+  }[area];
+  if (!sources) return null;
+  const clause = { locationKey: '', source: sources.length === 1 ? sources[0] : { $in: sources } };
+  if (area === 'general') clause.auto = false;
+  return clause;
+}
+
+/** Limit finance rows to one store, warehouse, or non-location area. */
+async function financeLocationClause(businessId, location, storeId) {
+  const key = financeLocationKey(location, storeId);
+  if (!key) return null;
+
+  if (key.startsWith('store:')) {
+    const id = key.slice('store:'.length);
+    const storeClause = await financeStoreClause(businessId, id);
+    const tagged = { locationKey: key };
+    if (!storeClause || storeClause.linkedId === '__no_store__') return tagged;
+    return { $or: [tagged, ...(storeClause.$or || [storeClause])] };
+  }
+
+  if (key.startsWith('warehouse:')) {
+    const code = key.slice('warehouse:'.length);
+    const warehouse = await Warehouse.findOne({ business: businessId, warehouseId: code }).select('name warehouseId').lean();
+    const or = [{ locationKey: key }];
+    if (!warehouse) return { $or: or };
+    const [items, shipments] = await Promise.all([
+      Item.find({ business: businessId, warehouse: warehouse._id || warehouse.id }).select('_id itemId').lean(),
+      Shipment.find({
+        business: businessId,
+        $or: [{ warehouseId: code }, { warehouse: warehouse._id || warehouse.id }]
+      }).select('shipmentId').lean()
+    ]);
+    const linkedIds = [];
+    for (const item of items || []) {
+      if (item._id) linkedIds.push(`item-cogs-${item._id}`);
+      if (item.itemId) linkedIds.push(`item-cogs-${item.itemId}`);
+    }
+    for (const shipment of shipments || []) {
+      if (!shipment.shipmentId) continue;
+      linkedIds.push(
+        `ship-freight-${shipment.shipmentId}`,
+        `ship-duties-${shipment.shipmentId}`,
+        `ship-sales-${shipment.shipmentId}`
+      );
+    }
+    if (linkedIds.length) or.push({ linkedId: { $in: linkedIds } });
+    if (warehouse.name) or.push({ description: new RegExp(escapeRegex(warehouse.name), 'i') });
+    return { $or: or };
+  }
+
+  if (key.startsWith('area:') && FINANCE_AREAS.some((area) => area.key === key)) {
+    const untagged = untaggedAreaClause(key.slice('area:'.length));
+    return untagged ? { $or: [{ locationKey: key }, untagged] } : { locationKey: key };
+  }
+
+  return { locationKey: key };
+}
+
+export async function getDashboard(businessId, { period = 'month', currency = 'USD', range, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
 
   const dateFilter = range
     ? rangeToMongoDateFilter(range)
     : rangeToMongoDateFilter(null, null, null, period);
-  const storeClause = await financeStoreClause(businessId, storeId);
+  const storeClause = await financeLocationClause(businessId, location, storeId);
   const match = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
 
   const [entries, recentEntries, shipments] = await Promise.all([
@@ -498,11 +572,11 @@ function buildOperatingLines(byCategory) {
   }));
 }
 
-export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end, storeId } = {}) {
+export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
   const currentBounds = rangeToDateBounds(range, start, end);
   const prevBounds = previousRangeToDateBounds(range);
-  const storeClause = await financeStoreClause(businessId, storeId);
+  const storeClause = await financeLocationClause(businessId, location, storeId);
   const [filtered, previous] = await Promise.all([
     FinanceEntry.find({
       business: businessId,
@@ -758,6 +832,7 @@ function formatRevenueListRow(entry, lookups) {
     id: entry.entryId || String(entry._id),
     date: entry.date,
     source: normalizeSource(entry.source),
+    locationKey: entry.locationKey || '',
     description,
     products,
     amount: entry.amount,
@@ -828,13 +903,13 @@ async function loadTypedLedger(businessId, type, range) {
   return FinanceEntry.find({ business: businessId, type, ...dateFilter }).sort({ date: -1 }).lean();
 }
 
-export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId } = {}) {
+export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const storeClause = await financeStoreClause(businessId, storeId);
+  const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'revenue', ...dateFilter, ...(storeClause || {}) };
   const [ledger, total, slice] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
@@ -989,13 +1064,13 @@ function computeExpenseInsights(summary) {
   ];
 }
 
-export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId } = {}) {
+export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const storeClause = await financeStoreClause(businessId, storeId);
+  const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'expense', ...dateFilter, ...(storeClause || {}) };
   const [ledger, total, slice, ytdLedger] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
@@ -1020,6 +1095,7 @@ export async function getExpensesOverview(businessId, { range = 'month', currenc
         description: e.description,
         category: canonicalizeExpenseCategory(e.category || 'Others (repairs, fees, misc.)'),
         source: e.source || 'Manual',
+        locationKey: e.locationKey || '',
         amount: e.amount,
         currency: e.currency || 'XAF',
         amountXaf: e.amountXaf,
@@ -1082,6 +1158,7 @@ export async function getExpenseList(businessId, { range = 'month', page = 1, pa
       description: e.description,
       category: canonicalizeExpenseCategory(e.category || 'Others (repairs, fees, misc.)'),
       source: e.source || 'Manual',
+      locationKey: e.locationKey || '',
       amount: e.amount,
       currency: e.currency || 'XAF',
       amountXaf: e.amountXaf,
@@ -1145,6 +1222,7 @@ function formatCashFlowRow(e, currency = 'XAF') {
     dateLabel: e.date ? new Date(e.date).toISOString().slice(0, 10) : '—',
     description: e.description || '—',
     source: e.source || 'Manual',
+    locationKey: e.locationKey || '',
     sourceBadge: sourceBadgeClass(e.source),
     category: e.category || (e.type === 'revenue' ? 'Revenue' : 'Expense'),
     categoryBadge: categoryBadgeClass(e.category),
@@ -1212,14 +1290,14 @@ async function sumTypedAmounts(filter) {
 
 export async function getCashFlowPage(
   businessId,
-  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId } = {}
+  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId, location } = {}
 ) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const storeClause = await financeStoreClause(businessId, storeId);
+  const storeClause = await financeLocationClause(businessId, location, storeId);
   const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
   const listFilter = { ...baseFilter, ...cashFlowTabMongoFilter(tab) };
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);

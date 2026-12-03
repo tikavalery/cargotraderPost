@@ -9,6 +9,7 @@ import Td from '../../components/common/Td';
 import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
@@ -92,6 +93,7 @@ export default function RevenuePage() {
 }
 
 function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
+  const sourceLabel = useFinanceSourceLabel();
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
   const [list, setList] = useState({ data: [] });
@@ -373,7 +375,7 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
                       />
                     </Td>
                     <Td label="Date">{r.date ? new Date(r.date).toISOString().slice(0, 10) : '—'}</Td>
-                    <Td label="Source"><span className={sourceBadgeClass(r.source)}>{r.source}</span></Td>
+                    <Td label="Source"><span className={sourceBadgeClass(r.source)}>{sourceLabel(r.locationKey) || r.source}</span></Td>
                     <Td label="Amount">{fmtCurrency(currency, r.amountXaf)}</Td>
                     <Td label="Reference">{r.reference}</Td>
                     <Td label="Status"><span className={r.auto ? 'badge-synced' : 'badge-completed'}>{r.status}</span></Td>

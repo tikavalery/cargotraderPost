@@ -4,6 +4,7 @@ import Sale from '../models/Sale.js';
 import { Purchase } from '../models/Purchase.js';
 import Shipment from '../models/Shipment.js';
 import Item from '../models/Item.js';
+import { areaKeyForChannel, loadLocationCatalog, locationKeyForPlace } from '../utils/financeLocations.js';
 import { netPosSaleAmount } from '../utils/posHelpers.js';
 import { purchaseExpenseDate, toXaf } from '../utils/financeHelpers.js';
 import { productsFromLines, revenueDescriptionFromProducts } from '../utils/financeProductHelpers.js';
@@ -88,6 +89,7 @@ function entryChanged(prev, next) {
     prev.description !== next.description ||
     prev.category !== next.category ||
     String(prev.date) !== String(next.date) ||
+    (prev.locationKey || '') !== (next.locationKey || '') ||
     JSON.stringify(prev.products || []) !== JSON.stringify(next.products || [])
   );
 }
@@ -104,6 +106,7 @@ function buildUpsert(businessId, linkedId, data) {
       date: data.date,
       description: data.description,
       source: data.source,
+      locationKey: data.locationKey || '',
       category: data.category || '',
       amount: data.amount,
       currency: data.currency || 'XAF',
@@ -246,24 +249,25 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
 
   await backfillSourcedFromPurchaseIds(businessId);
 
+  const catalog = await loadLocationCatalog(businessId);
   const [existingRows, txns, sales, purchases, shipments, stockItems] = await Promise.all([
     FinanceEntry.find({ business: businessId, auto: true, linkedId: { $exists: true, $ne: '' } })
-      .select('linkedId amount amountXaf description category date source products')
+      .select('linkedId amount amountXaf description category date source locationKey products')
       .lean(),
     PosTransaction.find({
       business: businessId,
       status: { $in: ['completed', 'partially_returned', 'returned'] }
     })
-      .select('transactionId date createdAt storeName total refundedTotal status lines')
+      .select('transactionId date createdAt storeId storeName total refundedTotal status lines')
       .lean(),
     Sale.find({ business: businessId, status: 'completed' })
-      .select('saleId createdAt source storeName total currency lines items')
+      .select('saleId createdAt source storeName warehouseId total currency lines items')
       .lean(),
     Purchase.find({ business: businessId, status: 'saved' })
-      .select('purchaseId purchaseDate createdAt itemName purchaseValue purchasePrice quantity')
+      .select('purchaseId purchaseDate createdAt itemName location purchaseValue purchasePrice quantity')
       .lean(),
     Shipment.find({ business: businessId })
-      .select('shipmentId shippingCost dutiesCost salesRevenue updatedAt createdAt')
+      .select('shipmentId shippingCost dutiesCost salesRevenue warehouseId updatedAt createdAt')
       .lean(),
     // Inventory/warehouse/bale stock with a cost, not already booked via a saved Purchase
     // (or a transfer split that still carries sourcedFromPurchaseId lineage).
@@ -290,7 +294,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         }
       ]
     })
-      .select('itemId name sku purchasePrice purchaseValue qty purchaseDate createdAt')
+      .select('itemId name sku purchasePrice purchaseValue qty purchaseDate createdAt storeId warehouse')
       .lean()
   ]);
 
@@ -310,6 +314,11 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       date: t.date || t.createdAt,
       description: revenueDescriptionFromProducts(products, fallback),
       source: 'POS',
+      locationKey: locationKeyForPlace(catalog, {
+        storeId: t.storeId,
+        storeName: t.storeName,
+        fallback: 'area:other'
+      }),
       amount,
       currency: 'XAF',
       reference: t.transactionId,
@@ -332,6 +341,11 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       date: sale.createdAt,
       description: revenueDescriptionFromProducts(products, fallback),
       source,
+      locationKey: locationKeyForPlace(catalog, {
+        storeName: sale.storeName,
+        warehouseId: sale.warehouseId,
+        fallback: areaKeyForChannel(source)
+      }),
       amount: sale.total,
       currency: sale.currency || 'XAF',
       reference: sale.saleId,
@@ -351,6 +365,10 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       date: recordedPurchaseExpenseDate(p),
       description: `Purchase: ${p.itemName || 'Goods'}`,
       source: 'Purchases',
+      locationKey: locationKeyForPlace(catalog, {
+        locationName: p.location,
+        fallback: 'area:purchases'
+      }),
       category: 'Goods / COGS',
       amount,
       currency: 'XAF',
@@ -371,6 +389,11 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       date: parseItemPurchaseDate(item),
       description: `Inventory: ${item.name || item.sku || 'Goods'}`,
       source: 'Inventory',
+      locationKey: locationKeyForPlace(catalog, {
+        storeId: item.storeId,
+        warehouseRef: item.warehouse,
+        fallback: 'area:purchases'
+      }),
       category: 'Goods / COGS',
       amount,
       currency: 'XAF',
@@ -393,6 +416,10 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         date,
         description: `Shipment freight · ${s.shipmentId}`,
         source: 'Shipping',
+        locationKey: locationKeyForPlace(catalog, {
+          warehouseId: s.warehouseId,
+          fallback: 'area:shipping'
+        }),
         category: 'Freight & Shipping',
         amount: s.shippingCost,
         currency: 'XAF',
@@ -406,6 +433,10 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         date,
         description: `Customs duties · ${s.shipmentId}`,
         source: 'Shipping',
+        locationKey: locationKeyForPlace(catalog, {
+          warehouseId: s.warehouseId,
+          fallback: 'area:shipping'
+        }),
         category: 'Customs & Duties',
         amount: s.dutiesCost,
         currency: 'XAF',
@@ -419,6 +450,10 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         date,
         description: `Shipment sales · ${s.shipmentId}`,
         source: 'Shipment Sales',
+        locationKey: locationKeyForPlace(catalog, {
+          warehouseId: s.warehouseId,
+          fallback: 'area:shipping'
+        }),
         amount: s.salesRevenue,
         currency: 'XAF',
         reference: s.shipmentId,
@@ -495,6 +530,7 @@ export function invalidateFinanceSync(businessId) {
 
 /** Write Goods / COGS rows for these saved purchases. Last write wins over a stale sync. */
 export async function bookPurchaseExpenses(businessId, purchases = []) {
+  const catalog = await loadLocationCatalog(businessId);
   const ops = [];
   for (const p of purchases) {
     if (!p || (p.status && p.status !== 'saved')) continue;
@@ -506,6 +542,10 @@ export async function bookPurchaseExpenses(businessId, purchases = []) {
       date: recordedPurchaseExpenseDate(p),
       description: `Purchase: ${p.itemName || 'Goods'}`,
       source: 'Purchases',
+      locationKey: locationKeyForPlace(catalog, {
+        locationName: p.location,
+        fallback: 'area:purchases'
+      }),
       category: 'Goods / COGS',
       amount,
       currency: 'XAF',

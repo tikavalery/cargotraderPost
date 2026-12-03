@@ -710,6 +710,7 @@ model FinanceEntry {
   date        DateTime @default(now())
   description String   @default("")
   source      String   @default("Manual")
+  locationKey String   @default("")
   category    String   @default("")
   amount      Float
   currency    String   @default("XAF")
@@ -727,6 +728,7 @@ model FinanceEntry {
   @@index([type])
   @@index([date])
   @@index([source])
+  @@index([locationKey])
   @@index([amountXaf])
   @@index([linkedId])
   @@index([entryId])

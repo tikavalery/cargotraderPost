@@ -2,6 +2,7 @@ import { isValidId } from '../utils/ids.js';
 import FinanceEntry from '../models/FinanceEntry.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { RATE_DISPLAY, EXPENSE_CATEGORIES, REVENUE_SOURCES } from '../constants/financeConstants.js';
+import { assertFinanceLocation } from '../utils/financeLocations.js';
 import { convertAmount, toXaf, fmtCurrency } from '../utils/financeHelpers.js';
 import { parseFinancePagination } from '../utils/tokens.js';
 import { VALID_CURRENCIES } from '../constants/currencies.js';
@@ -37,6 +38,12 @@ import {
   calcLandedCost
 } from '../services/financeAggregation.service.js';
 
+async function requiredLocation(businessId, locationKey) {
+  const key = await assertFinanceLocation(businessId, locationKey);
+  if (!key) throw new ApiError(400, 'Choose a source');
+  return key;
+}
+
 export const sync = asyncHandler(async (req, res) => {
   invalidateFinanceSync(req.businessId);
   const stats = await ensureFinanceSynced(req.businessId, { force: true });
@@ -48,7 +55,7 @@ export const dashboard = asyncHandler(async (req, res) => {
     period: req.query.period || 'month',
     range: req.query.range || '',
     currency: req.query.currency || 'USD',
-    storeId: req.query.storeId || ''
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : '')
   });
   res.json({ ok: true, data });
 });
@@ -58,7 +65,7 @@ export const revenueOverview = asyncHandler(async (req, res) => {
   const data = await getRevenueOverview(req.businessId, {
     range: req.query.range || 'month',
     currency: req.query.currency || 'USD',
-    storeId: req.query.storeId || '',
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
     pageSize
   });
@@ -119,6 +126,7 @@ export const createRevenue = asyncHandler(async (req, res) => {
   if (!REVENUE_SOURCES.includes(source)) {
     throw new ApiError(400, 'Invalid revenue source');
   }
+  const locationKey = await requiredLocation(req.businessId, body.locationKey);
 
   const currency = VALID_CURRENCIES.includes(body.currency) ? body.currency : 'XAF';
   const date = body.date ? new Date(body.date) : new Date();
@@ -132,6 +140,7 @@ export const createRevenue = asyncHandler(async (req, res) => {
     date,
     description: body.description.trim(),
     source,
+    locationKey,
     amount,
     currency,
     reference: (body.reference || '').trim(),
@@ -146,6 +155,7 @@ export const createRevenue = asyncHandler(async (req, res) => {
       id: entry.entryId || String(entry._id),
       date: entry.date,
       source: entry.source,
+      locationKey: entry.locationKey || '',
       description: entry.description,
       amount: entry.amount,
       currency: entry.currency,
@@ -166,6 +176,7 @@ function formatRevenueEntry(entry) {
     id: e.entryId || String(e._id),
     date: e.date,
     source: e.source,
+    locationKey: e.locationKey || '',
     description,
     products,
     amount: e.amount,
@@ -213,6 +224,7 @@ function formatExpenseEntry(entry) {
     shipmentId: e.shipmentId || '',
     relatedTo: e.shipmentId || e.reference || '—',
     source: e.source || 'Manual',
+    locationKey: e.locationKey || '',
     status: e.auto ? 'Synced' : 'Recorded',
     auto: Boolean(e.auto),
     receipts
@@ -262,6 +274,7 @@ export const updateRevenue = asyncHandler(async (req, res) => {
   if (!REVENUE_SOURCES.includes(source)) {
     throw new ApiError(400, 'Invalid revenue source');
   }
+  const locationKey = await requiredLocation(req.businessId, body.locationKey ?? entry.locationKey);
 
   const currency = VALID_CURRENCIES.includes(body.currency) ? body.currency : entry.currency;
   const date = body.date ? new Date(body.date) : entry.date;
@@ -271,6 +284,7 @@ export const updateRevenue = asyncHandler(async (req, res) => {
 
   entry.date = date;
   entry.source = source;
+  entry.locationKey = locationKey;
   entry.description = description;
   entry.amount = amount;
   entry.currency = currency;
@@ -295,7 +309,7 @@ export const expensesOverview = asyncHandler(async (req, res) => {
   const data = await getExpensesOverview(req.businessId, {
     range: req.query.range || 'month',
     currency: req.query.currency || 'USD',
-    storeId: req.query.storeId || '',
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
     pageSize
   });
@@ -391,6 +405,7 @@ export const createExpense = asyncHandler(async (req, res) => {
   if (Number.isNaN(date.getTime())) {
     throw new ApiError(400, 'Invalid date');
   }
+  const locationKey = await requiredLocation(req.businessId, body.locationKey);
 
   const receipts = await ensureCloudPhotos(
     Array.isArray(body.receipts) ? body.receipts.slice(0, 8) : [],
@@ -403,6 +418,7 @@ export const createExpense = asyncHandler(async (req, res) => {
     date,
     description: body.description.trim(),
     source: body.source || 'Manual',
+    locationKey,
     category,
     amount,
     currency,
@@ -449,8 +465,10 @@ export const updateExpense = asyncHandler(async (req, res) => {
   if (Number.isNaN(date.getTime())) {
     throw new ApiError(400, 'Invalid date');
   }
+  const locationKey = await requiredLocation(req.businessId, body.locationKey ?? entry.locationKey);
 
   entry.date = date;
+  entry.locationKey = locationKey;
   entry.category = category;
   entry.description = description;
   entry.amount = amount;
@@ -488,7 +506,7 @@ export const cashFlow = asyncHandler(async (req, res) => {
     page,
     pageSize,
     tab: req.query.tab || 'all',
-    storeId: req.query.storeId || ''
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : '')
   });
   res.json({ ok: true, data });
 });
@@ -530,7 +548,7 @@ export const profitLoss = asyncHandler(async (req, res) => {
     range,
     start,
     end,
-    storeId: req.query.storeId || ''
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : '')
   });
   res.json({ ok: true, data });
 });
