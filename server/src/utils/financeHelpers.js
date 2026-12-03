@@ -48,8 +48,10 @@ export function fromXaf(xaf, currency = 'USD') {
 export function fmtCurrency(currency, amountXaf) {
   const code = normalizeCurrency(currency);
   const amt = fromXaf(amountXaf, code);
-  // US/UK grouping: 1,234,567
-  const num = groupDigits(amt);
+  // Whole currencies stay integers. Dollar/euro/pound amounts keep cents so
+  // $2.70 is not shown as $3, which made shelf totals look short.
+  const cents = code !== 'XAF' && code !== 'XOF' && !Number.isInteger(amt);
+  const num = groupDigits(amt, cents ? { maximumFractionDigits: 2, minimumFractionDigits: 2 } : {});
   if (code === 'XAF') return `${num} XAF`;
   if (code === 'XOF') return `${num} XOF`;
   if (code === 'EUR') return `€${num}`;

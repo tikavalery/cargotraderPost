@@ -5,7 +5,7 @@
  * @example groupDigits(54490600) → "54,490,600"
  * @example groupDigits(1234.5, { maximumFractionDigits: 2 }) → "1,234.5"
  */
-export function groupDigits(value, { maximumFractionDigits = 0 } = {}) {
+export function groupDigits(value, { maximumFractionDigits = 0, minimumFractionDigits = 0 } = {}) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '—';
 
@@ -16,10 +16,12 @@ export function groupDigits(value, { maximumFractionDigits = 0 } = {}) {
 
   if (maximumFractionDigits > 0) {
     const fixed = abs.toFixed(maximumFractionDigits);
-    const [intPart, fracPart] = fixed.split('.');
+    const [intPart, fracPart = ''] = fixed.split('.');
     intStr = intPart;
-    const trimmed = (fracPart || '').replace(/0+$/, '');
-    if (trimmed) fracStr = `.${trimmed}`;
+    const minDigits = Math.min(Math.max(0, minimumFractionDigits), maximumFractionDigits);
+    let frac = minDigits < maximumFractionDigits ? fracPart.replace(/0+$/, '') : fracPart;
+    if (frac.length < minDigits) frac = frac.padEnd(minDigits, '0');
+    if (frac) fracStr = `.${frac}`;
   } else {
     intStr = String(Math.round(abs));
   }
