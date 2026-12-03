@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceFilterBar from '../../components/finance/FinanceFilterBar';
 import KpiCard from '../../components/finance/KpiCard';
-import { ExportButtons, RangePills } from '../../components/finance/FinanceNavbar';
+import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import { RecordRevenueModal } from '../../components/finance/RecordModals';
 import FinanceTableActions, { canModifyFinanceEntry } from '../../components/finance/FinanceTableActions';
 import Td from '../../components/common/Td';
@@ -30,7 +31,7 @@ function sourceBadgeClass(source) {
 
 export default function RevenuePage() {
   const t = useT();
-  const { currency, range, setRange } = useFinanceFilters();
+  const { currency, query } = useFinanceFilters();
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -71,7 +72,6 @@ export default function RevenuePage() {
             <i className="fas fa-plus-circle" />
             <span className="fin-chrome-label">{t('Record Revenue')}</span>
           </button>
-          <RangePills value={range} onChange={setRange} />
           <ExportButtons onExport={handleExport} />
         </div>
       )}
@@ -79,7 +79,7 @@ export default function RevenuePage() {
       {({ tick, refresh }) => (
         <RevenueBody
           currency={currency}
-          range={range}
+          query={query}
           tick={tick}
           refresh={refresh}
           rowsRef={rowsRef}
@@ -89,7 +89,7 @@ export default function RevenuePage() {
   );
 }
 
-function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
+function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
   const [list, setList] = useState({ data: [] });
@@ -115,16 +115,16 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [currency, range, tick, page, pageSize]);
+  }, [query, tick, page, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [currency, range, tick]);
+  }, [query, tick]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    financeApi.revenueOverview({ range, currency, page, pageSize })
+    financeApi.revenueOverview({ ...query, page, pageSize })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -135,7 +135,7 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
       .catch(() => { if (!cancelled) showToast('Unable to load revenue'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, showToast]);
 
   const handleView = async (row) => {
     try {
@@ -255,8 +255,22 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
     if (failCount) showToast(`${failCount} delete(s) failed`);
   };
 
-  if (loading && !summary) return <div className="fin-empty">Loading…</div>;
-  if (!summary) return <div className="fin-empty">Unable to load revenue</div>;
+  if (loading && !summary) {
+    return (
+      <>
+        <FinanceFilterBar page="revenue" />
+        <div className="fin-empty">Loading…</div>
+      </>
+    );
+  }
+  if (!summary) {
+    return (
+      <>
+        <FinanceFilterBar page="revenue" />
+        <div className="fin-empty">Unable to load revenue</div>
+      </>
+    );
+  }
 
   const {
     selectedIds,
@@ -271,6 +285,7 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
 
   return (
     <>
+      <FinanceFilterBar page="revenue" />
       <div className="kpi-grid kpi-grid-5">
         <KpiCard label="Total Revenue" value={summary.total} accent="green" />
         <KpiCard label="POS Revenue" value={fmtCurrency(currency, summary.posXaf)} />

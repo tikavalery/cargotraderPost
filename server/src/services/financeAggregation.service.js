@@ -26,6 +26,7 @@ import {
   toBusinessObjectId
 } from '../utils/financeHelpers.js';
 import { groupDigits } from '../utils/numberFormat.js';
+import { financeEntryFilters, financeListSort, sortLabeledAmounts } from '../utils/financeQuery.js';
 import { ensureFinanceSynced, invalidateFinanceSync, syncFinanceLedger } from './financeSync.service.js';
 import {
   productsFromLines,
@@ -126,15 +127,32 @@ function buildBusinessPlSummary(filtered, currency = 'XAF') {
   };
 }
 
-export async function getDashboard(businessId, { period = 'month', currency = 'USD' } = {}) {
+export async function getDashboard(businessId, {
+  period = 'month',
+  currency = 'USD',
+  range,
+  start,
+  end,
+  source,
+  category,
+  status,
+  entryType,
+  sort = 'date-desc'
+} = {}) {
   await ensureFinanceSynced(businessId);
 
-  const dateFilter = rangeToMongoDateFilter(null, null, null, period);
-  const match = { business: toBusinessObjectId(businessId), ...dateFilter };
+  const dateFilter = range
+    ? rangeToMongoDateFilter(range, start, end)
+    : rangeToMongoDateFilter(null, null, null, period);
+  const match = {
+    business: toBusinessObjectId(businessId),
+    ...dateFilter,
+    ...financeEntryFilters({ source, category, status, entryType })
+  };
 
   const [entries, recentEntries, shipments] = await Promise.all([
     FinanceEntry.find(match).lean(),
-    FinanceEntry.find(match).sort({ date: -1 }).limit(5).lean(),
+    FinanceEntry.find(match).sort(financeListSort(sort)).limit(5).lean(),
     Shipment.find({ business: businessId }).sort({ updatedAt: -1 }).limit(1).lean()
   ]);
 
@@ -229,19 +247,27 @@ export async function getDashboard(businessId, { period = 'month', currency = 'U
       revenueTxnCount: revenueCount,
       topExpenseCategory
     },
-    revenueBySource: Object.entries(revenueBySource).map(([source, amountXaf]) => ({
-      source,
-      amountXaf,
-      amount: fmtCurrency(currency, amountXaf),
-      pct: pct(amountXaf, revenueXaf)
-    })),
-    expenseByCategory: Object.entries(byCategory).map(([category, amountXaf], i) => ({
-      category,
-      amountXaf,
-      amount: fmtCurrency(currency, amountXaf),
-      pct: pct(amountXaf, expensesXaf),
-      color: DONUT_COLORS[i % DONUT_COLORS.length]
-    })),
+    revenueBySource: sortLabeledAmounts(
+      Object.entries(revenueBySource).map(([source, amountXaf]) => ({
+        source,
+        amountXaf,
+        amount: fmtCurrency(currency, amountXaf),
+        pct: pct(amountXaf, revenueXaf)
+      })),
+      sort,
+      'source'
+    ),
+    expenseByCategory: sortLabeledAmounts(
+      Object.entries(byCategory).map(([category, amountXaf], i) => ({
+        category,
+        amountXaf,
+        amount: fmtCurrency(currency, amountXaf),
+        pct: pct(amountXaf, expensesXaf),
+        color: DONUT_COLORS[i % DONUT_COLORS.length]
+      })),
+      sort,
+      'category'
+    ),
     cashFlow: {
       inXaf: revenueXaf,
       outXaf: expensesXaf,
@@ -452,17 +478,62 @@ function buildOperatingLines(byCategory) {
   }));
 }
 
-export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end } = {}) {
+function sortStatementLines(statement, sort) {
+  const amountAsc = sort === 'amount-asc';
+  const amountDesc = sort === 'amount-desc';
+  const nameAsc = sort === 'category-asc' || sort === 'source-asc' || sort === 'description-asc';
+  const nameDesc = sort === 'category-desc' || sort === 'source-desc' || sort === 'description-desc';
+  if (!amountAsc && !amountDesc && !nameAsc && !nameDesc) return statement;
+  const result = [];
+  let buffer = [];
+  const flush = () => {
+    if (!buffer.length) return;
+    buffer.sort((a, b) => {
+      if (amountAsc || amountDesc) {
+        const av = Math.abs(a.amountXaf || 0);
+        const bv = Math.abs(b.amountXaf || 0);
+        return amountAsc ? av - bv : bv - av;
+      }
+      const cmp = String(a.label || '').localeCompare(String(b.label || ''));
+      return nameDesc ? -cmp : cmp;
+    });
+    result.push(...buffer);
+    buffer = [];
+  };
+  for (const row of statement) {
+    if (row.type === 'line') buffer.push(row);
+    else {
+      flush();
+      result.push(row);
+    }
+  }
+  flush();
+  return result;
+}
+
+export async function getProfitLossPage(businessId, {
+  currency = 'XAF',
+  range = 'month',
+  start,
+  end,
+  source,
+  category,
+  status,
+  entryType,
+  sort
+} = {}) {
   await ensureFinanceSynced(businessId);
   const currentBounds = rangeToDateBounds(range, start, end);
   const prevBounds = previousRangeToDateBounds(range);
+  const extra = financeEntryFilters({ source, category, status, entryType });
   const [filtered, previous] = await Promise.all([
     FinanceEntry.find({
       business: businessId,
-      ...(currentBounds ? { date: currentBounds } : {})
+      ...(currentBounds ? { date: currentBounds } : {}),
+      ...extra
     }).lean(),
     prevBounds
-      ? FinanceEntry.find({ business: businessId, date: prevBounds }).lean()
+      ? FinanceEntry.find({ business: businessId, date: prevBounds, ...extra }).lean()
       : Promise.resolve([])
   ]);
 
@@ -548,6 +619,7 @@ export async function getProfitLossPage(businessId, { currency = 'XAF', range = 
     ...row,
     amountFmt: row.amountXaf != null ? fmtPlAmount(row.amountXaf, { negative: row.negative, currency }) : ''
   }));
+  const orderedStatement = sortStatementLines(statement, sort);
 
   return {
     kpis: {
@@ -575,7 +647,7 @@ export async function getProfitLossPage(businessId, { currency = 'XAF', range = 
       ebit,
       ebitFmt: fmtCurrency(currency, ebit)
     },
-    statement,
+    statement: orderedStatement,
     totals: {
       sales: revenue,
       totalCost: cogs + operatingExpenses + belowLine,
@@ -780,17 +852,34 @@ async function loadTypedLedger(businessId, type, range) {
   return FinanceEntry.find({ business: businessId, type, ...dateFilter }).sort({ date: -1 }).lean();
 }
 
-export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25 } = {}) {
+export async function getRevenueOverview(businessId, {
+  range = 'month',
+  currency = 'USD',
+  page = 1,
+  pageSize = 25,
+  start,
+  end,
+  source,
+  category,
+  status,
+  sort
+} = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
-  const filter = { business: businessId, type: 'revenue', ...dateFilter };
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
+  const filter = {
+    business: businessId,
+    type: 'revenue',
+    ...dateFilter,
+    ...financeEntryFilters({ source, category, status })
+  };
+  const order = financeListSort(sort);
   const [ledger, total, slice] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
     FinanceEntry.countDocuments(filter),
-    FinanceEntry.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean()
+    FinanceEntry.find(filter).sort(order).skip(skip).limit(limit).lean()
   ]);
   const lookups = await loadRevenueProductLookups(businessId, slice);
   return {
@@ -940,18 +1029,35 @@ function computeExpenseInsights(summary) {
   ];
 }
 
-export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25 } = {}) {
+export async function getExpensesOverview(businessId, {
+  range = 'month',
+  currency = 'USD',
+  page = 1,
+  pageSize = 25,
+  start,
+  end,
+  source,
+  category,
+  status,
+  sort
+} = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
-  const filter = { business: businessId, type: 'expense', ...dateFilter };
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
+  const extra = financeEntryFilters({ source, category, status });
+  const filter = { business: businessId, type: 'expense', ...dateFilter, ...extra };
   const [ledger, total, slice, ytdLedger] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
     FinanceEntry.countDocuments(filter),
-    FinanceEntry.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
-    loadTypedLedger(businessId, 'expense', 'ytd')
+    FinanceEntry.find(filter).sort(financeListSort(sort)).skip(skip).limit(limit).lean(),
+    FinanceEntry.find({
+      business: businessId,
+      type: 'expense',
+      ...rangeToMongoDateFilter('ytd'),
+      ...extra
+    }).lean()
   ]);
   const summary = computeExpenseSummary(ledger, { currency });
   return {
@@ -1153,15 +1259,33 @@ async function sumTypedAmounts(filter) {
 
 export async function getCashFlowPage(
   businessId,
-  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all' } = {}
+  {
+    currency = 'XAF',
+    range = 'month',
+    page = 1,
+    pageSize = 25,
+    tab = 'all',
+    start,
+    end,
+    source,
+    category,
+    status,
+    entryType,
+    sort
+  } = {}
 ) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
-  const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter };
-  const listFilter = { ...baseFilter, ...cashFlowTabMongoFilter(tab) };
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
+  const shared = financeEntryFilters({ source, category });
+  const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter, ...shared };
+  const listFilter = {
+    ...baseFilter,
+    ...cashFlowTabMongoFilter(tab),
+    ...financeEntryFilters({ status, entryType })
+  };
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
 
   const [
@@ -1176,8 +1300,8 @@ export async function getCashFlowPage(
     pendingCount,
     priorTotals
   ] = await Promise.all([
-    sumTypedAmounts(baseFilter),
-    FinanceEntry.find(listFilter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
+    sumTypedAmounts(listFilter),
+    FinanceEntry.find(listFilter).sort(financeListSort(sort)).skip(skip).limit(limit).lean(),
     FinanceEntry.countDocuments(listFilter),
     FinanceEntry.countDocuments(baseFilter),
     FinanceEntry.countDocuments({ ...baseFilter, type: 'revenue' }),
@@ -1186,7 +1310,12 @@ export async function getCashFlowPage(
     FinanceEntry.countDocuments({ ...baseFilter, auto: true }),
     FinanceEntry.countDocuments({ ...baseFilter, auto: { $ne: true } }),
     prevBounds
-      ? sumTypedAmounts({ business: toBusinessObjectId(businessId), date: prevBounds })
+      ? sumTypedAmounts({
+        business: toBusinessObjectId(businessId),
+        date: prevBounds,
+        ...shared,
+        ...financeEntryFilters({ status, entryType })
+      })
       : Promise.resolve({ inflowXaf: 0, outflowXaf: 0 })
   ]);
 

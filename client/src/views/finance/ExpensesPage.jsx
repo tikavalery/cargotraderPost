@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceFilterBar from '../../components/finance/FinanceFilterBar';
 import KpiCard from '../../components/finance/KpiCard';
-import { ExportButtons, RangePills } from '../../components/finance/FinanceNavbar';
+import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import FinanceTableActions, { canModifyFinanceEntry } from '../../components/finance/FinanceTableActions';
 import { RecordExpenseModal } from '../../components/finance/RecordModals';
 import Td from '../../components/common/Td';
@@ -89,7 +90,7 @@ function sortExpenseRows(rows, sortValue) {
 
 export default function ExpensesPage() {
   const t = useT();
-  const { range, setRange } = useFinanceFilters();
+  const { query } = useFinanceFilters();
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -130,13 +131,12 @@ export default function ExpensesPage() {
             <i className="fas fa-minus-circle" />
             <span className="fin-chrome-label">{t('Record Expense')}</span>
           </button>
-          <RangePills value={range} onChange={setRange} />
           <ExportButtons onExport={handleExport} />
         </div>
       )}
     >
       {({ tick, refresh }) => (
-        <ExpensesBody range={range} tick={tick} refresh={refresh} rowsRef={rowsRef} />
+        <ExpensesBody query={query} tick={tick} refresh={refresh} rowsRef={rowsRef} />
       )}
     </FinanceLayout>
   );
@@ -179,9 +179,10 @@ function SortableTh({ label, field, sortValue, onSort }) {
   );
 }
 
-function ExpensesBody({ range, tick, refresh, rowsRef }) {
+function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const t = useT();
-  const { currency } = useFinanceFilters();
+  const { currency, filters, setFilter } = useFinanceFilters();
+  const sortValue = filters.sort || 'date-desc';
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
   const [list, setList] = useState({ data: [] });
@@ -191,7 +192,6 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [sortValue, setSortValue] = useState('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -209,17 +209,17 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [currency, range, tick, sortValue, page, pageSize]);
+  }, [query, tick, sortValue, page, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [currency, range, tick]);
+  }, [query, tick]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError('');
-    financeApi.expensesOverview({ range, currency, page, pageSize })
+    financeApi.expensesOverview({ ...query, page, pageSize })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -242,7 +242,7 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, showToast]);
 
   const handleEdit = (row) => {
     if (!canModifyFinanceEntry(row)) {
@@ -353,15 +353,25 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
     if (failCount) showToast(`${failCount} delete(s) failed`);
   };
 
-  if (loading && !summary) return <div className="fin-empty">Loading…</div>;
+  if (loading && !summary) {
+    return (
+      <>
+        <FinanceFilterBar page="expenses" />
+        <div className="fin-empty">Loading…</div>
+      </>
+    );
+  }
   if (!summary) {
     return (
-      <div className="fin-empty" role="alert">
-        <p>{loadError || 'Unable to load expenses'}</p>
-        <button type="button" className="fin-bulk-btn" onClick={refresh} style={{ marginTop: 12 }}>
-          <i className="fas fa-sync-alt" /> Retry
-        </button>
-      </div>
+      <>
+        <FinanceFilterBar page="expenses" />
+        <div className="fin-empty" role="alert">
+          <p>{loadError || 'Unable to load expenses'}</p>
+          <button type="button" className="fin-bulk-btn" onClick={refresh} style={{ marginTop: 12 }}>
+            <i className="fas fa-sync-alt" /> Retry
+          </button>
+        </div>
+      </>
     );
   }
 
@@ -378,6 +388,7 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
 
   return (
     <>
+      <FinanceFilterBar page="expenses" />
       <div className="kpi-grid kpi-grid-5">
         <KpiCard label="Total Expenses" value={summary.total} accent="red" />
         <KpiCard label="Purchases Cost" value={fmtCurrency(currency, summary.purchasesXaf)} />
@@ -390,21 +401,6 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
         <div className="fin-card-header">
           <div className="fin-card-title">{t('Recent Expenses')}</div>
           <div className="fin-card-header-actions">
-            <label className="fin-sort-control">
-              <span className="fin-sort-label">{t('Sort by')}</span>
-              <select
-                className="fin-filter-select fin-sort-select"
-                value={sortValue}
-                onChange={(e) => setSortValue(e.target.value)}
-                aria-label={t('Sort expenses')}
-              >
-                {EXPENSE_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {t(opt.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
               <i className="fas fa-file-excel" /> {t('Export All Expenses')}
             </button>
@@ -455,13 +451,13 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
                     disabled={!rows.length}
                   />
                 </th>
-                <SortableTh label={t('Date')} field="date" sortValue={sortValue} onSort={setSortValue} />
-                <SortableTh label={t('Category')} field="category" sortValue={sortValue} onSort={setSortValue} />
-                <SortableTh label={t('Description')} field="description" sortValue={sortValue} onSort={setSortValue} />
-                <SortableTh label={t('Amount')} field="amount" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label={t('Date')} field="date" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
+                <SortableTh label={t('Category')} field="category" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
+                <SortableTh label={t('Description')} field="description" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
+                <SortableTh label={t('Amount')} field="amount" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
                 <th>{t('Receipts')}</th>
-                <SortableTh label={t('Related')} field="related" sortValue={sortValue} onSort={setSortValue} />
-                <SortableTh label={t('Status')} field="status" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label={t('Related')} field="related" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
+                <SortableTh label={t('Status')} field="status" sortValue={sortValue} onSort={(value) => setFilter('sort', value)} />
                 <th>{t('Actions')}</th>
               </tr>
             </thead>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceFilterBar from '../../components/finance/FinanceFilterBar';
 import CashFlowKpiCard from '../../components/finance/CashFlowKpiCard';
 import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import Td from '../../components/common/Td';
@@ -11,6 +12,7 @@ import { financeApi } from '../../services/financeApi';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emptyCashFlowData, normalizeCashFlowData } from '../../utils/normalizeCashFlow';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { FINANCE_DATE_FILTERS } from '../../constants/financeFilters';
 import {
   canDeleteCashFlowEntry,
   exportCashFlowCsv,
@@ -18,12 +20,6 @@ import {
   printSelectedCashFlow
 } from '../../utils/cashFlowExport';
 import TablePagination from '../../components/common/TablePagination';
-
-const RANGE_OPTS = [
-  { id: 'today', label: 'Today' },
-  { id: 'month', label: 'This Month' },
-  { id: 'last_month', label: 'Last Month' }
-];
 
 const TABLE_TABS = [
   { id: 'all', label: 'All' },
@@ -177,14 +173,22 @@ function CashFlowHeaderActions({ onExport, openRecordRevenue, openRecordExpense 
   );
 }
 
+function activeCashFlowTab(filters) {
+  if (filters.status === 'synced' && !filters.entryType) return 'synced';
+  if (filters.entryType === 'revenue') return 'income';
+  if (filters.entryType === 'expense') return 'expenses';
+  if (filters.entryType === 'refund') return 'refunds';
+  return 'all';
+}
+
 function CashFlowBody({ tick, refresh, rowsRef }) {
   const { showToast } = useToast();
-  const { currency } = useFinanceFilters();
+  const { currency, query, filters, setFilter } = useFinanceFilters();
+  const range = filters.datePreset || 'month';
+  const tab = activeCashFlowTab(filters);
   const [data, setData] = useState(() => emptyCashFlowData());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [range, setRange] = useState('month');
-  const [tab, setTab] = useState('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [deleting, setDeleting] = useState(false);
@@ -193,7 +197,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    financeApi.cashFlow({ currency, range, page, pageSize, tab })
+    financeApi.cashFlow({ ...query, page, pageSize, tab: 'all' })
       .then((res) => {
         if (!cancelled) setData(normalizeCashFlowData(res.data?.data));
       })
@@ -205,9 +209,9 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, page, pageSize, tab, tick]);
+  }, [query, page, pageSize, tick]);
 
-  useEffect(() => { setPage(1); }, [tab, range]);
+  useEffect(() => { setPage(1); }, [query]);
 
   const { summary, rows, tabCounts, pagination } = data;
 
@@ -225,7 +229,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [range, tab, tick, page, pageSize]);
+  }, [query, tick, page, pageSize]);
 
   const totalPages = Math.max(1, pagination?.pages || 1);
   const totalRecords = pagination?.total ?? pageRows.length;
@@ -315,25 +319,36 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     count
   } = selection;
 
+  const dateLabel = FINANCE_DATE_FILTERS.find((option) => option.value === range)?.label || 'This month';
+  const selectTab = (id) => {
+    if (id === 'income') {
+      setFilter('entryType', 'revenue');
+      setFilter('status', '');
+    } else if (id === 'expenses') {
+      setFilter('entryType', 'expense');
+      setFilter('status', '');
+    } else if (id === 'refunds') {
+      setFilter('entryType', 'refund');
+      setFilter('status', '');
+    } else if (id === 'synced') {
+      setFilter('entryType', '');
+      setFilter('status', 'synced');
+    } else {
+      setFilter('entryType', '');
+      setFilter('status', '');
+    }
+  };
+
   return (
     <>
+      <FinanceFilterBar page="cashflow" />
       <div className="cf-toolbar">
         <div className="cf-toolbar-left">
           <div className="cf-date-range">
             <i className="fas fa-calendar" />
-            {formatDateRange(range)}
-          </div>
-          <div className="cf-range-pills">
-            {RANGE_OPTS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`cf-range-pill${range === opt.id ? ' active' : ''}`}
-                onClick={() => setRange(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {range === 'today' || range === 'month' || range === 'last_month'
+              ? formatDateRange(range)
+              : dateLabel}
           </div>
         </div>
       </div>
@@ -396,7 +411,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
               key={t.id}
               type="button"
               className={`cf-table-tab${tab === t.id ? ' active' : ''}`}
-              onClick={() => setTab(t.id)}
+              onClick={() => selectTab(t.id)}
             >
               {t.label}
               <span className="cf-tab-count">{tabCounts[t.id] ?? 0}</span>
