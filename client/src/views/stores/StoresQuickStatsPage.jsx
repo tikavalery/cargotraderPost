@@ -14,12 +14,9 @@ import {
   TXN_PAYMENT_FILTERS,
   TXN_SORT_OPTIONS,
   TXN_STATUS_FILTERS,
-  txnDateRange,
   txnListQuery,
   txnMatchesCategory
 } from '../../constants/transactionFilters';
-
-const RETURN_STATUSES = new Set(['returned', 'partially_returned']);
 
 function currentShelfTotals(payload) {
   const items = Array.isArray(payload?.items)
@@ -48,15 +45,6 @@ function isSameDay(value, now = new Date()) {
     && date.getMonth() === now.getMonth()
     && date.getDate() === now.getDate()
   );
-}
-
-function inRange(value, range) {
-  if (!range?.dateFrom && !range?.dateTo) return true;
-  const time = new Date(value).getTime();
-  if (Number.isNaN(time)) return false;
-  if (range.dateFrom && time < new Date(range.dateFrom).getTime()) return false;
-  if (range.dateTo && time > new Date(range.dateTo).getTime()) return false;
-  return true;
 }
 
 async function loadMatchingTransactions(query) {
@@ -94,8 +82,6 @@ export default function StoresQuickStatsPage() {
   const [cashier, setCashier] = useState('');
   const [sort, setSort] = useState(DEFAULT_TXN_SORT);
   const [transactions, setTransactions] = useState([]);
-  const [returns, setReturns] = useState([]);
-  const [returnsLoading, setReturnsLoading] = useState(true);
   const [txTotalCount, setTxTotalCount] = useState(0);
   const [cashiers, setCashiers] = useState([]);
   const [txLoading, setTxLoading] = useState(true);
@@ -109,42 +95,6 @@ export default function StoresQuickStatsPage() {
   useEffect(() => {
     if (storeLocked && lockedStoreId) setStoreFilter(lockedStoreId);
   }, [storeLocked, lockedStoreId]);
-
-  const range = useMemo(
-    () => txnDateRange(datePreset, new Date(), { from: customFrom, to: customTo }),
-    [datePreset, customFrom, customTo]
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setReturnsLoading(true);
-      const pageSize = 200;
-      const collected = [];
-      let page = 1;
-      let total = 0;
-      try {
-        do {
-          const res = await posApi.salesReturns({
-            ...(scopedStoreId ? { storeId: scopedStoreId } : {}),
-            page,
-            limit: pageSize
-          });
-          const chunk = res.data?.data || [];
-          total = Number(res.data?.pagination?.total ?? chunk.length);
-          collected.push(...chunk);
-          if (!chunk.length) break;
-          page += 1;
-        } while (collected.length < total && page <= 25);
-        if (!cancelled) setReturns(collected);
-      } catch {
-        if (!cancelled) setReturns([]);
-      } finally {
-        if (!cancelled) setReturnsLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [scopedStoreId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -244,31 +194,17 @@ export default function StoresQuickStatsPage() {
     () => (category ? transactions.filter((row) => txnMatchesCategory(row, category)) : transactions),
     [transactions, category]
   );
-  const visibleSaleIds = useMemo(
-    () => new Set(visibleTransactions.map((row) => row.transactionId).filter(Boolean)),
-    [visibleTransactions]
-  );
-
-  const filteredReturns = useMemo(() => returns.filter((row) => {
-    if (status && !RETURN_STATUSES.has(status)) return false;
-    if (!inRange(row.createdAt || row.date, range)) return false;
-    if (payment && String(row.refundMethod || '') !== payment) return false;
-    const saleId = row.originalTransactionId || row.transactionId;
-    if (category && !visibleSaleIds.has(saleId)) return false;
-    if (cashier) {
-      const processedByCashier = String(row.returnedByName || '') === cashier;
-      if (!processedByCashier && !visibleSaleIds.has(saleId)) return false;
-    }
-    return true;
-  }), [returns, range, cashier, payment, status, category, visibleSaleIds]);
-
   const txStats = useMemo(() => {
     const total = visibleTransactions.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     const units = visibleTransactions.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0);
     const todayRows = visibleTransactions.filter((row) => isSameDay(row.date || row.createdAt));
     const todayTotal = todayRows.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
     const todayUnits = todayRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0);
-    const refundTotal = filteredReturns.reduce((sum, row) => sum + (Number(row.refundAmount) || 0), 0);
+    const returnedRows = visibleTransactions.filter(
+      (row) => row.status === 'returned' || row.status === 'partially_returned'
+    );
+    const refundTotal = returnedRows.reduce((sum, row) => sum + (Number(row.refundedTotal) || 0), 0);
+    const partialReturns = returnedRows.filter((row) => row.status === 'partially_returned').length;
     const matched = visibleTransactions.length < transactions.length
       ? visibleTransactions.length
       : (txTotalCount || visibleTransactions.length);
@@ -278,14 +214,15 @@ export default function StoresQuickStatsPage() {
       txTotal: total,
       units,
       avgTicket: visibleTransactions.length ? Math.round(total / visibleTransactions.length) : 0,
-      returnsCount: filteredReturns.length,
+      returnsCount: returnedRows.length,
+      partialReturns,
       refundTotal,
       todayCount: todayRows.length,
       todayTotal,
       todayUnits,
       lead: visibleTransactions[0] || null
     };
-  }, [visibleTransactions, transactions.length, txTotalCount, filteredReturns]);
+  }, [visibleTransactions, transactions.length, txTotalCount]);
 
   const narrowSaleFilters = Boolean(status || payment || cashier || category || datePreset !== 'all');
   const todayView = narrowSaleFilters
@@ -395,7 +332,7 @@ export default function StoresQuickStatsPage() {
   const leadBits = [txStats.lead?.transactionId, txStats.lead?.storeName || txStats.lead?.customerName]
     .filter(Boolean);
 
-  const loading = storesLoading || txLoading || returnsLoading || enrichLoading;
+  const loading = storesLoading || txLoading || enrichLoading;
   const businessName = user?.businessName || 'CargoTrader';
 
   const sections = [
@@ -429,7 +366,9 @@ export default function StoresQuickStatsPage() {
         {
           label: 'Returns',
           value: txStats.returnsCount,
-          footer: `${formatXaf(txStats.refundTotal)} refunded`,
+          footer: txStats.partialReturns
+            ? `${formatXaf(txStats.refundTotal)} refunded · ${txStats.partialReturns} partial`
+            : `${formatXaf(txStats.refundTotal)} refunded`,
           accent: 'var(--danger)',
           icon: 'fa-undo',
           iconBg: 'rgba(231,76,60,0.12)'
