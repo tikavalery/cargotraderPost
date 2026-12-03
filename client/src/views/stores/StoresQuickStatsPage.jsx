@@ -37,6 +37,14 @@ function currentShelfTotals(payload) {
   };
 }
 
+function highestTotalTransaction(rows) {
+  let lead = null;
+  for (const row of rows) {
+    if (!lead || (Number(row.total) || 0) > (Number(lead.total) || 0)) lead = row;
+  }
+  return lead;
+}
+
 function isSameDay(value, now = new Date()) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
@@ -220,7 +228,7 @@ export default function StoresQuickStatsPage() {
       todayCount: todayRows.length,
       todayTotal,
       todayUnits,
-      lead: visibleTransactions[0] || null
+      lead: highestTotalTransaction(visibleTransactions)
     };
   }, [visibleTransactions, transactions.length, txTotalCount]);
 
@@ -393,7 +401,7 @@ export default function StoresQuickStatsPage() {
         {
           label: 'Leading result',
           value: txStats.lead ? formatXaf(txStats.lead.total) : '—',
-          sub: leadBits.join(' · ') || t(sortOption?.label || 'Newest first')
+          sub: leadBits.join(' · ') || 'Highest total'
         }
       ]
     }
