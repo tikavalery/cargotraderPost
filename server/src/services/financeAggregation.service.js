@@ -1,4 +1,6 @@
 import FinanceEntry from '../models/FinanceEntry.js';
+import Store from '../models/Store.js';
+import Item from '../models/Item.js';
 import Shipment from '../models/Shipment.js';
 import PosTransaction from '../models/PosTransaction.js';
 import Sale from '../models/Sale.js';
@@ -126,11 +128,55 @@ function buildBusinessPlSummary(filtered, currency = 'XAF') {
   };
 }
 
-export async function getDashboard(businessId, { period = 'month', currency = 'USD' } = {}) {
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Limit finance rows to sales and stock that belong to one store. */
+async function financeStoreClause(businessId, storeId) {
+  const id = String(storeId || '').trim();
+  if (!id) return null;
+  const store = await Store.findOne({ business: businessId, storeId: id }).select('name storeId').lean();
+  if (!store) return { linkedId: '__no_store__' };
+  const [txns, sales, items] = await Promise.all([
+    PosTransaction.find({ business: businessId, storeId: id }).select('transactionId').lean(),
+    store.name
+      ? Sale.find({ business: businessId, storeName: store.name }).select('saleId').lean()
+      : Promise.resolve([]),
+    Item.find({ business: businessId, storeId: id }).select('_id itemId').lean()
+  ]);
+  const linkedIds = [];
+  const references = [];
+  for (const txn of txns || []) {
+    if (!txn.transactionId) continue;
+    linkedIds.push(`pos-${txn.transactionId}`);
+    references.push(txn.transactionId);
+  }
+  for (const sale of sales || []) {
+    if (!sale.saleId) continue;
+    linkedIds.push(`sale-${sale.saleId}`);
+    references.push(sale.saleId);
+  }
+  for (const item of items || []) {
+    if (item._id) linkedIds.push(`item-cogs-${item._id}`);
+    if (item.itemId) linkedIds.push(`item-cogs-${item.itemId}`);
+  }
+  const or = [];
+  if (linkedIds.length) or.push({ linkedId: { $in: linkedIds } });
+  if (references.length) or.push({ reference: { $in: references } });
+  if (store.name) or.push({ description: new RegExp(escapeRegex(store.name), 'i') });
+  if (!or.length) return { linkedId: '__no_store__' };
+  return { $or: or };
+}
+
+export async function getDashboard(businessId, { period = 'month', currency = 'USD', range, storeId } = {}) {
   await ensureFinanceSynced(businessId);
 
-  const dateFilter = rangeToMongoDateFilter(null, null, null, period);
-  const match = { business: toBusinessObjectId(businessId), ...dateFilter };
+  const dateFilter = range
+    ? rangeToMongoDateFilter(range)
+    : rangeToMongoDateFilter(null, null, null, period);
+  const storeClause = await financeStoreClause(businessId, storeId);
+  const match = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
 
   const [entries, recentEntries, shipments] = await Promise.all([
     FinanceEntry.find(match).lean(),
@@ -452,17 +498,19 @@ function buildOperatingLines(byCategory) {
   }));
 }
 
-export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end } = {}) {
+export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end, storeId } = {}) {
   await ensureFinanceSynced(businessId);
   const currentBounds = rangeToDateBounds(range, start, end);
   const prevBounds = previousRangeToDateBounds(range);
+  const storeClause = await financeStoreClause(businessId, storeId);
   const [filtered, previous] = await Promise.all([
     FinanceEntry.find({
       business: businessId,
-      ...(currentBounds ? { date: currentBounds } : {})
+      ...(currentBounds ? { date: currentBounds } : {}),
+      ...(storeClause || {})
     }).lean(),
     prevBounds
-      ? FinanceEntry.find({ business: businessId, date: prevBounds }).lean()
+      ? FinanceEntry.find({ business: businessId, date: prevBounds, ...(storeClause || {}) }).lean()
       : Promise.resolve([])
   ]);
 
@@ -554,23 +602,23 @@ export async function getProfitLossPage(businessId, { currency = 'XAF', range = 
       revenue,
       revenueFmt: fmtCurrency(currency, revenue),
       revenueUsdFmt: fmtCurrency('USD', revenue),
-      revenueTrend: pctChange(revenue, prevRevenue),
+      revenueTrend: prevBounds ? pctChange(revenue, prevRevenue) : null,
       cogs,
       cogsFmt: fmtCurrency(currency, cogs),
       cogsUsdFmt: fmtCurrency('USD', cogs),
       cogsPctOfRevenue: pctOf(cogs, revenue),
-      cogsTrend: pctChange(cogs, prevCogs),
+      cogsTrend: prevBounds ? pctChange(cogs, prevCogs) : null,
       grossMarginPct,
-      grossMarginTrend: Math.round((grossMarginPct - prevGrossMargin) * 10) / 10,
+      grossMarginTrend: prevBounds ? Math.round((grossMarginPct - prevGrossMargin) * 10) / 10 : null,
       operatingExpenses,
       operatingExpensesFmt: fmtCurrency(currency, operatingExpenses),
       operatingExpensesUsdFmt: fmtCurrency('USD', operatingExpenses),
-      operatingTrend: pctChange(operatingExpenses, prevOp),
+      operatingTrend: prevBounds ? pctChange(operatingExpenses, prevOp) : null,
       opCategoryCount,
       netProfit,
       netProfitFmt: fmtCurrency(currency, netProfit),
       netProfitUsdFmt: fmtCurrency('USD', netProfit),
-      netProfitTrend: pctChange(netProfit, prevNet),
+      netProfitTrend: prevBounds ? pctChange(netProfit, prevNet) : null,
       netMarginPct,
       ebit,
       ebitFmt: fmtCurrency(currency, ebit)
@@ -780,13 +828,14 @@ async function loadTypedLedger(businessId, type, range) {
   return FinanceEntry.find({ business: businessId, type, ...dateFilter }).sort({ date: -1 }).lean();
 }
 
-export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25 } = {}) {
+export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const filter = { business: businessId, type: 'revenue', ...dateFilter };
+  const storeClause = await financeStoreClause(businessId, storeId);
+  const filter = { business: businessId, type: 'revenue', ...dateFilter, ...(storeClause || {}) };
   const [ledger, total, slice] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
     FinanceEntry.countDocuments(filter),
@@ -940,18 +989,24 @@ function computeExpenseInsights(summary) {
   ];
 }
 
-export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25 } = {}) {
+export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const filter = { business: businessId, type: 'expense', ...dateFilter };
+  const storeClause = await financeStoreClause(businessId, storeId);
+  const filter = { business: businessId, type: 'expense', ...dateFilter, ...(storeClause || {}) };
   const [ledger, total, slice, ytdLedger] = await Promise.all([
     FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
     FinanceEntry.countDocuments(filter),
     FinanceEntry.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
-    loadTypedLedger(businessId, 'expense', 'ytd')
+    FinanceEntry.find({
+      business: businessId,
+      type: 'expense',
+      ...rangeToMongoDateFilter('ytd'),
+      ...(storeClause || {})
+    }).lean()
   ]);
   const summary = computeExpenseSummary(ledger, { currency });
   return {
@@ -1111,7 +1166,11 @@ function formatCashFlowRow(e, currency = 'XAF') {
 
 function trendLabelForRange(range) {
   if (range === 'today') return 'vs yesterday';
+  if (range === 'week') return 'vs prior week';
   if (range === 'last_month') return 'vs prior month';
+  if (range === 'quarter') return 'vs prior quarter';
+  if (range === 'ytd' || range === 'year') return 'vs last year';
+  if (range === 'all') return '';
   return 'vs last month';
 }
 
@@ -1153,14 +1212,15 @@ async function sumTypedAmounts(filter) {
 
 export async function getCashFlowPage(
   businessId,
-  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all' } = {}
+  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId } = {}
 ) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
-  const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter };
+  const storeClause = await financeStoreClause(businessId, storeId);
+  const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
   const listFilter = { ...baseFilter, ...cashFlowTabMongoFilter(tab) };
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
 
@@ -1186,7 +1246,7 @@ export async function getCashFlowPage(
     FinanceEntry.countDocuments({ ...baseFilter, auto: true }),
     FinanceEntry.countDocuments({ ...baseFilter, auto: { $ne: true } }),
     prevBounds
-      ? sumTypedAmounts({ business: toBusinessObjectId(businessId), date: prevBounds })
+      ? sumTypedAmounts({ business: toBusinessObjectId(businessId), date: prevBounds, ...(storeClause || {}) })
       : Promise.resolve({ inflowXaf: 0, outflowXaf: 0 })
   ]);
 
@@ -1224,8 +1284,8 @@ export async function getCashFlowPage(
       syncedCount,
       totalCount: allCount,
       pendingCount,
-      inflowTrend: pctChange(inflowXaf, prevIn),
-      outflowTrend: pctChange(outflowXaf, prevOut),
+      inflowTrend: prevBounds ? pctChange(inflowXaf, prevIn) : null,
+      outflowTrend: prevBounds ? pctChange(outflowXaf, prevOut) : null,
       inflowTrendLabel: trendLabelForRange(range),
       netPositive: netXaf >= 0
     },

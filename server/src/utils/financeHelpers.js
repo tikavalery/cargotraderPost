@@ -140,7 +140,7 @@ export function rangeToDateBounds(range, start, end, period) {
   }
 
   const key = range || period;
-  if (!key) return null;
+  if (!key || key === 'all') return null;
 
   if (key === 'today') {
     const gte = new Date(now);
@@ -201,6 +201,14 @@ export function previousRangeToDateBounds(range) {
     const lte = new Date(y);
     lte.setHours(23, 59, 59, 999);
     return { $gte: gte, $lte: lte };
+  }
+  if (range === 'week') {
+    const currentStart = new Date(now);
+    currentStart.setDate(now.getDate() - 7);
+    currentStart.setHours(0, 0, 0, 0);
+    const gte = new Date(currentStart);
+    gte.setDate(gte.getDate() - 7);
+    return { $gte: gte, $lte: new Date(currentStart.getTime() - 1) };
   }
   if (range === 'last_month' || range === 'month') {
     return {

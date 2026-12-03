@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceScopeBar from '../../components/finance/FinanceScopeBar';
 import KpiCard from '../../components/finance/KpiCard';
-import { ExportButtons, RangePills } from '../../components/finance/FinanceNavbar';
+import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import { RecordRevenueModal } from '../../components/finance/RecordModals';
 import FinanceTableActions, { canModifyFinanceEntry } from '../../components/finance/FinanceTableActions';
 import Td from '../../components/common/Td';
 import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -30,7 +32,8 @@ function sourceBadgeClass(source) {
 
 export default function RevenuePage() {
   const t = useT();
-  const { currency, range, setRange } = useFinanceFilters();
+  const { currency, query } = useFinanceFilters();
+  const timeLabel = FINANCE_TIME_FILTERS.find((option) => option.value === query.range)?.label || 'This month';
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -56,7 +59,7 @@ export default function RevenuePage() {
     <FinanceLayout
       breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: '/finance' }, { label: 'Revenue', current: true }]}
       title={<><i className="fas fa-arrow-trend-up" /> {t('Revenue')}</>}
-      subtitle={t('All Sources · This Month')}
+      subtitle={`${t('All Sources')} · ${t(timeLabel)}`}
       hideGlobalFilters
       showSearch
       headerRight={({ openRecordRevenue }) => (
@@ -71,7 +74,6 @@ export default function RevenuePage() {
             <i className="fas fa-plus-circle" />
             <span className="fin-chrome-label">{t('Record Revenue')}</span>
           </button>
-          <RangePills value={range} onChange={setRange} />
           <ExportButtons onExport={handleExport} />
         </div>
       )}
@@ -79,7 +81,7 @@ export default function RevenuePage() {
       {({ tick, refresh }) => (
         <RevenueBody
           currency={currency}
-          range={range}
+          query={query}
           tick={tick}
           refresh={refresh}
           rowsRef={rowsRef}
@@ -89,7 +91,7 @@ export default function RevenuePage() {
   );
 }
 
-function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
+function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
   const [list, setList] = useState({ data: [] });
@@ -115,16 +117,16 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [currency, range, tick, page, pageSize]);
+  }, [query, tick, page, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [currency, range, tick]);
+  }, [query, tick]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    financeApi.revenueOverview({ range, currency, page, pageSize })
+    financeApi.revenueOverview({ ...query, page, pageSize })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -135,7 +137,7 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
       .catch(() => { if (!cancelled) showToast('Unable to load revenue'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, showToast]);
 
   const handleView = async (row) => {
     try {
@@ -255,8 +257,22 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
     if (failCount) showToast(`${failCount} delete(s) failed`);
   };
 
-  if (loading && !summary) return <div className="fin-empty">Loading…</div>;
-  if (!summary) return <div className="fin-empty">Unable to load revenue</div>;
+  if (loading && !summary) {
+    return (
+      <>
+        <FinanceScopeBar />
+        <div className="fin-empty">Loading…</div>
+      </>
+    );
+  }
+  if (!summary) {
+    return (
+      <>
+        <FinanceScopeBar />
+        <div className="fin-empty">Unable to load revenue</div>
+      </>
+    );
+  }
 
   const {
     selectedIds,
@@ -271,6 +287,7 @@ function RevenueBody({ currency, range, tick, refresh, rowsRef }) {
 
   return (
     <>
+      <FinanceScopeBar />
       <div className="kpi-grid kpi-grid-5">
         <KpiCard label="Total Revenue" value={summary.total} accent="green" />
         <KpiCard label="POS Revenue" value={fmtCurrency(currency, summary.posXaf)} />

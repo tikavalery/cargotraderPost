@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceScopeBar from '../../components/finance/FinanceScopeBar';
 import CashFlowKpiCard from '../../components/finance/CashFlowKpiCard';
 import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import Td from '../../components/common/Td';
@@ -11,6 +12,7 @@ import { financeApi } from '../../services/financeApi';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emptyCashFlowData, normalizeCashFlowData } from '../../utils/normalizeCashFlow';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
 import {
   canDeleteCashFlowEntry,
   exportCashFlowCsv,
@@ -18,12 +20,6 @@ import {
   printSelectedCashFlow
 } from '../../utils/cashFlowExport';
 import TablePagination from '../../components/common/TablePagination';
-
-const RANGE_OPTS = [
-  { id: 'today', label: 'Today' },
-  { id: 'month', label: 'This Month' },
-  { id: 'last_month', label: 'Last Month' }
-];
 
 const TABLE_TABS = [
   { id: 'all', label: 'All' },
@@ -34,22 +30,6 @@ const TABLE_TABS = [
 ];
 
 const PAGE_SIZES = [10, 25, 50, 100];
-
-function formatDateRange(range) {
-  const now = new Date();
-  const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-
-  if (range === 'today') return fmt(now);
-
-  if (range === 'last_month') {
-    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const end = new Date(now.getFullYear(), now.getMonth(), 0);
-    return `${fmt(start)} — ${fmt(end)}`;
-  }
-
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  return `${fmt(start)} — ${fmt(now)}`;
-}
 
 function displayStatus(status) {
   return status === 'Recorded' ? 'Pending' : status;
@@ -179,11 +159,11 @@ function CashFlowHeaderActions({ onExport, openRecordRevenue, openRecordExpense 
 
 function CashFlowBody({ tick, refresh, rowsRef }) {
   const { showToast } = useToast();
-  const { currency } = useFinanceFilters();
+  const { query } = useFinanceFilters();
+  const range = query.range || 'month';
   const [data, setData] = useState(() => emptyCashFlowData());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [range, setRange] = useState('month');
   const [tab, setTab] = useState('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -193,7 +173,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    financeApi.cashFlow({ currency, range, page, pageSize, tab })
+    financeApi.cashFlow({ ...query, page, pageSize, tab })
       .then((res) => {
         if (!cancelled) setData(normalizeCashFlowData(res.data?.data));
       })
@@ -205,9 +185,9 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, page, pageSize, tab, tick]);
+  }, [query, page, pageSize, tab, tick]);
 
-  useEffect(() => { setPage(1); }, [tab, range]);
+  useEffect(() => { setPage(1); }, [tab, query]);
 
   const { summary, rows, tabCounts, pagination } = data;
 
@@ -225,7 +205,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [range, tab, tick, page, pageSize]);
+  }, [query, tab, tick, page, pageSize]);
 
   const totalPages = Math.max(1, pagination?.pages || 1);
   const totalRecords = pagination?.total ?? pageRows.length;
@@ -315,25 +295,16 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     count
   } = selection;
 
+  const dateLabel = FINANCE_TIME_FILTERS.find((option) => option.value === range)?.label || 'This month';
+
   return (
     <>
+      <FinanceScopeBar />
       <div className="cf-toolbar">
         <div className="cf-toolbar-left">
           <div className="cf-date-range">
             <i className="fas fa-calendar" />
-            {formatDateRange(range)}
-          </div>
-          <div className="cf-range-pills">
-            {RANGE_OPTS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`cf-range-pill${range === opt.id ? ' active' : ''}`}
-                onClick={() => setRange(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {dateLabel}
           </div>
         </div>
       </div>

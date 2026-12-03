@@ -46,7 +46,9 @@ export const sync = asyncHandler(async (req, res) => {
 export const dashboard = asyncHandler(async (req, res) => {
   const data = await getDashboard(req.businessId, {
     period: req.query.period || 'month',
-    currency: req.query.currency || 'USD'
+    range: req.query.range || '',
+    currency: req.query.currency || 'USD',
+    storeId: req.query.storeId || ''
   });
   res.json({ ok: true, data });
 });
@@ -56,6 +58,7 @@ export const revenueOverview = asyncHandler(async (req, res) => {
   const data = await getRevenueOverview(req.businessId, {
     range: req.query.range || 'month',
     currency: req.query.currency || 'USD',
+    storeId: req.query.storeId || '',
     page,
     pageSize
   });
@@ -292,6 +295,7 @@ export const expensesOverview = asyncHandler(async (req, res) => {
   const data = await getExpensesOverview(req.businessId, {
     range: req.query.range || 'month',
     currency: req.query.currency || 'USD',
+    storeId: req.query.storeId || '',
     page,
     pageSize
   });
@@ -483,7 +487,8 @@ export const cashFlow = asyncHandler(async (req, res) => {
     range,
     page,
     pageSize,
-    tab: req.query.tab || 'all'
+    tab: req.query.tab || 'all',
+    storeId: req.query.storeId || ''
   });
   res.json({ ok: true, data });
 });
@@ -520,7 +525,13 @@ export const profitLoss = asyncHandler(async (req, res) => {
   const currency = req.query.currency || 'USD';
   const range = req.query.range || 'month';
   const { start, end } = req.query;
-  const data = await getProfitLossPage(req.businessId, { currency, range, start, end });
+  const data = await getProfitLossPage(req.businessId, {
+    currency,
+    range,
+    start,
+    end,
+    storeId: req.query.storeId || ''
+  });
   res.json({ ok: true, data });
 });
 

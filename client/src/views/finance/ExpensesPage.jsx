@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
+import FinanceScopeBar from '../../components/finance/FinanceScopeBar';
 import KpiCard from '../../components/finance/KpiCard';
-import { ExportButtons, RangePills } from '../../components/finance/FinanceNavbar';
+import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import FinanceTableActions, { canModifyFinanceEntry } from '../../components/finance/FinanceTableActions';
 import { RecordExpenseModal } from '../../components/finance/RecordModals';
 import Td from '../../components/common/Td';
 import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
+import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -89,7 +91,8 @@ function sortExpenseRows(rows, sortValue) {
 
 export default function ExpensesPage() {
   const t = useT();
-  const { range, setRange } = useFinanceFilters();
+  const { query } = useFinanceFilters();
+  const timeLabel = FINANCE_TIME_FILTERS.find((option) => option.value === query.range)?.label || 'This month';
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -115,7 +118,7 @@ export default function ExpensesPage() {
     <FinanceLayout
       breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: '/finance' }, { label: 'Expenses', current: true }]}
       title={<><i className="fas fa-receipt" /> {t('Expenses')}</>}
-      subtitle={t('All Categories · This Month')}
+      subtitle={`${t('All Categories')} · ${t(timeLabel)}`}
       hideGlobalFilters
       showSearch
       headerRight={({ openRecordExpense }) => (
@@ -130,13 +133,12 @@ export default function ExpensesPage() {
             <i className="fas fa-minus-circle" />
             <span className="fin-chrome-label">{t('Record Expense')}</span>
           </button>
-          <RangePills value={range} onChange={setRange} />
           <ExportButtons onExport={handleExport} />
         </div>
       )}
     >
       {({ tick, refresh }) => (
-        <ExpensesBody range={range} tick={tick} refresh={refresh} rowsRef={rowsRef} />
+        <ExpensesBody query={query} tick={tick} refresh={refresh} rowsRef={rowsRef} />
       )}
     </FinanceLayout>
   );
@@ -179,7 +181,7 @@ function SortableTh({ label, field, sortValue, onSort }) {
   );
 }
 
-function ExpensesBody({ range, tick, refresh, rowsRef }) {
+function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const t = useT();
   const { currency } = useFinanceFilters();
   const { showToast } = useToast();
@@ -209,17 +211,17 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [currency, range, tick, sortValue, page, pageSize]);
+  }, [query, tick, sortValue, page, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [currency, range, tick]);
+  }, [query, tick]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError('');
-    financeApi.expensesOverview({ range, currency, page, pageSize })
+    financeApi.expensesOverview({ ...query, page, pageSize })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -242,7 +244,7 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [currency, range, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, showToast]);
 
   const handleEdit = (row) => {
     if (!canModifyFinanceEntry(row)) {
@@ -353,15 +355,25 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
     if (failCount) showToast(`${failCount} delete(s) failed`);
   };
 
-  if (loading && !summary) return <div className="fin-empty">Loading…</div>;
+  if (loading && !summary) {
+    return (
+      <>
+        <FinanceScopeBar />
+        <div className="fin-empty">Loading…</div>
+      </>
+    );
+  }
   if (!summary) {
     return (
-      <div className="fin-empty" role="alert">
-        <p>{loadError || 'Unable to load expenses'}</p>
-        <button type="button" className="fin-bulk-btn" onClick={refresh} style={{ marginTop: 12 }}>
-          <i className="fas fa-sync-alt" /> Retry
-        </button>
-      </div>
+      <>
+        <FinanceScopeBar />
+        <div className="fin-empty" role="alert">
+          <p>{loadError || 'Unable to load expenses'}</p>
+          <button type="button" className="fin-bulk-btn" onClick={refresh} style={{ marginTop: 12 }}>
+            <i className="fas fa-sync-alt" /> Retry
+          </button>
+        </div>
+      </>
     );
   }
 
@@ -378,6 +390,7 @@ function ExpensesBody({ range, tick, refresh, rowsRef }) {
 
   return (
     <>
+      <FinanceScopeBar />
       <div className="kpi-grid kpi-grid-5">
         <KpiCard label="Total Expenses" value={summary.total} accent="red" />
         <KpiCard label="Purchases Cost" value={fmtCurrency(currency, summary.purchasesXaf)} />
