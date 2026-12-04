@@ -399,7 +399,7 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
       <FinanceScopeBar />
       <div className="kpi-grid kpi-grid-5">
         <KpiCard label="Total Expenses" value={summary.total} accent="red" />
-        <KpiCard label="Purchases Cost" value={fmtCurrency(currency, summary.purchasesXaf)} />
+        <KpiCard label="Cost of Goods Sold" value={fmtCurrency(currency, summary.purchasesXaf)} />
         <KpiCard label="Shipping & Logistics" value={fmtCurrency(currency, summary.shippingXaf)} />
         <KpiCard label="Operating Expenses" value={fmtCurrency(currency, summary.operatingXaf)} />
         <KpiCard label="Expense Growth" value="+0%" />

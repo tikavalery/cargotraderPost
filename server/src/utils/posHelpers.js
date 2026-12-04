@@ -496,6 +496,13 @@ export async function decrementInventory(businessId, lines) {
     }
     if (!item) continue;
 
+    if (!(Number(line.unitCost) > 0)) {
+      const price = Number(item.purchasePrice) || 0;
+      const onHand = Math.max(Number(item.qty) || 0, 0);
+      const stored = Number(item.purchaseValue) || 0;
+      line.unitCost = price > 0 ? price : (onHand > 0 && stored > 0 ? stored / onHand : 0);
+    }
+
     item.qty = Math.max(0, item.qty - qty);
     if (item.qty === 0) item.status = 'Sold';
     item.value = currentItemRetailValue(item);

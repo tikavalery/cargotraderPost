@@ -75,7 +75,7 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     if (s.salesRevenue > 0) activeLinkedIds.add(`ship-sales-${s.shipmentId}`);
   }
   for (const item of stockItems) {
-    if (itemCogsAmount(item)) activeLinkedIds.add(itemCogsLinkedId(item));
+    if (itemCogsAmount(item)) activeLinkedIds.add(itemCashLinkedId(item));
   }
 
   return activeLinkedIds;
@@ -88,6 +88,7 @@ function entryChanged(prev, next) {
     prev.amountXaf !== next.amountXaf ||
     prev.description !== next.description ||
     prev.category !== next.category ||
+    prev.type !== next.type ||
     String(prev.date) !== String(next.date) ||
     (prev.locationKey || '') !== (next.locationKey || '') ||
     JSON.stringify(prev.products || []) !== JSON.stringify(next.products || [])
@@ -150,10 +151,75 @@ function itemCogsAmount(item) {
   return 0;
 }
 
-function itemCogsLinkedId(item) {
+function itemCashLinkedId(item) {
   // Prefer Mongo _id — itemId can collide after transfer splits.
   const key = item._id ? String(item._id) : item.itemId || 'unknown';
-  return `item-cogs-${key}`;
+  return `item-cash-${key}`;
+}
+
+function netSoldQty(line) {
+  const sold = Math.max(0, Number(line?.qty ?? line?.quantity) || 0);
+  const returned = Math.max(0, Number(line?.returnedQty) || 0);
+  return Math.max(0, sold - returned);
+}
+
+function unitCostOfItem(item) {
+  const price = Number(item?.purchasePrice) || 0;
+  if (price > 0) return price;
+  const qty = Math.max(Number(item?.qty) || 0, 0);
+  const value = Number(item?.purchaseValue) || 0;
+  return qty > 0 && value > 0 ? value / qty : 0;
+}
+
+function lineUnitCost(line, item) {
+  const snapped = Number(line?.unitCost);
+  if (snapped > 0) return snapped;
+  return unitCostOfItem(item);
+}
+
+function costLookup(items) {
+  const byId = new Map();
+  const bySku = new Map();
+  for (const item of items || []) {
+    const id = String(item._id || item.id || '');
+    if (id) byId.set(id, item);
+    const sku = String(item.sku || '').trim().toLowerCase();
+    if (!sku) continue;
+    const current = bySku.get(sku);
+    if (!current || unitCostOfItem(item) > unitCostOfItem(current)) bySku.set(sku, item);
+  }
+  return { byId, bySku };
+}
+
+function itemForLine(line, lookup) {
+  const id = String(line?.productId || line?.itemId || '');
+  if (id && lookup.byId.has(id)) return lookup.byId.get(id);
+  const sku = String(line?.sku || '').trim().toLowerCase();
+  return sku ? lookup.bySku.get(sku) : null;
+}
+
+function queueSoldCogs(bulkOps, existing, activeLinkedIds, businessId, lookup, { prefix, saleId, lines, date, locationKey }) {
+  (lines || []).forEach((line, index) => {
+    const qty = netSoldQty(line);
+    if (!qty) return;
+    const amount = Math.round(lineUnitCost(line, itemForLine(line, lookup)) * qty);
+    if (!amount) return;
+    const linkedId = `cogs-${prefix}-${saleId}-${index}`;
+    activeLinkedIds.add(linkedId);
+    const name = line.name || line.sku || 'Item';
+    const { doc } = buildUpsert(businessId, linkedId, {
+      type: 'expense',
+      date,
+      description: `COGS · ${name} × ${qty}`,
+      source: 'COGS',
+      locationKey,
+      category: 'Goods / COGS',
+      amount,
+      currency: 'XAF',
+      reference: saleId
+    });
+    queueUpsert(bulkOps, existing, businessId, linkedId, doc);
+  });
 }
 
 function parseItemPurchaseDate(item) {
@@ -250,9 +316,9 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
   await backfillSourcedFromPurchaseIds(businessId);
 
   const catalog = await loadLocationCatalog(businessId);
-  const [existingRows, txns, sales, purchases, shipments, stockItems] = await Promise.all([
+  const [existingRows, txns, sales, purchases, shipments, stockItems, costItems] = await Promise.all([
     FinanceEntry.find({ business: businessId, auto: true, linkedId: { $exists: true, $ne: '' } })
-      .select('linkedId amount amountXaf description category date source locationKey products')
+      .select('linkedId type amount amountXaf description category date source locationKey products')
       .lean(),
     PosTransaction.find({
       business: businessId,
@@ -295,10 +361,17 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       ]
     })
       .select('itemId name sku purchasePrice purchaseValue qty purchaseDate createdAt storeId warehouse')
+      .lean(),
+    Item.find({
+      business: businessId,
+      $or: [{ purchasePrice: { $gt: 0 } }, { purchaseValue: { $gt: 0 } }]
+    })
+      .select('_id sku purchasePrice purchaseValue qty')
       .lean()
   ]);
 
   const existing = new Map(existingRows.map((e) => [e.linkedId, e]));
+  const costs = costLookup(costItems);
   const bulkOps = [];
   const activeLinkedIds = new Set();
 
@@ -309,22 +382,30 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     activeLinkedIds.add(linkedId);
     const products = productsFromLines(t.lines);
     const fallback = `POS sale · ${t.storeName || 'Store'}`;
+    const locationKey = locationKeyForPlace(catalog, {
+      storeId: t.storeId,
+      storeName: t.storeName,
+      fallback: 'area:other'
+    });
     const { doc } = buildUpsert(businessId, linkedId, {
       type: 'revenue',
       date: t.date || t.createdAt,
       description: revenueDescriptionFromProducts(products, fallback),
       source: 'POS',
-      locationKey: locationKeyForPlace(catalog, {
-        storeId: t.storeId,
-        storeName: t.storeName,
-        fallback: 'area:other'
-      }),
+      locationKey,
       amount,
       currency: 'XAF',
       reference: t.transactionId,
       products
     });
     queueUpsert(bulkOps, existing, businessId, linkedId, doc);
+    queueSoldCogs(bulkOps, existing, activeLinkedIds, businessId, costs, {
+      prefix: 'pos',
+      saleId: t.transactionId,
+      lines: t.lines,
+      date: t.date || t.createdAt,
+      locationKey
+    });
     stats.pos += 1;
   }
 
@@ -336,22 +417,30 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     const lines = sale.lines?.length ? sale.lines : sale.items || [];
     const products = productsFromLines(lines);
     const fallback = `${source} sale · ${sale.storeName || sale.saleId}`;
+    const locationKey = locationKeyForPlace(catalog, {
+      storeName: sale.storeName,
+      warehouseId: sale.warehouseId,
+      fallback: areaKeyForChannel(source)
+    });
     const { doc } = buildUpsert(businessId, linkedId, {
       type: 'revenue',
       date: sale.createdAt,
       description: revenueDescriptionFromProducts(products, fallback),
       source,
-      locationKey: locationKeyForPlace(catalog, {
-        storeName: sale.storeName,
-        warehouseId: sale.warehouseId,
-        fallback: areaKeyForChannel(source)
-      }),
+      locationKey,
       amount: sale.total,
       currency: sale.currency || 'XAF',
       reference: sale.saleId,
       products
     });
     queueUpsert(bulkOps, existing, businessId, linkedId, doc);
+    queueSoldCogs(bulkOps, existing, activeLinkedIds, businessId, costs, {
+      prefix: 'sale',
+      saleId: sale.saleId,
+      lines,
+      date: sale.createdAt,
+      locationKey
+    });
     stats.sales += 1;
   }
 
@@ -361,15 +450,15 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     const linkedId = `purchase-${p.purchaseId}`;
     activeLinkedIds.add(linkedId);
     const { doc } = buildUpsert(businessId, linkedId, {
-      type: 'expense',
+      type: 'cash',
       date: recordedPurchaseExpenseDate(p),
-      description: `Purchase: ${p.itemName || 'Goods'}`,
+      description: `Inventory purchase · ${p.itemName || 'Goods'}`,
       source: 'Purchases',
       locationKey: locationKeyForPlace(catalog, {
         locationName: p.location,
         fallback: 'area:purchases'
       }),
-      category: 'Goods / COGS',
+      category: 'Inventory purchase',
       amount,
       currency: 'XAF',
       reference: p.purchaseId
@@ -381,20 +470,20 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
   for (const item of stockItems) {
     const amount = itemCogsAmount(item);
     if (!amount) continue;
-    const linkedId = itemCogsLinkedId(item);
+    const linkedId = itemCashLinkedId(item);
     activeLinkedIds.add(linkedId);
     const ref = item.itemId || String(item._id);
     const { doc } = buildUpsert(businessId, linkedId, {
-      type: 'expense',
+      type: 'cash',
       date: parseItemPurchaseDate(item),
-      description: `Inventory: ${item.name || item.sku || 'Goods'}`,
+      description: `Inventory purchase · ${item.name || item.sku || 'Goods'}`,
       source: 'Inventory',
       locationKey: locationKeyForPlace(catalog, {
         storeId: item.storeId,
         warehouseRef: item.warehouse,
         fallback: 'area:purchases'
       }),
-      category: 'Goods / COGS',
+      category: 'Inventory purchase',
       amount,
       currency: 'XAF',
       reference: ref
@@ -528,7 +617,7 @@ export function invalidateFinanceSync(businessId) {
   syncGeneration.set(key, (syncGeneration.get(key) || 0) + 1);
 }
 
-/** Write Goods / COGS rows for these saved purchases. Last write wins over a stale sync. */
+/** Record cash leaving for saved purchases. The cost stays inventory until a sale. */
 export async function bookPurchaseExpenses(businessId, purchases = []) {
   const catalog = await loadLocationCatalog(businessId);
   const ops = [];
@@ -538,15 +627,15 @@ export async function bookPurchaseExpenses(businessId, purchases = []) {
     if (!amount || !p.purchaseId) continue;
     const linkedId = `purchase-${p.purchaseId}`;
     const { doc } = buildUpsert(businessId, linkedId, {
-      type: 'expense',
+      type: 'cash',
       date: recordedPurchaseExpenseDate(p),
-      description: `Purchase: ${p.itemName || 'Goods'}`,
+      description: `Inventory purchase · ${p.itemName || 'Goods'}`,
       source: 'Purchases',
       locationKey: locationKeyForPlace(catalog, {
         locationName: p.location,
         fallback: 'area:purchases'
       }),
-      category: 'Goods / COGS',
+      category: 'Inventory purchase',
       amount,
       currency: 'XAF',
       reference: p.purchaseId

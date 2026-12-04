@@ -337,7 +337,9 @@ export const createTransaction = asyncHandler(async (req, res) => {
   }
 
   await decrementInventory(req.businessId, lines);
+  txn.lines = lines;
   txn.inventoryFinalized = true;
+  await txn.save();
 
   if (store?._id) {
     const cashier = req.userDoc.name || req.user.name || 'Cashier';

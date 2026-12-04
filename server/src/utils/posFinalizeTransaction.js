@@ -13,7 +13,9 @@ export async function finalizePaidTransaction(txn, { storeName } = {}) {
 
   if (!txn.inventoryFinalized && lines.length) {
     await decrementInventory(txn.business, lines);
+    txn.lines = lines;
     txn.inventoryFinalized = true;
+    await txn.save();
   }
 
   const existingFinance = await FinanceEntry.findOne({

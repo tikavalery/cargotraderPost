@@ -1060,7 +1060,7 @@ function computeExpenseCategoriesTable(ledger, { range = null, currency = 'USD' 
 function computeExpenseInsights(summary) {
   return [
     `Shipping & logistics: ${summary.total} (${summary.shippingPct}% of expenses)`,
-    `Purchases / COGS: ${summary.totalXafFmt} from purchases and inventory costs`
+    `Cost of goods sold: ${summary.totalXafFmt} from items sold`
   ];
 }
 
@@ -1185,6 +1185,7 @@ function isRefundEntry(e) {
 }
 
 function cashFlowTab(e) {
+  if (e.type === 'cash') return 'expenses';
   if (e.auto) return 'synced';
   if (e.type === 'revenue') return 'income';
   if (isRefundEntry(e)) return 'refunds';
@@ -1267,23 +1268,42 @@ function cashFlowTabMongoFilter(tab) {
   }
   if (tab === 'expenses') {
     return {
-      type: 'expense',
-      category: { $not: /refund/i },
-      description: { $not: /return/i },
-      linkedId: { $not: /sales-return/i }
+      $or: [
+        { type: 'cash' },
+        {
+          type: 'expense',
+          category: { $not: /refund/i },
+          description: { $not: /return/i },
+          linkedId: { $not: /sales-return/i }
+        }
+      ]
     };
   }
   return {};
 }
 
+function withFilter(base, extra) {
+  if (!extra || !Object.keys(extra).length) return base;
+  return { $and: [base, extra] };
+}
+
+function isSaleCogsEntry(entry) {
+  return entry?.source === 'COGS' || String(entry?.linkedId || '').startsWith('cogs-');
+}
+
+function isCashOutflow(entry) {
+  if (!entry || isSaleCogsEntry(entry)) return false;
+  return entry.type === 'cash' || entry.type === 'expense';
+}
+
 async function sumTypedAmounts(filter) {
-  const rows = await FinanceEntry.find(filter).select('type amountXaf').lean();
+  const rows = await FinanceEntry.find(filter).select('type source linkedId amountXaf').lean();
   let inflowXaf = 0;
   let outflowXaf = 0;
   for (const e of rows) {
     const amt = e.amountXaf || 0;
     if (e.type === 'revenue') inflowXaf += amt;
-    else if (e.type === 'expense') outflowXaf += amt;
+    else if (isCashOutflow(e)) outflowXaf += amt;
   }
   return { inflowXaf, outflowXaf };
 }
@@ -1298,8 +1318,13 @@ export async function getCashFlowPage(
   const skip = (pageNum - 1) * limit;
   const dateFilter = rangeToMongoDateFilter(range);
   const storeClause = await financeLocationClause(businessId, location, storeId);
-  const baseFilter = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
-  const listFilter = { ...baseFilter, ...cashFlowTabMongoFilter(tab) };
+  const baseFilter = {
+    business: toBusinessObjectId(businessId),
+    ...dateFilter,
+    ...(storeClause || {}),
+    source: { $ne: 'COGS' }
+  };
+  const listFilter = withFilter(baseFilter, cashFlowTabMongoFilter(tab));
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
 
   const [
@@ -1318,10 +1343,10 @@ export async function getCashFlowPage(
     FinanceEntry.find(listFilter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
     FinanceEntry.countDocuments(listFilter),
     FinanceEntry.countDocuments(baseFilter),
-    FinanceEntry.countDocuments({ ...baseFilter, type: 'revenue' }),
-    FinanceEntry.countDocuments({ ...baseFilter, ...cashFlowTabMongoFilter('expenses') }),
-    FinanceEntry.countDocuments({ ...baseFilter, ...cashFlowTabMongoFilter('refunds') }),
-    FinanceEntry.countDocuments({ ...baseFilter, auto: true }),
+    FinanceEntry.countDocuments(withFilter(baseFilter, { type: 'revenue' })),
+    FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('expenses'))),
+    FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('refunds'))),
+    FinanceEntry.countDocuments(withFilter(baseFilter, { auto: true })),
     FinanceEntry.countDocuments({ ...baseFilter, auto: { $ne: true } }),
     prevBounds
       ? sumTypedAmounts({ business: toBusinessObjectId(businessId), date: prevBounds, ...(storeClause || {}) })

@@ -53,6 +53,26 @@ export function applyItemPricing(item) {
   return item;
 }
 
+function unitCost(item) {
+  const price = Number(item?.purchasePrice) || 0;
+  if (price > 0) return price;
+  const qty = Math.max(Number(item?.qty) || 0, 0);
+  const value = Number(item?.purchaseValue) || 0;
+  return qty > 0 && value > 0 ? value / qty : 0;
+}
+
+/** Add incoming units at their own unit cost so the destination keeps the value. */
+function absorbIncomingCost(dest, addedQty, incomingUnit) {
+  const prevQty = Math.max(Number(dest.qty) || 0, 0);
+  const nextQty = prevQty + addedQty;
+  const nextValue = unitCost(dest) * prevQty + (Number(incomingUnit) || 0) * addedQty;
+  dest.qty = nextQty;
+  if (nextQty > 0 && nextValue > 0) {
+    dest.purchasePrice = Math.round((nextValue / nextQty) * 100) / 100;
+    dest.purchaseValue = Math.round(nextValue);
+  }
+}
+
 /** Mongo filter for an existing stock row of the same SKU at the destination (for merge). */
 export function destinationSkuFilter(businessId, sku, { toWh, toStore, toShipment, destinationType }) {
   const base = {
@@ -132,7 +152,7 @@ export async function transferItemQuantity(source, moveQty, destCtx, session) {
     : null;
 
   if (dest) {
-    dest.qty = (dest.qty || 0) + qty;
+    absorbIncomingCost(dest, qty, unitCost(source));
     applyDestinationPlacement(dest, destCtx);
     applyItemPricing(dest);
     await dest.save({ session });
