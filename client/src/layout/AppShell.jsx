@@ -116,6 +116,11 @@ export default function AppShell({
     setDesktopExpanded((open) => !open);
   };
 
+  const expandSidebar = () => {
+    if (window.innerWidth <= 900) return;
+    setDesktopExpanded(true);
+  };
+
   const shellClass = [
     'app-shell',
     mobileOpen ? 'sidebar-open' : '',
@@ -139,6 +144,7 @@ export default function AppShell({
         onClose={() => setMobileOpen(false)}
         expanded={desktopExpanded}
         onToggleExpand={toggleSidebar}
+        onExpand={expandSidebar}
       />
       <div className="main-area">
         <PaymentFailureBanner />

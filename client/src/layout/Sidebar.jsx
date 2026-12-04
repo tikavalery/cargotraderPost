@@ -7,7 +7,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
 
-export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand }) {
+export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand, onExpand }) {
   const { user } = useAuth();
   const t = useT();
   const {
@@ -111,7 +111,13 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         </Link>
       )}
 
-      <nav className="sidebar-nav">
+      <nav
+        className="sidebar-nav"
+        onClick={(event) => {
+          if (expanded) return;
+          if (event.target.closest('.nav-item')) onExpand?.();
+        }}
+      >
         <div className="nav-section-label"><i className="fas fa-th-large" /> <span>{t('Main')}</span></div>
         {!isStoreClerk && !isWarehouseWorker && (
           <NavLink
