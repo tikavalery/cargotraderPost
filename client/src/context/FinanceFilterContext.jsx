@@ -1,13 +1,55 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCurrency } from './CurrencyContext';
-import { periodFromRange } from '../constants/financeFilters';
+import { isFinanceRange, periodFromRange } from '../constants/financeFilters';
 
 const FinanceFilterContext = createContext(null);
+const STORAGE_KEY = 'afritrade.financeFilters';
+
+function readStoredFilters() {
+  if (typeof sessionStorage === 'undefined') return {};
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function readFinanceFilters() {
+  const params = typeof window === 'undefined'
+    ? new URLSearchParams()
+    : new URLSearchParams(window.location.search);
+  const stored = readStoredFilters();
+  const urlRange = params.get('range');
+  const range = isFinanceRange(urlRange)
+    ? urlRange
+    : (isFinanceRange(stored.range) ? stored.range : 'month');
+  const location = params.has('location')
+    ? (params.get('location') || '')
+    : (typeof stored.location === 'string' ? stored.location : '');
+  return { range, location };
+}
 
 export function FinanceFilterProvider({ children }) {
   const { currency, setCurrency } = useCurrency();
-  const [range, setRange] = useState('month');
-  const [location, setLocation] = useState('');
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [range, setRange] = useState(() => readFinanceFilters().range);
+  const [location, setLocation] = useState(() => readFinanceFilters().location);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ range, location }));
+    } catch {
+      /* ignore private-mode storage failures */
+    }
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if ((params.get('range') || '') === range && (params.get('location') || '') === (location || '')) return;
+    params.set('range', range);
+    params.set('location', location || '');
+    navigate({ pathname, search: `?${params.toString()}` }, { replace: true });
+  }, [range, location, pathname, navigate]);
 
   const period = periodFromRange(range);
   const setPeriod = useCallback((next) => {
@@ -49,3 +91,7 @@ export const useFinanceFilters = () => {
   }
   return ctx;
 };
+
+export function useOptionalFinanceFilters() {
+  return useContext(FinanceFilterContext);
+}

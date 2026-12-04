@@ -6,6 +6,8 @@ import { shippingApi } from '../services/shippingApi';
 import { usePermissions } from '../hooks/usePermissions';
 import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
+import { financeScopedPath } from '../constants/financeFilters';
+import { useOptionalFinanceFilters } from '../context/FinanceFilterContext';
 
 export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand, onExpand }) {
   const { user } = useAuth();
@@ -36,6 +38,8 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const shippingActive = location.pathname.startsWith('/shipping');
   const storesActive = location.pathname.startsWith('/stores');
   const financeActive = location.pathname.startsWith('/finance');
+  const financeFilters = useOptionalFinanceFilters();
+  const financeTo = (path) => financeScopedPath(path, financeFilters);
   const settingsActive = location.pathname.startsWith('/settings');
   const pricingActive = location.pathname.startsWith('/pricing');
   const [activeShipments, setActiveShipments] = useState(0);
@@ -248,7 +252,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         {canViewFinance && (
           <>
             <NavLink
-              to="/finance"
+              to={financeTo('/finance')}
               className={() => `nav-item${financeActive ? ' active' : ''}`}
               title={t('Finance')}
             >
@@ -257,19 +261,19 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             </NavLink>
             {financeActive && (
               <div className="sub-nav">
-                <NavLink to="/finance" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
+                <NavLink to={financeTo('/finance')} className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
                   <i className="fas fa-chart-pie" /> {t('Dashboard')}
                 </NavLink>
-                <NavLink to="/finance/revenue" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                <NavLink to={financeTo('/finance/revenue')} className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-arrow-trend-up" /> {t('Revenue')}
                 </NavLink>
-                <NavLink to="/finance/expenses" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                <NavLink to={financeTo('/finance/expenses')} className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-receipt" /> {t('Expenses')}
                 </NavLink>
-                <NavLink to="/finance/cash-flow" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                <NavLink to={financeTo('/finance/cash-flow')} className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-water" /> {t('Cash Flow')}
                 </NavLink>
-                <NavLink to="/finance/profit-loss" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                <NavLink to={financeTo('/finance/profit-loss')} className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-coins" /> {t('Profit & Loss')}
                 </NavLink>
               </div>

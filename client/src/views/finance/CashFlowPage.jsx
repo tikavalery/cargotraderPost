@@ -5,14 +5,13 @@ import CashFlowKpiCard from '../../components/finance/CashFlowKpiCard';
 import { ExportButtons } from '../../components/finance/FinanceNavbar';
 import Td from '../../components/common/Td';
 import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
-import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useT } from '../../i18n/LanguageContext';
 import { financeApi } from '../../services/financeApi';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emptyCashFlowData, normalizeCashFlowData } from '../../utils/normalizeCashFlow';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
-import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import {
   canDeleteCashFlowEntry,
@@ -74,9 +73,12 @@ function AddEntryChooser({ open, onClose, onPickInflow, onPickOutflow }) {
 
 export default function CashFlowPage() {
   const t = useT();
-  const { user } = useAuth();
   const { showToast } = useToast();
-  const businessName = user?.businessName || 'That Store';
+  const { range, location } = useFinanceFilters();
+  const sourceLabel = useFinanceSourceLabel();
+  const timeLabel = financeTimeLabel(range);
+  const sourceName = location ? (sourceLabel(location) || 'Selected source') : 'All sources';
+  const financeTo = (path) => financeScopedPath(path, { range, location });
   const rowsRef = useRef([]);
 
   const handleExport = (fmt) => {
@@ -101,11 +103,11 @@ export default function CashFlowPage() {
     <FinanceLayout
       breadcrumbs={[
         { label: 'CargoTrader', to: '/dashboard' },
-        { label: 'Finance', to: '/finance' },
+        { label: 'Finance', to: financeTo('/finance') },
         { label: 'Cash Flow', current: true }
       ]}
       title={<><i className="fas fa-water" /> {t('Cash Flow')}</>}
-      subtitle={`${businessName} · ${t('Full ledger')}`}
+      subtitle={`${t(sourceName)} · ${t(timeLabel)}`}
       hideGlobalFilters
       showSearch
       searchPlaceholder={t('Search cash flow records…')}
@@ -297,7 +299,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     count
   } = selection;
 
-  const dateLabel = FINANCE_TIME_FILTERS.find((option) => option.value === range)?.label || 'This month';
+  const dateLabel = financeTimeLabel(range);
 
   return (
     <>

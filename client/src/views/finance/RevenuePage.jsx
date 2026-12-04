@@ -10,7 +10,7 @@ import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
-import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -33,8 +33,11 @@ function sourceBadgeClass(source) {
 
 export default function RevenuePage() {
   const t = useT();
-  const { currency, query } = useFinanceFilters();
-  const timeLabel = FINANCE_TIME_FILTERS.find((option) => option.value === query.range)?.label || 'This month';
+  const { currency, query, range, location } = useFinanceFilters();
+  const sourceLabel = useFinanceSourceLabel();
+  const timeLabel = financeTimeLabel(range);
+  const sourceName = location ? (sourceLabel(location) || 'Selected source') : 'All sources';
+  const financeTo = (path) => financeScopedPath(path, { range, location });
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -58,9 +61,9 @@ export default function RevenuePage() {
 
   return (
     <FinanceLayout
-      breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: '/finance' }, { label: 'Revenue', current: true }]}
+      breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: financeTo('/finance') }, { label: 'Revenue', current: true }]}
       title={<><i className="fas fa-arrow-trend-up" /> {t('Revenue')}</>}
-      subtitle={`${t('All Sources')} · ${t(timeLabel)}`}
+      subtitle={`${t(sourceName)} · ${t(timeLabel)}`}
       hideGlobalFilters
       showSearch
       headerRight={({ openRecordRevenue }) => (
@@ -93,7 +96,10 @@ export default function RevenuePage() {
 }
 
 function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
+  const t = useT();
   const sourceLabel = useFinanceSourceLabel();
+  const timeLabel = financeTimeLabel(query.range);
+  const sourceName = query.location ? (sourceLabel(query.location) || 'Selected source') : 'All sources';
   const { showToast } = useToast();
   const [summary, setSummary] = useState(null);
   const [list, setList] = useState({ data: [] });
@@ -302,7 +308,7 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
         <div className="fin-card-header">
           <div>
             <div className="fin-card-title">Revenue</div>
-            <p className="fin-card-sub">All income from POS, shipments, sales, and manual entries</p>
+            <p className="fin-card-sub">{t(sourceName)} · {t(timeLabel)}</p>
           </div>
           <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
             <i className="fas fa-file-excel" /> Export All Revenue

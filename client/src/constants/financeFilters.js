@@ -22,3 +22,22 @@ export function periodFromRange(range) {
   if (range === 'ytd' || range === 'all' || range === 'year') return 'year';
   return 'month';
 }
+
+const FINANCE_RANGE_VALUES = new Set(FINANCE_TIME_FILTERS.map((option) => option.value));
+
+export function isFinanceRange(value) {
+  return FINANCE_RANGE_VALUES.has(value);
+}
+
+export function financeTimeLabel(range) {
+  return FINANCE_TIME_FILTERS.find((option) => option.value === range)?.label || 'This month';
+}
+
+/** Keep the finance source and time on links that open another finance page. */
+export function financeScopedPath(path, filters) {
+  if (!filters) return path;
+  const params = new URLSearchParams();
+  params.set('range', isFinanceRange(filters.range) ? filters.range : 'month');
+  params.set('location', filters.location || '');
+  return `${path}?${params.toString()}`;
+}

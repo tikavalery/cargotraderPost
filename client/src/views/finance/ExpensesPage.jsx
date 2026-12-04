@@ -10,7 +10,7 @@ import MobileSelectAllBar from '../../components/common/MobileSelectAllBar';
 import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
-import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -92,8 +92,11 @@ function sortExpenseRows(rows, sortValue) {
 
 export default function ExpensesPage() {
   const t = useT();
-  const { query } = useFinanceFilters();
-  const timeLabel = FINANCE_TIME_FILTERS.find((option) => option.value === query.range)?.label || 'This month';
+  const { query, range, location } = useFinanceFilters();
+  const sourceLabel = useFinanceSourceLabel();
+  const timeLabel = financeTimeLabel(range);
+  const sourceName = location ? (sourceLabel(location) || 'Selected source') : 'All sources';
+  const financeTo = (path) => financeScopedPath(path, { range, location });
   const { showToast } = useToast();
   const rowsRef = useRef([]);
 
@@ -117,9 +120,9 @@ export default function ExpensesPage() {
 
   return (
     <FinanceLayout
-      breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: '/finance' }, { label: 'Expenses', current: true }]}
+      breadcrumbs={[{ label: 'CargoTrader', to: '/dashboard' }, { label: 'Finance', to: financeTo('/finance') }, { label: 'Expenses', current: true }]}
       title={<><i className="fas fa-receipt" /> {t('Expenses')}</>}
-      subtitle={`${t('All Categories')} · ${t(timeLabel)}`}
+      subtitle={`${t(sourceName)} · ${t(timeLabel)}`}
       hideGlobalFilters
       showSearch
       headerRight={({ openRecordExpense }) => (

@@ -10,7 +10,8 @@ import { useT } from '../../i18n/LanguageContext';
 import { financeApi } from '../../services/financeApi';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
-import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
+import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import { emptyProfitLossData, normalizeProfitLossData } from '../../utils/normalizeProfitLoss';
 import {
   copyProfitLossSummary,
@@ -58,7 +59,7 @@ function formatRangeLabel(range) {
     const start = new Date(now.getFullYear(), 0, 1);
     return `${formatDisplayDate(toInputDate(start))} – ${formatDisplayDate(toInputDate(now))}`;
   }
-  return FINANCE_TIME_FILTERS.find((option) => option.value === range)?.label || 'This month';
+  return financeTimeLabel(range);
 }
 
 function SendAccountantModal({ open, onClose, onExcel, onPdf, onCopy, onEmail }) {
@@ -113,6 +114,11 @@ export default function ProfitLossPage() {
   const { currency } = useCurrency();
   const { showToast } = useToast();
   const businessName = user?.businessName || 'That Store';
+  const { range, location } = useFinanceFilters();
+  const sourceLabel = useFinanceSourceLabel();
+  const timeLabel = financeTimeLabel(range);
+  const sourceName = location ? (sourceLabel(location) || 'Selected source') : 'All sources';
+  const financeTo = (path) => financeScopedPath(path, { range, location });
   const dataRef = useRef(emptyProfitLossData(currency));
   const metaRef = useRef({ rangeLabel: '', businessName });
   const [shareOpen, setShareOpen] = useState(false);
@@ -167,11 +173,11 @@ export default function ProfitLossPage() {
       <FinanceLayout
         breadcrumbs={[
           { label: 'CargoTrader', to: '/dashboard' },
-          { label: 'Finance', to: '/finance' },
+          { label: 'Finance', to: financeTo('/finance') },
           { label: 'Profit & Loss', current: true }
         ]}
         title={t('Profit & Loss Statement')}
-        subtitle={`${businessName} · ${t('Financial Period')}`}
+        subtitle={`${t(sourceName)} · ${t(timeLabel)}`}
         hideGlobalFilters
         headerRight={(
           <div className="pl-header-actions">

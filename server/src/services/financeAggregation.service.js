@@ -292,6 +292,14 @@ export async function getDashboard(businessId, { period = 'month', currency = 'U
   const revenueXaf = typeTotals.find((t) => t._id === 'revenue')?.amountXaf || 0;
   const expensesXaf = typeTotals.find((t) => t._id === 'expense')?.amountXaf || 0;
   const profitXaf = revenueXaf - expensesXaf;
+  let cashInXaf = 0;
+  let cashOutXaf = 0;
+  for (const entry of entries) {
+    const amountXaf = entry.amountXaf || 0;
+    if (entry.type === 'revenue') cashInXaf += amountXaf;
+    else if (isCashOutflow(entry)) cashOutXaf += amountXaf;
+  }
+  const cashNetXaf = cashInXaf - cashOutXaf;
   const revenueCount = typeTotals.find((t) => t._id === 'revenue')?.count || 0;
 
   const byCategory = {};
@@ -363,12 +371,12 @@ export async function getDashboard(businessId, { period = 'month', currency = 'U
       color: DONUT_COLORS[i % DONUT_COLORS.length]
     })),
     cashFlow: {
-      inXaf: revenueXaf,
-      outXaf: expensesXaf,
-      netXaf: profitXaf,
-      inFmt: fmtCurrency(currency, revenueXaf),
-      outFmt: fmtCurrency(currency, expensesXaf),
-      netFmt: fmtCurrency(currency, profitXaf),
+      inXaf: cashInXaf,
+      outXaf: cashOutXaf,
+      netXaf: cashNetXaf,
+      inFmt: fmtCurrency(currency, cashInXaf),
+      outFmt: fmtCurrency(currency, cashOutXaf),
+      netFmt: fmtCurrency(currency, cashNetXaf),
       recentTransactions
     },
     plSummary,

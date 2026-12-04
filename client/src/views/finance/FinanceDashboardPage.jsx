@@ -5,7 +5,7 @@ import FinanceScopeBar from '../../components/finance/FinanceScopeBar';
 import KpiCard from '../../components/finance/KpiCard';
 import { CurrencyPills, ExportButtons } from '../../components/finance/FinanceNavbar';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
-import { FINANCE_TIME_FILTERS } from '../../constants/financeFilters';
+import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { useT } from '../../i18n/LanguageContext';
@@ -64,7 +64,8 @@ export default function FinanceDashboardPage() {
 
 function DashboardBody({ query, tick, onData }) {
   const t = useT();
-  const periodLabel = FINANCE_TIME_FILTERS.find((option) => option.value === query.range)?.label || 'This month';
+  const periodLabel = financeTimeLabel(query.range);
+  const openFinance = (path) => financeScopedPath(path, { range: query.range, location: query.location || '' });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -120,7 +121,7 @@ function DashboardBody({ query, tick, onData }) {
           footer={(
             <>
               <span>{kpis.revenueTxnCount} revenue entries · {t(periodLabel)}</span>
-              <Link to="/finance/revenue" className="fin-kpi-link">Full Revenue →</Link>
+              <Link to={openFinance('/finance/revenue')} className="fin-kpi-link">Full Revenue →</Link>
             </>
           )}
         />
@@ -131,7 +132,7 @@ function DashboardBody({ query, tick, onData }) {
           footer={(
             <>
               <span>Top: {kpis.topExpenseCategory}</span>
-              <Link to="/finance/expenses" className="fin-kpi-link">Full Expenses →</Link>
+              <Link to={openFinance('/finance/expenses')} className="fin-kpi-link">Full Expenses →</Link>
             </>
           )}
         />
@@ -142,7 +143,7 @@ function DashboardBody({ query, tick, onData }) {
           footer={(
             <>
               <span className={kpis.marginPct >= 0 ? 'trend-up' : 'trend-down'}>{kpis.marginPct}% margin</span>
-              <Link to="/finance/profit-loss" className="fin-kpi-link">Full P&amp;L →</Link>
+              <Link to={openFinance('/finance/profit-loss')} className="fin-kpi-link">Full P&amp;L →</Link>
             </>
           )}
         />
@@ -153,7 +154,7 @@ function DashboardBody({ query, tick, onData }) {
           footer={(
             <>
               <span>In {cashFlow?.inFmt || '—'} · Out {cashFlow?.outFmt || '—'}</span>
-              <Link to="/finance/cash-flow" className="fin-kpi-link">Full Ledger →</Link>
+              <Link to={openFinance('/finance/cash-flow')} className="fin-kpi-link">Full Ledger →</Link>
             </>
           )}
         />
@@ -163,7 +164,7 @@ function DashboardBody({ query, tick, onData }) {
         <div className="fin-card">
           <div className="fin-card-header">
             <div className="fin-card-title"><i className="fas fa-arrow-trend-up" /> Revenue Summary</div>
-            <Link to="/finance/revenue" className="fin-link">Full Revenue →</Link>
+            <Link to={openFinance('/finance/revenue')} className="fin-link">Full Revenue →</Link>
           </div>
           <div className="fin-card-body">
             <div className="fin-total-green">{kpis.revenue}</div>
@@ -179,7 +180,7 @@ function DashboardBody({ query, tick, onData }) {
         <div className="fin-card">
           <div className="fin-card-header">
             <div className="fin-card-title"><i className="fas fa-receipt" /> Expense Summary</div>
-            <Link to="/finance/expenses" className="fin-link">Full Expenses →</Link>
+            <Link to={openFinance('/finance/expenses')} className="fin-link">Full Expenses →</Link>
           </div>
           <div className="fin-card-body">
             <div className="fin-total-red">{kpis.expenses}</div>
@@ -206,7 +207,7 @@ function DashboardBody({ query, tick, onData }) {
         <div className="fin-card">
           <div className="fin-card-header">
             <div className="fin-card-title"><i className="fas fa-water" /> Cash Flow Snapshot</div>
-            <Link to="/finance/cash-flow" className="fin-link">Full Ledger →</Link>
+            <Link to={openFinance('/finance/cash-flow')} className="fin-link">Full Ledger →</Link>
           </div>
           <div className="fin-card-body">
             <div className="cashflow-legend">
@@ -224,7 +225,7 @@ function DashboardBody({ query, tick, onData }) {
         <div className="fin-card">
           <div className="fin-card-header">
             <div className="fin-card-title"><i className="fas fa-coins" /> Business P&amp;L Summary</div>
-            <Link to="/finance/profit-loss" className="fin-link">Full P&amp;L →</Link>
+            <Link to={openFinance('/finance/profit-loss')} className="fin-link">Full P&amp;L →</Link>
           </div>
           <div className="fin-card-body fin-table-wrap">
             <table className="fin-table">
