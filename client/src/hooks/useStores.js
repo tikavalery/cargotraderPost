@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { storesApi } from '../services/posApi';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 
-export function useStores({ lite = false } = {}) {
+export function useStores({ lite = false, enabled = true } = {}) {
   const [stores, setStores] = useState([]);
   const [meta, setMeta] = useState({ storeCount: 0, cityCount: 0, activeCount: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState(null);
 
   const refetch = useCallback(async () => {
@@ -24,10 +24,17 @@ export function useStores({ lite = false } = {}) {
   }, [lite]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return undefined;
+    }
     refetch();
-  }, [refetch]);
+  }, [refetch, enabled]);
 
-  useEffect(() => onInventoryChanged(refetch), [refetch]);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return onInventoryChanged(refetch);
+  }, [refetch, enabled]);
 
   return { stores, meta, loading, error, refetch };
 }

@@ -13,6 +13,7 @@ import AddEditStoreModal from '../../components/stores/AddEditStoreModal';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import PlanLimitBanner from '../../components/plan/PlanLimitBanner';
 import { showPlanLimit } from '../../utils/planLimitNotice';
+import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
 
 const BREADCRUMBS = [
@@ -67,6 +68,7 @@ export default function StoresPage() {
       showToast(`Store added: ${created.name}`, 'success');
       setAddOpen(false);
       refetch();
+      emitInventoryChanged();
       reloadUsage();
       const id = created.storeId || created.id;
       if (id) navigate(`/stores/${encodeURIComponent(id)}`);
@@ -84,6 +86,7 @@ export default function StoresPage() {
       showToast('Store updated', 'success');
       setEditStore(null);
       refetch();
+      emitInventoryChanged();
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to update store');
     } finally {
@@ -103,6 +106,7 @@ export default function StoresPage() {
       await storesApi.remove(store.storeId);
       showToast('Store deleted', 'success');
       refetch();
+      emitInventoryChanged();
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to delete store');
     }

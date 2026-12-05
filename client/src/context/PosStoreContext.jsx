@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { storesApi } from '../services/posApi';
+import { onInventoryChanged } from '../utils/inventoryEvents';
 import { useAuth } from './AuthContext';
 import { isStoreClerk } from '../utils/permissions';
 
@@ -89,8 +90,8 @@ export function PosStoreProvider({ children }) {
         }
 
         const urlStore = readUrlStoreId() || searchParams.get('store') || '';
-        if (urlStore && list.some((s) => s.storeId === urlStore)) {
-          // Keep the URL store — do not fall back to localStorage / first store
+        if (urlStore) {
+          // Keep an explicit store in the URL, including one just added.
           setStoreIdState(urlStore);
           localStorage.setItem(STORAGE_KEY, urlStore);
           return;
@@ -113,6 +114,16 @@ export function PosStoreProvider({ children }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedStoreId]);
+
+  useEffect(() => onInventoryChanged(() => {
+    storesApi
+      .list({ lite: '1' })
+      .then((res) => {
+        const list = (res.data?.data || res.data?.stores || []).filter((s) => s.active !== false);
+        setStores(list);
+      })
+      .catch(() => {});
+  }), []);
 
   const setStoreId = useCallback(
     (id) => {

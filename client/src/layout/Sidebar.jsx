@@ -9,6 +9,7 @@ import { displayBusinessName } from '../utils/displayBusinessName';
 import { financeScopedPath } from '../constants/financeFilters';
 import { useOptionalFinanceFilters } from '../context/FinanceFilterContext';
 import { useWarehouses } from '../hooks/useWarehouses';
+import { useStores } from '../hooks/useStores';
 
 export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand, onExpand }) {
   const { user } = useAuth();
@@ -60,6 +61,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const showPurchasing = canAccessPurchasing && hasFeature('purchases');
   const showShipping = canAccessShipping && hasFeature('shipping');
   const showStores = canViewStores && hasFeature('pos');
+  const { stores: storeNav } = useStores({ lite: true, enabled: showStores });
   const planName = t(plan?.name || 'Free');
 
   return (
@@ -233,7 +235,34 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <i className="fas fa-store" /> {t('All Stores')}
               </NavLink>
             )}
-            <NavLink to="/stores/inventory" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+            {!isStoreClerk && storeNav.length > 0 && (
+              <div className="sub-sub-nav">
+                {storeNav.map((store) => {
+                  const id = store.storeId || store.id;
+                  if (!id) return null;
+                  const openStore = new URLSearchParams(location.search).get('store');
+                  const active = location.pathname === '/stores/inventory' && openStore === id;
+                  return (
+                    <NavLink
+                      key={id}
+                      to={`/stores/inventory?store=${encodeURIComponent(id)}`}
+                      className={() => `sub-sub-nav-item${active ? ' active' : ''}`}
+                      title={store.name}
+                    >
+                      <span className="sub-sub-nav-flag">{store.flag || store.icon || '🏪'}</span>
+                      <span className="sub-sub-nav-label">{store.name}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            )}
+            <NavLink
+              to="/stores/inventory"
+              className={({ isActive }) => {
+                const selected = new URLSearchParams(location.search).get('store');
+                return `sub-nav-item${isActive && !selected ? ' active' : ''}`;
+              }}
+            >
               <i className="fas fa-boxes" /> {t('Store Inventory')}
             </NavLink>
             {canManageSales && (
