@@ -3,6 +3,10 @@ import { calcCartTotals } from '../utils/calcCartTotals';
 import { toXaf } from '../constants/financeConstants';
 import { useCurrency } from '../context/CurrencyContext';
 
+export function cartLineKey(line) {
+  return String(line?.productId || line?.sku || '');
+}
+
 export function usePosCart(initial = {}) {
   const [lines, setLines] = useState(initial.lines || []);
   const [customer, setCustomer] = useState(initial.customer || { name: 'Walk-in Customer' });
@@ -31,7 +35,8 @@ export function usePosCart(initial = {}) {
   const addProduct = useCallback((product, qty = 1) => {
     if (product.outOfStock || product.qty <= 0) return false;
     setLines((prev) => {
-      const idx = prev.findIndex((l) => l.sku === product.sku);
+      const key = cartLineKey(product);
+      const idx = prev.findIndex((l) => cartLineKey(l) === key);
       if (idx >= 0) {
         const next = [...prev];
         const newQty = Math.min(next[idx].qty + qty, product.qty);
@@ -55,11 +60,11 @@ export function usePosCart(initial = {}) {
     return true;
   }, []);
 
-  const updateQty = useCallback((sku, delta) => {
+  const updateQty = useCallback((key, delta) => {
     setLines((prev) =>
       prev
         .map((l) => {
-          if (l.sku !== sku) return l;
+          if (cartLineKey(l) !== String(key)) return l;
           const max = l.maxQty || 999;
           return { ...l, qty: Math.max(1, Math.min(max, l.qty + delta)) };
         })
@@ -67,8 +72,8 @@ export function usePosCart(initial = {}) {
     );
   }, []);
 
-  const removeLine = useCallback((sku) => {
-    setLines((prev) => prev.filter((l) => l.sku !== sku));
+  const removeLine = useCallback((key) => {
+    setLines((prev) => prev.filter((l) => cartLineKey(l) !== String(key)));
   }, []);
 
   const clearCart = useCallback(() => {

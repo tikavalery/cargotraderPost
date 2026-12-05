@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatXaf } from '../../utils/format';
+import { cartLineKey } from '../../hooks/usePosCart';
 import { posApi } from '../../services/posApi';
 import PosProductThumb from './PosProductThumb';
 import { useT } from '../../i18n/LanguageContext';
@@ -72,7 +73,7 @@ export default function CartPanel({
         ) : (
           <div className="pos-cart-lines">
             {lines.map((line) => (
-              <div key={line.sku} className="pos-cart-line">
+              <div key={cartLineKey(line)} className="pos-cart-line">
                 <div className="pos-cart-line-main">
                   <div
                     className="pos-cart-thumb"
@@ -98,7 +99,7 @@ export default function CartPanel({
                   <button
                     type="button"
                     className="pos-line-delete"
-                    onClick={() => onRemoveLine(line.sku)}
+                    onClick={() => onRemoveLine(cartLineKey(line))}
                     aria-label={t('Remove')}
                   >
                     <i className="fas fa-trash" />
@@ -109,7 +110,7 @@ export default function CartPanel({
                     <button
                       type="button"
                       className="pos-qty-btn"
-                      onClick={() => onUpdateQty(line.sku, -1)}
+                      onClick={() => onUpdateQty(cartLineKey(line), -1)}
                       aria-label={t('Decrease quantity')}
                     >
                       −
@@ -118,7 +119,7 @@ export default function CartPanel({
                     <button
                       type="button"
                       className="pos-qty-btn"
-                      onClick={() => onUpdateQty(line.sku, 1)}
+                      onClick={() => onUpdateQty(cartLineKey(line), 1)}
                       aria-label={t('Increase quantity')}
                     >
                       +

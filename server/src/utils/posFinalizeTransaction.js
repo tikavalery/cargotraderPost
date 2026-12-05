@@ -12,7 +12,7 @@ export async function finalizePaidTransaction(txn, { storeName } = {}) {
   const lines = txn.lines || [];
 
   if (!txn.inventoryFinalized && lines.length) {
-    await decrementInventory(txn.business, lines);
+    await decrementInventory(txn.business, lines, txn.storeId);
     txn.lines = lines;
     txn.inventoryFinalized = true;
     await txn.save();

@@ -478,32 +478,90 @@ export function buildSaleReceipt(txn, { business, store, lines } = {}) {
   };
 }
 
-export async function decrementInventory(businessId, lines) {
-  for (const line of lines || []) {
-    if (!line.sku && !line.productId) continue;
-    const qty = line.qty || 1;
-    let item = null;
+async function findShelfItem(businessId, store, line) {
+  const storeId = store?.storeId;
+  const onShelf = (row) => itemBelongsToStore(row, storeId, store);
+  if (line?.productId) {
+    const item = await Item.findOne({ business: businessId, _id: line.productId });
+    if (item) return onShelf(item) ? item : null;
+  }
+  if (!line?.sku) return null;
+  const matches = await Item.find({ business: businessId, sku: line.sku, qty: { $gt: 0 } });
+  return matches.find((row) => onShelf(row)) || null;
+}
 
-    if (line.productId) {
-      item = await Item.findOne({ business: businessId, _id: line.productId });
+/**
+ * Bind each cart line to a stock row that is actually on this store's shelf.
+ * The saved name, SKU, and product id come from that row, so the receipt and
+ * the store log cannot name a different item than the one whose quantity changes.
+ */
+export async function prepareStoreSaleLines(businessId, storeId, lines) {
+  const store = await loadStore(businessId, storeId);
+  if (!store) throw new Error('Store not found');
+  const storeName = store.name || 'this store';
+  const requested = new Map();
+
+  const prepared = [];
+  for (const line of lines || []) {
+    const qty = Math.floor(Number(line.qty) || 0);
+    if (qty <= 0) continue;
+    const item = await findShelfItem(businessId, store, line);
+    const label = line.name || line.sku || 'Item';
+    if (!item) {
+      throw new Error(
+        `"${label}" is not on the ${storeName} shelf. Add it from this store before completing the sale.`
+      );
     }
-    if (!item && line.sku) {
-      const matches = await Item.find({ business: businessId, sku: line.sku, qty: { $gt: 0 } });
-      item =
-        matches.find((row) => row.status === 'In Store') ||
-        matches[0] ||
-        null;
+    const productId = String(item._id);
+    const nextQty = (requested.get(productId) || 0) + qty;
+    const onHand = Number(item.qty) || 0;
+    if (nextQty > onHand) {
+      throw new Error(`Only ${onHand} of "${item.name}" are on the ${storeName} shelf.`);
     }
-    if (!item) continue;
+    requested.set(productId, nextQty);
+    prepared.push({
+      ...line,
+      productId,
+      sku: item.sku,
+      name: item.name,
+      qty
+    });
+  }
+
+  if (!prepared.length) throw new Error('Cart is empty');
+  return prepared;
+}
+
+export async function decrementInventory(businessId, lines, storeId) {
+  if (!storeId) throw new Error('Store is required to update shelf stock');
+  const store = await loadStore(businessId, storeId);
+  if (!store) throw new Error('Store not found');
+  const storeName = store.name || 'this store';
+
+  for (const line of lines || []) {
+    const qty = Math.floor(Number(line.qty) || 0);
+    if (qty <= 0) continue;
+    const item = await findShelfItem(businessId, store, line);
+    const label = line.name || line.sku || 'Item';
+    if (!item) {
+      throw new Error(`"${label}" is not on the ${storeName} shelf.`);
+    }
+    const onHand = Number(item.qty) || 0;
+    if (onHand < qty) {
+      throw new Error(`Only ${onHand} of "${item.name}" are on the ${storeName} shelf.`);
+    }
+
+    line.productId = String(item._id);
+    line.sku = item.sku;
+    line.name = item.name;
 
     if (!(Number(line.unitCost) > 0)) {
       const price = Number(item.purchasePrice) || 0;
-      const onHand = Math.max(Number(item.qty) || 0, 0);
       const stored = Number(item.purchaseValue) || 0;
       line.unitCost = price > 0 ? price : (onHand > 0 && stored > 0 ? stored / onHand : 0);
     }
 
-    item.qty = Math.max(0, item.qty - qty);
+    item.qty = onHand - qty;
     if (item.qty === 0) item.status = 'Sold';
     item.value = currentItemRetailValue(item);
     await item.save();
@@ -544,12 +602,11 @@ export async function restoreInventory(businessId, lines, storeId) {
     item.status = 'In Store';
     if (store) {
       item.storeId = String(storeId);
-      // Must clear warehouse so POS / store inventory queries (warehouse: null) include this row
+      // Keep the returned units on the store that sold them, and clear the old
+      // location text so a later reconcile does not send them back to another store.
+      item.location = locationLabelForStore(store);
       item.warehouse = null;
       item.shipment = null;
-      if (!item.location || item.location === 'Sold' || item.location === 'Returned') {
-        item.location = store.name || store.storeId;
-      }
     }
     await item.save();
     restored.push({ itemId: item._id, sku: item.sku, qty });

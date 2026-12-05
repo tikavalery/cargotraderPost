@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import { usePosStore } from '../../context/PosStoreContext';
@@ -69,10 +69,22 @@ export default function PosTerminalPage() {
   const cart = usePosCart();
   const { products, loading, refetch } = usePosProducts(storeId, { category, search });
   const { create: createHeld } = useHeldSales(storeId);
+  const previousStoreId = useRef(storeId);
+  const cartLinesRef = useRef(cart.lines);
+  cartLinesRef.current = cart.lines;
 
   useEffect(() => {
     refetch();
   }, [storeId, refetch]);
+
+  useEffect(() => {
+    const previous = previousStoreId.current;
+    previousStoreId.current = storeId;
+    if (!previous || !storeId || previous === storeId) return;
+    if (!cartLinesRef.current.length) return;
+    cart.clearCart();
+    showToast(t('Cart cleared because the store changed'));
+  }, [storeId, cart.clearCart, showToast, t]);
 
   useEffect(() => {
     const resumeId = searchParams.get('resume');

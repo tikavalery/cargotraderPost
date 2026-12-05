@@ -19,6 +19,7 @@ import {
   nextTransactionId,
   calcCartTotals,
   decrementInventory,
+  prepareStoreSaleLines,
   startOfToday
 } from '../utils/posHelpers.js';
 import {
@@ -264,8 +265,15 @@ export const createTransaction = asyncHandler(async (req, res) => {
   assertClerkStoreAccess(req, storeId);
   body.storeId = storeId;
 
-  const lines = body.lines || body.cart || [];
-  if (!lines.length) throw new ApiError(400, 'Cart is empty');
+  const requestedLines = body.lines || body.cart || [];
+  if (!requestedLines.length) throw new ApiError(400, 'Cart is empty');
+
+  let lines;
+  try {
+    lines = await prepareStoreSaleLines(req.businessId, body.storeId, requestedLines);
+  } catch (err) {
+    throw new ApiError(400, err.message || 'Those items are not on this store shelf');
+  }
 
   const promoPct = body.promoPct || 0;
   const totals = calcCartTotals(lines, body.discType, body.discVal, promoPct);
@@ -336,7 +344,12 @@ export const createTransaction = asyncHandler(async (req, res) => {
     }
   }
 
-  await decrementInventory(req.businessId, lines);
+  try {
+    await decrementInventory(req.businessId, lines, body.storeId);
+  } catch (err) {
+    if (txn?._id) await PosTransaction.deleteOne({ _id: txn._id });
+    throw new ApiError(400, err.message || 'Could not update store inventory');
+  }
   txn.lines = lines;
   txn.inventoryFinalized = true;
   await txn.save();
