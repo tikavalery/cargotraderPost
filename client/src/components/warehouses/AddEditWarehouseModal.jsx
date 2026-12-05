@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const EMPTY = { name: '', address: '', country: 'Cameroon', capacityM3: 200, manager: '', phone: '' };
-
-const COUNTRIES = ['Cameroon', 'Nigeria', 'Ghana', 'UAE'];
+const EMPTY = { name: '', address: '', country: '', capacityM3: 200, manager: '', phone: '' };
 
 export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave, saving }) {
   const [form, setForm] = useState(EMPTY);
@@ -14,7 +12,7 @@ export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave
       setForm({
         name: warehouse.name || '',
         address: warehouse.address || '',
-        country: warehouse.country || 'Cameroon',
+        country: warehouse.country || '',
         capacityM3: warehouse.capacityM3 || 200,
         manager: warehouse.manager || '',
         phone: warehouse.phone || ''
@@ -60,12 +58,14 @@ export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave
             <input className="form-input" placeholder="Street, City" value={form.address} onChange={set('address')} />
             {!isEdit && (
               <>
-                <label className="form-label">Country</label>
-                <select className="form-select" value={form.country} onChange={set('country')}>
-                  {COUNTRIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <label className="form-label">Country *</label>
+                <input
+                  className="form-input"
+                  placeholder="Cameroon"
+                  value={form.country}
+                  onChange={set('country')}
+                  required
+                />
               </>
             )}
             <div className="form-grid-2">

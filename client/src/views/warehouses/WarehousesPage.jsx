@@ -14,7 +14,6 @@ import { useWarehouses, filterWarehouses } from '../../hooks/useWarehouses';
 import { useStores } from '../../hooks/useStores';
 import { useShipments } from '../../hooks/useShipments';
 import { useWarehouseDetail } from '../../hooks/useWarehouseDetail';
-import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { exportWarehousesCsv } from '../../utils/warehouseExport';
 import WarehouseGrid from '../../components/warehouses/WarehouseGrid';
@@ -52,7 +51,6 @@ export default function WarehousesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editWh, setEditWh] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferCtx, setTransferCtx] = useState({ from: null, items: [] });
   const [transferTick, setTransferTick] = useState(0);
@@ -70,7 +68,6 @@ export default function WarehousesPage() {
     }
     return list;
   }, [warehouses, search, warehouseCtx?.isWarehouseWorker, warehouseCtx?.warehouseId]);
-  const selection = usePurchaseSelection(filtered);
 
   useEffect(() => {
     if (!warehouseCtx?.isWarehouseWorker || !warehouseCtx?.warehouseId || !detailOpen) return;
@@ -186,7 +183,6 @@ export default function WarehousesPage() {
       await warehousesApi.remove(wh.id);
       showToast('Warehouse deleted', 'success');
       if (selectedId === wh.id) closeDetail();
-      selection.clearSelection();
       refetch();
       reloadUsage();
     } catch (e) {
@@ -203,52 +199,6 @@ export default function WarehousesPage() {
       filename: `warehouses-all-${filtered.length}.csv`
     });
     if (ok) showToast(`Exported ${filtered.length} warehouse(s)`, 'success');
-  };
-
-  const handleExportSelected = () => {
-    if (!selection.count) {
-      showToast('Select warehouses to export');
-      return;
-    }
-    const ok = exportWarehousesCsv(selection.selectedRows, {
-      filename: `warehouses-selected-${selection.count}.csv`
-    });
-    if (ok) showToast(`Exported ${selection.count} selected warehouse(s)`, 'success');
-  };
-
-  const handleBulkDelete = async () => {
-    if (!selection.count || !canManageWarehouses) return;
-    const rows = selection.selectedRows;
-    const msg =
-      rows.length === 1
-        ? `Delete warehouse "${rows[0].name}" and all linked stock?`
-        : `Delete ${rows.length} selected warehouses and all linked stock? This cannot be undone.`;
-    if (!window.confirm(msg)) return;
-
-    setDeleting(true);
-    let okCount = 0;
-    let failCount = 0;
-    for (const wh of rows) {
-      try {
-        await warehousesApi.remove(wh.id);
-        okCount += 1;
-        if (selectedId === wh.id) closeDetail();
-      } catch {
-        failCount += 1;
-      }
-    }
-    setDeleting(false);
-    selection.clearSelection();
-    if (okCount) {
-      showToast(
-        okCount === 1 ? 'Warehouse deleted' : `${okCount} warehouses deleted`,
-        'success'
-      );
-      refetch();
-      reloadUsage();
-      emitInventoryChanged();
-    }
-    if (failCount) showToast(`${failCount} delete(s) failed`);
   };
 
   const startTransfer = (from, items = []) => {
@@ -341,28 +291,6 @@ export default function WarehousesPage() {
         <WarehouseWorkerNotice />
         <AccountantReadOnlyNotice module="warehouses" />
 
-        {selection.count > 0 && (
-          <div className="wh-list-bulk-bar">
-            <span className="wh-list-bulk-count">{t('{count} selected', { count: selection.count })}</span>
-            <button type="button" className="btn-wh-bulk" onClick={handleExportSelected}>
-              <i className="fas fa-download" /> {t('Export Selected')}
-            </button>
-            {canManageWarehouses && (
-              <button
-                type="button"
-                className="btn-wh-bulk danger"
-                onClick={handleBulkDelete}
-                disabled={deleting}
-              >
-                <i className="fas fa-trash" /> {t('Delete Selected')}
-              </button>
-            )}
-            <button type="button" className="btn-wh-bulk-clear" onClick={selection.clearSelection}>
-              {t('Clear')}
-            </button>
-          </div>
-        )}
-
         {loading && <p style={{ color: 'var(--text-light)' }}><i className="fas fa-spinner fa-spin" /> {t('Loading warehouses…')}</p>}
         {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
         {!loading && !error && (
@@ -371,7 +299,6 @@ export default function WarehousesPage() {
             totalCount={warehouses.length}
             searchActive={Boolean(search?.trim())}
             selectedId={detailOpen ? selectedId : null}
-            selection={selection}
             toolbarRight={(
               <button
                 type="button"
