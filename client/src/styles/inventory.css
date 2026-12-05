@@ -2079,6 +2079,30 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
   }
 }
 
+/* Phone cards: photo is 5× the 32px thumbnail. Tighter row padding keeps the card the same height. */
+@media (max-width: 640px) {
+  .inv-items-page .at-responsive-table tbody td {
+    padding: 4px 0 !important;
+    gap: 2px;
+  }
+
+  .inv-items-page .at-responsive-table tbody td:has(.pur-photo-cell) {
+    align-items: flex-start;
+    padding: 2px 0 !important;
+  }
+
+  .inv-items-page .inv-items-table .pur-photo-cell {
+    width: 160px !important;
+    height: 160px !important;
+    border-radius: 10px;
+  }
+
+  .inv-items-page .inv-items-table .pur-photo-cell i,
+  .inv-items-page .inv-items-table .pur-photo-placeholder {
+    font-size: 48px;
+  }
+}
+
 /* Inventory activity log page */
 .inv-activity-page { padding-bottom: 32px; }
 .inv-activity-page .inv-activity-chrome {
