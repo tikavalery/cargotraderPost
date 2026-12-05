@@ -39,7 +39,6 @@ export default function WarehouseDetailPanel({
   onPage,
   onPageSize,
   onClose,
-  onSaveChanges,
   onTransfer,
   onDeleteStock,
   onRefresh,
@@ -488,16 +487,6 @@ export default function WarehouseDetailPanel({
                 </div>
               )}
 
-            </div>
-
-            <div className="fw-modal-footer">
-              <span style={{ fontSize: 12, color: 'var(--text-light)' }}>🏭 CargoTrader / Warehouses / {wh.name}</span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className="btn-fw-close" onClick={onClose}>Close</button>
-                <button type="button" className="btn-save-changes" onClick={() => { onSaveChanges(); onClose(); }}>
-                  <i className="fas fa-check" /> Save Changes
-                </button>
-              </div>
             </div>
           </>
         ) : null}

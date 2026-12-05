@@ -332,7 +332,6 @@ export default function WarehousesPage() {
           setDetailPage(1);
         }}
         onClose={closeDetail}
-        onSaveChanges={() => showToast('Changes saved', 'success')}
         onTransfer={startTransfer}
         onRefresh={refetch}
         transferTick={transferTick}
