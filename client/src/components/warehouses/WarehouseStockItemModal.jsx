@@ -124,19 +124,21 @@ export default function WarehouseStockItemModal({
                 </button>
               )}
             </div>
-            <input
+            <select
               id="wh-item-group-input"
-              className="form-input"
-              list="wh-item-group-suggestions"
-              value={form.group}
+              className="form-select"
+              value={String(form.group || '').trim()}
               onChange={set('group')}
-              placeholder={groups.length ? t('Select or type a group') : t('Add a group first, or type a new name')}
-            />
-            <datalist id="wh-item-group-suggestions">
-              {groups.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
+            >
+              <option value="">{t('None')}</option>
+              {[...new Set(
+                [...groups, form.group].map((name) => String(name || '').trim()).filter(Boolean)
+              )]
+                .sort((a, b) => a.localeCompare(b))
+                .map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+            </select>
             <div className="form-grid-2">
               <div>
                 <label className="form-label">Qty</label>

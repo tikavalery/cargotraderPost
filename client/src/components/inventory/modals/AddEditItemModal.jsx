@@ -124,6 +124,10 @@ export default function AddEditItemModal({
   };
 
   const isEdit = mode === 'edit';
+  const selectedGroup = String(form.group || '').trim();
+  const groupChoices = [...new Set(
+    [...groups, selectedGroup].map((name) => String(name || '').trim()).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
 
   return (
     <ModalShell
@@ -176,19 +180,17 @@ export default function AddEditItemModal({
                 </button>
               )}
             </div>
-            <input
+            <select
               id="item-group-input"
-              className="form-input"
-              list="item-group-suggestions"
-              value={form.group}
+              className="form-select"
+              value={selectedGroup}
               onChange={set('group')}
-              placeholder={groups.length ? 'Select or type a group' : 'Add a group first, or type a new name'}
-            />
-            <datalist id="item-group-suggestions">
-              {groups.map((g) => (
-                <option key={g} value={g} />
+            >
+              <option value="">{t('None')}</option>
+              {groupChoices.map((name) => (
+                <option key={name} value={name}>{name}</option>
               ))}
-            </datalist>
+            </select>
           </div>
           <div className="form-group">
             <label className="form-label">Quantity</label>

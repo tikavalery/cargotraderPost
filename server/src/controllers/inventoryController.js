@@ -537,21 +537,17 @@ export const listActivityLog = asyncHandler(async (req, res) => {
   });
 });
 
-/** Catalog + in-use group names for filters and item forms */
+/** Catalog + every group name used on items or purchases */
 export const listItemGroups = asyncHandler(async (req, res) => {
-  const base = {
-    business: req.businessId,
-    status: { $ne: 'Returned' },
-    $or: [{ bale: null }, { bale: { $exists: false } }],
-    group: { $nin: [null, ''] }
-  };
-  const [business, used] = await Promise.all([
+  const named = { business: req.businessId, group: { $nin: [null, ''] } };
+  const [business, itemGroups, purchaseGroups] = await Promise.all([
     Business.findById(req.businessId).select('inventoryGroups').lean(),
-    Item.distinct('group', base)
+    Item.distinct('group', named),
+    Purchase.distinct('group', named)
   ]);
   const catalog = (business?.inventoryGroups || []).map(String);
   const merged = new Set(
-    [...catalog, ...used].map((g) => String(g || '').trim()).filter(Boolean)
+    [...catalog, ...itemGroups, ...purchaseGroups].map((g) => String(g || '').trim()).filter(Boolean)
   );
   res.json({
     ok: true,
