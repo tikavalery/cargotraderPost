@@ -4,6 +4,8 @@ import { onInventoryChanged } from '../utils/inventoryEvents';
 
 export function useWarehouseDetail(warehouseId, {
   category = '',
+  group = '',
+  sort = '',
   search = '',
   page = 1,
   limit = 25,
@@ -11,6 +13,7 @@ export function useWarehouseDetail(warehouseId, {
 } = {}) {
   const [warehouse, setWarehouse] = useState(null);
   const [stock, setStock] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [logs, setLogs] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [loading, setLoading] = useState(false);
@@ -21,6 +24,8 @@ export function useWarehouseDetail(warehouseId, {
     try {
       const stockParams = {};
       if (category) stockParams.category = category;
+      if (group) stockParams.group = group;
+      if (sort) stockParams.sort = sort;
       if (search?.trim()) stockParams.search = search.trim();
       if (paginated) {
         stockParams.page = page;
@@ -34,6 +39,7 @@ export function useWarehouseDetail(warehouseId, {
       ]);
       setWarehouse(whRes.data.data);
       setStock(stockRes.data.data || []);
+      setGroups(stockRes.data.groups || []);
       setLogs(logsRes.data.data || []);
       const p = stockRes.data.pagination;
       if (p) {
@@ -50,11 +56,12 @@ export function useWarehouseDetail(warehouseId, {
     } catch {
       setWarehouse(null);
       setStock([]);
+      setGroups([]);
       setPagination({ page: 1, pageSize: limit, total: 0, pages: 1 });
     } finally {
       setLoading(false);
     }
-  }, [warehouseId, category, search, page, limit, paginated]);
+  }, [warehouseId, category, group, sort, search, page, limit, paginated]);
 
   useEffect(() => {
     load();
@@ -62,5 +69,5 @@ export function useWarehouseDetail(warehouseId, {
 
   useEffect(() => onInventoryChanged(load), [load]);
 
-  return { warehouse, stock, logs, pagination, loading, reload: load };
+  return { warehouse, stock, groups, logs, pagination, loading, reload: load };
 }

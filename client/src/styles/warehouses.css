@@ -591,8 +591,9 @@ html, body {
   }
 
   .wh-detail-modal .fw-modal-tabs-right {
-    flex-wrap: nowrap;
-    flex: 0 1 auto;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    justify-content: flex-end;
   }
 
   .wh-detail-modal .fw-search-wrap {
@@ -698,6 +699,18 @@ html, body {
     max-width: none;
     height: 32px;
     font-size: 11px;
+  }
+
+  .wh-detail-modal .inv-sort-control {
+    order: 4;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .wh-detail-modal .inv-sort-control .wh-detail-category {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
   }
 
   .wh-detail-modal .wh-detail-hint {

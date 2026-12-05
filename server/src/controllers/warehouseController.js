@@ -35,6 +35,8 @@ import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
+import { resolveInventorySort } from '../utils/inventorySort.js';
+import { canViewCost } from '../utils/costRedaction.js';
 import { shipmentByIdFilter } from '../utils/shipmentHelpers.js';
 import { formatTransitLocationLabel, syncShipmentItemCount } from '../utils/inventoryLocationHelpers.js';
 import {
@@ -169,35 +171,74 @@ export const deleteWarehouse = asyncHandler(async (req, res) => {
   res.json({ ok: true, message: 'Deleted' });
 });
 
+function applyStockGroupFilter(filter, groupQuery) {
+  if (!groupQuery) return;
+  if (groupQuery === '__ungrouped__') {
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [{ group: null }, { group: '' }, { group: { $exists: false } }] }
+    ];
+    return;
+  }
+  filter.group = String(groupQuery).trim();
+}
+
+async function warehouseStockGroups(businessId, wh) {
+  const rows = await Item.find({ business: businessId, ...warehouseItemFilter(wh) }).select('group');
+  const names = new Set();
+  for (const row of rows) {
+    const name = String(row.group || '').trim();
+    if (name) names.add(name);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 export const getStock = asyncHandler(async (req, res) => {
   await repairCanonicalCategories(req.businessId);
   const wh = await findWarehouseScoped(req, req.params.warehouseId);
   const filter = { business: req.businessId, ...warehouseItemFilter(wh) };
   if (req.query.category) filter.category = normalizeCategory(req.query.category);
+  applyStockGroupFilter(filter, req.query.group);
   const search = String(req.query.search || '').trim();
   if (search) {
     const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ name: regex }, { sku: regex }, { itemId: regex }];
+    filter.$and = [
+      ...(filter.$and || []),
+      {
+        $or: [
+          { name: regex },
+          { sku: regex },
+          { itemId: regex },
+          { purchaseId: regex },
+          { group: regex }
+        ]
+      }
+    ];
   }
 
+  const { orderBy } = resolveInventorySort(req.query.sort, {
+    allowCost: canViewCost(req.businessRole)
+  });
   const wantsPage = req.query.page != null || req.query.limit != null || req.query.pageSize != null;
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
   const skip = (page - 1) * limit;
+  const groups = await warehouseStockGroups(req.businessId, wh);
 
   if (!wantsPage) {
-    const items = await Item.find(filter).sort({ name: 1 });
-    return res.json({ ok: true, data: items.map(formatStockItem) });
+    const items = await Item.find(filter).sort(orderBy);
+    return res.json({ ok: true, data: items.map(formatStockItem), groups });
   }
 
   const [total, items] = await Promise.all([
     Item.countDocuments(filter),
-    Item.find(filter).sort({ name: 1 }).skip(skip).limit(limit)
+    Item.find(filter).sort(orderBy).skip(skip).limit(limit)
   ]);
 
   res.json({
     ok: true,
     data: items.map(formatStockItem),
+    groups,
     pagination: {
       page,
       pageSize: limit,

@@ -2,7 +2,10 @@ import { useMemo, useState, useEffect } from 'react';
 import { formatXaf } from '../../utils/format';
 import { statusBadgeClass } from '../../utils/utilizationColors';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
-import { CategorySelectOptions } from '../../theme/inventoryConstants';
+import { CategoryFilterOptions } from '../../theme/inventoryConstants';
+import { UNGROUPED_FILTER } from '../../hooks/useInventory';
+import { DEFAULT_INVENTORY_SORT, inventorySortOptions } from '../../constants/inventorySort';
+import { usePermissions } from '../../hooks/usePermissions';
 import ItemPhotoCell from '../inventory/ItemPhotoCell';
 import ViewItemModal from '../inventory/modals/ViewItemModal';
 import Td from '../common/Td';
@@ -31,8 +34,13 @@ export default function WarehouseDetailPanel({
   allWarehouses,
   detail,
   category = '',
+  group = '',
+  sort = DEFAULT_INVENTORY_SORT,
+  groups = [],
   stockSearch = '',
   onCategoryChange,
+  onGroupChange,
+  onSortChange,
   onStockSearchChange,
   page = 1,
   pageSize = 25,
@@ -48,6 +56,8 @@ export default function WarehouseDetailPanel({
   readOnly = false
 }) {
   const translate = useT();
+  const { canViewCost } = usePermissions();
+  const sortOptions = inventorySortOptions({ includeCost: canViewCost });
   const { warehouse, stock, logs, pagination = {}, loading, reload } = detail;
   const [tab, setTab] = useState('stock');
   const [itemFormOpen, setItemFormOpen] = useState(false);
@@ -244,7 +254,8 @@ export default function WarehouseDetailPanel({
                         <i className="fas fa-search" />
                         <input
                           className="fw-search-input"
-                          placeholder="Search items in warehouse…"
+                          placeholder={translate('Filter items…')}
+                          aria-label={translate('Filter items…')}
                           value={stockSearch}
                           onChange={(e) => onStockSearchChange?.(e.target.value)}
                         />
@@ -253,11 +264,35 @@ export default function WarehouseDetailPanel({
                         className="stock-filter wh-detail-category"
                         value={category}
                         onChange={(e) => onCategoryChange?.(e.target.value)}
-                        aria-label="All Categories"
+                        aria-label={translate('All Categories')}
                       >
-                        <option value="">{translate('All Categories')}</option>
-                        <CategorySelectOptions />
+                        <CategoryFilterOptions allLabel={translate('All Categories')} />
                       </select>
+                      <select
+                        className="stock-filter wh-detail-category"
+                        value={group}
+                        onChange={(e) => onGroupChange?.(e.target.value)}
+                        aria-label={translate('All Groups')}
+                      >
+                        <option value="">{translate('All Groups')}</option>
+                        <option value={UNGROUPED_FILTER}>{translate('Ungrouped')}</option>
+                        {groups.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                      <label className="inv-sort-control">
+                        <span className="inv-sort-label">{translate('Sort by')}</span>
+                        <select
+                          className="stock-filter wh-detail-category inv-sort-select"
+                          value={sortOptions.some((opt) => opt.value === sort) ? sort : DEFAULT_INVENTORY_SORT}
+                          aria-label={translate('Sort by')}
+                          onChange={(e) => onSortChange?.(e.target.value)}
+                        >
+                          {sortOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{translate(opt.label)}</option>
+                          ))}
+                        </select>
+                      </label>
                       <span className="stock-view-hint wh-detail-hint">Stock items in this warehouse</span>
                       {!readOnly && (
                         <button

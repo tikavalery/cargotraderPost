@@ -13,6 +13,7 @@ import { useWarehouses } from '../../hooks/useWarehouses';
 import { useStores } from '../../hooks/useStores';
 import { useShipments } from '../../hooks/useShipments';
 import { useWarehouseDetail } from '../../hooks/useWarehouseDetail';
+import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { exportWarehousesCsv } from '../../utils/warehouseExport';
 import WarehouseGrid from '../../components/warehouses/WarehouseGrid';
@@ -54,6 +55,8 @@ export default function WarehousesPage() {
   const [transferTick, setTransferTick] = useState(0);
   const [preferredStoreId, setPreferredStoreId] = useState('');
   const [detailCategory, setDetailCategory] = useState('');
+  const [detailGroup, setDetailGroup] = useState('');
+  const [detailSort, setDetailSort] = useState(DEFAULT_INVENTORY_SORT);
   const [detailSearch, setDetailSearch] = useState('');
   const [detailSearchDebounced, setDetailSearchDebounced] = useState('');
   const [detailPage, setDetailPage] = useState(1);
@@ -88,10 +91,12 @@ export default function WarehousesPage() {
 
   useEffect(() => {
     setDetailPage(1);
-  }, [detailCategory, detailSearchDebounced, selectedId]);
+  }, [detailCategory, detailGroup, detailSort, detailSearchDebounced, selectedId]);
 
   const detail = useWarehouseDetail(detailOpen ? selectedId : null, {
     category: detailCategory,
+    group: detailGroup,
+    sort: detailSort,
     search: detailSearchDebounced,
     page: detailPage,
     limit: detailPageSize,
@@ -129,6 +134,8 @@ export default function WarehousesPage() {
     const id = wh.id || wh.warehouseId;
     setSelectedId(id);
     setDetailCategory('');
+    setDetailGroup('');
+    setDetailSort(DEFAULT_INVENTORY_SORT);
     setDetailSearch('');
     setDetailSearchDebounced('');
     setDetailPage(1);
@@ -159,6 +166,8 @@ export default function WarehousesPage() {
     if (openedStockRef.current !== stockParam) {
       openedStockRef.current = stockParam;
       setDetailCategory('');
+      setDetailGroup('');
+      setDetailSort(DEFAULT_INVENTORY_SORT);
       setDetailSearch('');
       setDetailSearchDebounced('');
       setDetailPage(1);
@@ -356,8 +365,13 @@ export default function WarehousesPage() {
         allWarehouses={warehouses}
         detail={detail}
         category={detailCategory}
+        group={detailGroup}
+        sort={detailSort}
+        groups={detail.groups}
         stockSearch={detailSearch}
         onCategoryChange={setDetailCategory}
+        onGroupChange={setDetailGroup}
+        onSortChange={setDetailSort}
         onStockSearchChange={setDetailSearch}
         page={detailPage}
         pageSize={detailPageSize}
