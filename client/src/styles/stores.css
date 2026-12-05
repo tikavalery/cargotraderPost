@@ -1083,6 +1083,28 @@
     height: 34px;
     font-size: 13px;
   }
+
+  /* Same 160px photo as inventory and All Purchases. Tighter rows keep the card height. */
+  .store-inventory-panel .at-responsive-table tbody td {
+    padding: 4px 0 !important;
+    gap: 2px;
+  }
+
+  .store-inventory-panel .at-responsive-table tbody td:has(.pur-photo-cell) {
+    align-items: flex-start;
+    padding: 2px 0 !important;
+  }
+
+  .store-inventory-panel .stock-table .pur-photo-cell {
+    width: 160px !important;
+    height: 160px !important;
+    border-radius: 10px;
+  }
+
+  .store-inventory-panel .stock-table .pur-photo-cell i,
+  .store-inventory-panel .stock-table .pur-photo-placeholder {
+    font-size: 48px;
+  }
 }
 
 .pos-txn-lines-section {

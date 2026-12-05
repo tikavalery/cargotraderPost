@@ -1159,6 +1159,30 @@ a.sup-website:hover { color: var(--primary); }
 }
 .pur-table-card .pur-photo-cell i { font-size: clamp(10px, 1.5vw, 14px); }
 
+/* Phone cards: same 160px photo as inventory, with tighter rows so the card stays the same height. */
+@media (max-width: 640px) {
+  .pur-all-page .at-responsive-table tbody td {
+    padding: 4px 0 !important;
+    gap: 2px;
+  }
+
+  .pur-all-page .at-responsive-table tbody td:has(.pur-photo-cell) {
+    align-items: flex-start;
+    padding: 2px 0 !important;
+  }
+
+  .pur-all-page .pur-photo-cell {
+    width: 160px !important;
+    height: 160px !important;
+    border-radius: 10px;
+  }
+
+  .pur-all-page .pur-photo-cell i,
+  .pur-all-page .pur-photo-placeholder {
+    font-size: 48px;
+  }
+}
+
 .pur-photo-cell {
   position: relative; border-radius: 8px; overflow: hidden; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
