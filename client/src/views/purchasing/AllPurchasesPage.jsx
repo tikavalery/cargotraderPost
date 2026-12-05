@@ -11,7 +11,15 @@ import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { useSyncedSearch } from '../../context/SearchContext';
 import { useToast } from '../../context/ToastContext';
 import { usePermissions } from '../../hooks/usePermissions';
-import { filterPurchases } from '../../utils/normalizePurchase';
+import { useT } from '../../i18n/LanguageContext';
+import { useGroupedLocations } from '../../hooks/useLocations';
+import { CategoryFilterOptions } from '../../components/inventory/CategorySelectOptions';
+import {
+  DEFAULT_PURCHASE_SORT,
+  PURCHASE_DATE_FILTERS,
+  PURCHASE_SORT_OPTIONS,
+  PURCHASE_STATUS_FILTERS
+} from '../../constants/purchaseFilters';
 import {
   exportPurchasesCsv,
   printPurchasesReport,
@@ -25,18 +33,35 @@ const BREADCRUMBS = [
 ];
 
 export default function AllPurchasesPage() {
+  const t = useT();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const supplierFilter = searchParams.get('supplier') || '';
   const { showToast } = useToast();
   const { canManagePurchases, isOperationsReadOnly } = usePermissions();
-  const { search } = useSyncedSearch();
+  const { search, setSearch } = useSyncedSearch();
   const { suppliers } = useSuppliers();
-  const activeSupplier = suppliers.find((s) => s.supplierId === supplierFilter);
+  const { groups: locationGroups } = useGroupedLocations();
+  const [category, setCategory] = useState('');
+  const [location, setLocation] = useState('');
+  const [status, setStatus] = useState('');
+  const [datePreset, setDatePreset] = useState('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [sort, setSort] = useState(DEFAULT_PURCHASE_SORT);
+  const [querySearch, setQuerySearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { purchases, loading, error, bulkDelete, pagination } = usePurchases({
     supplierId: supplierFilter || undefined,
+    search: querySearch,
+    category,
+    location,
+    status,
+    sort,
+    datePreset,
+    customFrom,
+    customTo,
     page,
     limit: pageSize
   });
@@ -44,11 +69,28 @@ export default function AllPurchasesPage() {
   const [viewPreview, setViewPreview] = useState(null);
 
   useEffect(() => {
-    setPage(1);
-  }, [supplierFilter, search]);
+    const id = setTimeout(() => setQuerySearch(search.trim()), 300);
+    return () => clearTimeout(id);
+  }, [search]);
 
-  const filtered = useMemo(() => filterPurchases(purchases, search), [purchases, search]);
-  const selection = usePurchaseSelection(filtered);
+  useEffect(() => {
+    setPage(1);
+  }, [supplierFilter, querySearch, category, location, status, datePreset, customFrom, customTo, sort]);
+
+  const supplierOptions = useMemo(
+    () => [...suppliers].sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
+    [suppliers]
+  );
+  const sortValue = PURCHASE_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_PURCHASE_SORT;
+  const filtersActive =
+    Boolean(supplierFilter || category || location || status || querySearch) ||
+    datePreset !== 'all' ||
+    sortValue !== DEFAULT_PURCHASE_SORT;
+  const selection = usePurchaseSelection(purchases);
+
+  useEffect(() => {
+    selection.clearSelection();
+  }, [supplierFilter, querySearch, category, location, status, datePreset, customFrom, customTo, sort]);
 
   const openView = (purchase) => {
     setViewPreview(purchase);
@@ -56,22 +98,22 @@ export default function AllPurchasesPage() {
   };
 
   const handleExportAll = () => {
-    if (!filtered.length) {
+    if (!purchases.length) {
       showToast('No purchases to export');
       return;
     }
-    const ok = exportPurchasesCsv(filtered, {
-      filename: `purchases-all-${filtered.length}.csv`
+    const ok = exportPurchasesCsv(purchases, {
+      filename: `purchases-all-${purchases.length}.csv`
     });
-    if (ok) showToast(`Exported ${filtered.length} purchase(s)`, 'success');
+    if (ok) showToast(`Exported ${purchases.length} purchase(s)`, 'success');
   };
 
   const handlePrintReport = () => {
-    if (!filtered.length) {
+    if (!purchases.length) {
       showToast('No purchases to print');
       return;
     }
-    const ok = printPurchasesReport(filtered, { title: 'Purchase Report' });
+    const ok = printPurchasesReport(purchases, { title: 'Purchase Report' });
     if (!ok) showToast('Allow pop-ups to print the purchase report');
   };
 
@@ -133,10 +175,24 @@ export default function AllPurchasesPage() {
     setViewPreview(null);
   };
 
-  const clearSupplierFilter = () => {
+  const setSupplierFilter = (supplierId) => {
     const next = new URLSearchParams(searchParams);
-    next.delete('supplier');
+    if (supplierId) next.set('supplier', supplierId);
+    else next.delete('supplier');
     setSearchParams(next, { replace: true });
+  };
+
+  const clearFilters = () => {
+    setSupplierFilter('');
+    setSearch('');
+    setCategory('');
+    setLocation('');
+    setStatus('');
+    setDatePreset('all');
+    setCustomFrom('');
+    setCustomTo('');
+    setSort(DEFAULT_PURCHASE_SORT);
+    selection.clearSelection();
   };
 
   return (
@@ -197,20 +253,128 @@ export default function AllPurchasesPage() {
 
         <AccountantReadOnlyNotice module="purchases" />
 
-        {activeSupplier && (
-          <div className="sup-filter-banner">
-            <span>
-              <i className="fas fa-filter" /> Showing purchases from{' '}
-              <strong>{activeSupplier.name}</strong>
-            </span>
-            <button type="button" className="link-btn" onClick={clearSupplierFilter}>
-              Clear filter
+        <div className="toolbar inv-action-bar pur-filters">
+          <select
+            className="filter-select"
+            value={supplierFilter}
+            aria-label={t('All suppliers')}
+            onChange={(e) => setSupplierFilter(e.target.value)}
+          >
+            <option value="">{t('All suppliers')}</option>
+            {supplierFilter && !supplierOptions.some((s) => s.supplierId === supplierFilter) ? (
+              <option value={supplierFilter}>{supplierFilter}</option>
+            ) : null}
+            {supplierOptions.map((supplier) => (
+              <option key={supplier.supplierId || supplier.id} value={supplier.supplierId}>
+                {supplier.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="filter-select"
+            value={category}
+            aria-label={t('All Categories')}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <CategoryFilterOptions allLabel="All Categories" />
+          </select>
+          <select
+            className="filter-select"
+            value={location}
+            aria-label={t('All Locations')}
+            onChange={(e) => setLocation(e.target.value)}
+          >
+            <option value="">{t('All Locations')}</option>
+            {location && !locationGroups.some((group) => group.items.some((item) => item.name === location)) ? (
+              <option value={location}>{location}</option>
+            ) : null}
+            {locationGroups.map((group) =>
+              group.label ? (
+                <optgroup key={group.label} label={t(group.label)}>
+                  {group.items.map((item) => (
+                    <option key={`${group.label}-${item.name}`} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                group.items.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                  </option>
+                ))
+              )
+            )}
+          </select>
+          <select
+            className="filter-select"
+            value={status}
+            aria-label={t('All record statuses')}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            {PURCHASE_STATUS_FILTERS.map((opt) => (
+              <option key={opt.value || 'all-status'} value={opt.value}>
+                {t(opt.label)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="filter-select"
+            value={datePreset}
+            aria-label={t('Date range')}
+            onChange={(e) => setDatePreset(e.target.value)}
+          >
+            {PURCHASE_DATE_FILTERS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {t(opt.label)}
+              </option>
+            ))}
+          </select>
+          {datePreset === 'custom' && (
+            <>
+              <input
+                type="date"
+                className="filter-select txn-date-input"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                aria-label={t('Start date')}
+              />
+              <input
+                type="date"
+                className="filter-select txn-date-input"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(e) => setCustomTo(e.target.value)}
+                aria-label={t('End date')}
+              />
+            </>
+          )}
+          <label className="inv-sort-control">
+            <span className="inv-sort-label">{t('Sort by')}</span>
+            <select
+              className="filter-select inv-sort-select"
+              value={sortValue}
+              aria-label={t('Sort by')}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {PURCHASE_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {filtersActive ? (
+            <button type="button" className="link-btn pur-clear-filters" onClick={clearFilters}>
+              {t('Clear filters')}
             </button>
-          </div>
-        )}
+          ) : null}
+        </div>
 
         <PurchasesTable
-          rows={filtered}
+          rows={purchases}
+          emptyMessage={filtersActive ? 'No purchases match these filters' : 'No purchases recorded yet'}
           loading={loading}
           error={error}
           selection={selection}
@@ -224,7 +388,7 @@ export default function AllPurchasesPage() {
         <TablePagination
           page={pagination.page || page}
           pages={pagination.pages || 1}
-          total={pagination.total ?? filtered.length}
+          total={pagination.total ?? purchases.length}
           pageSize={pagination.pageSize || pageSize}
           onPage={setPage}
           onPageSize={(size) => { setPageSize(size); setPage(1); }}

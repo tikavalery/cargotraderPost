@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { purchasesApi } from '../api';
-import { normalizePurchase, sortPurchasesNewest } from '../utils/normalizePurchase';
+import { normalizePurchase } from '../utils/normalizePurchase';
+import { purchaseListQuery } from '../constants/purchaseFilters';
 import { emitInventoryChanged } from '../utils/inventoryEvents';
 
 export function usePurchases(options = {}) {
-  const { supplierId, page = 1, limit = 25 } = options;
+  const {
+    supplierId,
+    page = 1,
+    limit = 25,
+    search,
+    category,
+    location,
+    status,
+    sort,
+    datePreset,
+    customFrom,
+    customTo
+  } = options;
   const [purchases, setPurchases] = useState([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
@@ -15,12 +28,23 @@ export function usePurchases(options = {}) {
     setLoading(true);
     setError(null);
     try {
-      const params = { page, limit, sort: '-createdAt' };
-      if (supplierId) params.supplierId = supplierId;
+      const params = purchaseListQuery({
+        supplierId,
+        page,
+        limit,
+        search,
+        category,
+        location,
+        status,
+        sort,
+        datePreset,
+        customFrom,
+        customTo
+      });
       const res = await purchasesApi.list(params);
       const list = (res.data.purchases || res.data.data || []).map(normalizePurchase);
       const pagination = res.data.pagination || {};
-      setPurchases(sortPurchasesNewest(list));
+      setPurchases(list);
       setTotal(pagination.total ?? res.data.total ?? list.length);
       setPages(pagination.pages || Math.max(1, Math.ceil((pagination.total ?? list.length) / limit)));
     } catch (e) {
@@ -31,7 +55,7 @@ export function usePurchases(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [supplierId, page, limit]);
+  }, [supplierId, page, limit, search, category, location, status, sort, datePreset, customFrom, customTo]);
 
   useEffect(() => {
     refetch();

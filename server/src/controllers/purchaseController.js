@@ -36,6 +36,7 @@ import { getPlanLimit } from '../constants/plans.js';
 import FinanceEntry from '../models/FinanceEntry.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
+import { parsePurchaseDateBound, purchaseOrderBy } from '../utils/purchaseList.js';
 
 function purchaseFilter(businessId, id) {
   const clauses = [{ purchaseId: id }];
@@ -114,16 +115,40 @@ export const listPurchases = asyncHandler(async (req, res) => {
   await repairCanonicalCategories(req.businessId);
   const { page, limit, skip } = parsePagination(req.query);
   const filter = { business: req.businessId };
-  if (req.query.status) filter.status = req.query.status;
+  const status = String(req.query.status || '').trim();
+  if (status === 'saved' || status === 'draft') filter.status = status;
+  const category = String(req.query.category || '').trim().slice(0, 80);
+  if (category) filter.category = category;
+  const location = String(req.query.location || '').trim().slice(0, 120);
+  if (location) filter.location = location;
   if (req.query.supplierId) {
     const supplier = await resolveSupplier(req.businessId, req.query.supplierId);
     if (supplier) filter.supplier = supplier._id;
+    else filter.supplier = '__no_supplier__';
   }
-  Object.assign(filter, buildSearchFilter(req.query.search, ['purchaseId', 'itemName', 'sku', 'category']));
+  const dateFrom = parsePurchaseDateBound(req.query.dateFrom);
+  const dateTo = parsePurchaseDateBound(req.query.dateTo);
+  if (dateFrom || dateTo) {
+    filter.purchaseDate = {};
+    if (dateFrom) filter.purchaseDate.$gte = dateFrom;
+    if (dateTo) filter.purchaseDate.$lte = dateTo;
+  }
+  const search = String(req.query.search || '').trim().slice(0, 80);
+  const safeSearch = /[.*+?^${}()|[\]\\]/.test(search)
+    ? search.replace(/[.*+?^${}()|[\]\\]/g, ' ')
+    : search;
+  if (safeSearch.trim()) {
+    const searchFilter = buildSearchFilter(safeSearch.trim(), ['purchaseId', 'itemName', 'sku', 'category', 'location']);
+    const namedSuppliers = await Supplier.find({
+      business: req.businessId,
+      name: { $regex: search, $options: 'i' }
+    }).limit(50);
+    const supplierIds = namedSuppliers.map((row) => row._id).filter(Boolean);
+    if (supplierIds.length) searchFilter.$or.push({ supplier: { $in: supplierIds } });
+    filter.$and = [...(filter.$and || []), searchFilter];
+  }
 
-  const sortField = req.query.sort === 'createdAt' || req.query.sort === '-createdAt'
-    ? { createdAt: req.query.sort.startsWith('-') ? -1 : 1 }
-    : { createdAt: -1 };
+  const sortField = purchaseOrderBy(req.query.sort);
 
   const fetchLimit = req.query.limit ? limit : 500;
   const fetchSkip = req.query.limit ? skip : 0;

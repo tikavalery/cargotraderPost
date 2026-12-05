@@ -14,7 +14,8 @@ export default function PurchasesTable({
   onPrintSelected,
   onBulkEdit,
   onBulkDelete,
-  readOnly = false
+  readOnly = false,
+  emptyMessage = 'No purchases recorded yet'
 }) {
   const t = useT();
   const { selectedIds, toggleRow, toggleAll, visibleIds, allVisibleSelected, someVisibleSelected } =
@@ -176,7 +177,7 @@ export default function PurchasesTable({
             {!loading && !error && rows.length === 0 && (
               <tr>
                 <td colSpan={12} className="pur-empty-cell">
-                  No purchases recorded yet
+                  {t(emptyMessage)}
                 </td>
               </tr>
             )}
