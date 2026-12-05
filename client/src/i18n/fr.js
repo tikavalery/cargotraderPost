@@ -325,6 +325,9 @@ const fr = {
   SKU: 'SKU',
   'Leave blank to auto-generate a unique SKU': 'Laissez vide pour générer un SKU unique',
   'Each item needs a unique SKU.': 'Chaque article doit avoir un SKU unique.',
+  'Assigned automatically': 'Attribué automatiquement',
+  'SKU is assigned automatically and cannot be changed.':
+    'Le SKU est attribué automatiquement et ne peut pas être modifié.',
   'This SKU is already used by another item': 'Ce SKU est déjà utilisé par un autre article',
   'SKU is required': 'Le SKU est obligatoire',
   'Each item needs its own SKU': 'Chaque article doit avoir son propre SKU',

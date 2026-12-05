@@ -3,6 +3,7 @@ import Shipment from '../models/Shipment.js';
 import Store from '../models/Store.js';
 import { Warehouse } from '../models/Warehouse.js';
 import { findWarehouseForLocation, findWarehouseByNameLocation, formatStockItem } from './warehouseHelpers.js';
+import { freezeContextNames } from './nameSnapshots.js';
 import { locationLabelForStore, matchesStoreLocation } from './posHelpers.js';
 
 function normalizeLocation(value) {
@@ -458,7 +459,11 @@ export async function getShipmentItems(businessId, shipment) {
     .sort({ name: 1 })
     .lean();
 
-  return items.map(formatStockItem);
+  await freezeContextNames(items, 'shipmentNameSnapshot');
+  items.sort((a, b) =>
+    String(a.shipmentNameSnapshot || a.name || '').localeCompare(String(b.shipmentNameSnapshot || b.name || ''))
+  );
+  return items.map((row) => formatStockItem(row, { nameFrom: 'shipment' }));
 }
 
 export async function offloadShipmentItems(businessId, shipment) {

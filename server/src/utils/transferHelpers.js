@@ -3,6 +3,7 @@ import Item from '../models/Item.js';
 import { syncItemPricing } from '../constants/inventory.js';
 import { nextInventoryItemId } from './purchaseHelpers.js';
 import { formatTransitLocationLabel } from './inventoryLocationHelpers.js';
+import { stampNameSnapshots } from './nameSnapshots.js';
 
 /**
  * Normalize transfer payload to [{ id, qty }].
@@ -111,6 +112,12 @@ export function destinationSkuFilter(businessId, sku, { toWh, toStore, toShipmen
 }
 
 export function applyDestinationPlacement(item, { destinationType, toWh, toStore, toShipment, toLocation }) {
+  const previous = {
+    name: item.name,
+    storeId: item.storeId,
+    status: item.status,
+    shipment: item.shipment
+  };
   item.location = toLocation;
   if (destinationType === 'store') {
     item.storeId = String(toStore.storeId);
@@ -129,6 +136,7 @@ export function applyDestinationPlacement(item, { destinationType, toWh, toStore
     item.shipment = undefined;
     item.status = 'Stored';
   }
+  stampNameSnapshots(item, previous);
   return item;
 }
 

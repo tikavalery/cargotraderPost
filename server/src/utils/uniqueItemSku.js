@@ -1,5 +1,6 @@
 import Item from '../models/Item.js';
 import { Purchase } from '../models/Purchase.js';
+import { categoryPrefix, normalizeCategory } from '../constants/inventory.js';
 import ApiError from './ApiError.js';
 
 const repairs = new Map();
@@ -44,6 +45,43 @@ async function suffixUntilFree(businessId, base, exclude) {
   return conflict ? `${fallback}-${Math.random().toString(36).slice(2, 6)}` : fallback;
 }
 
+/**
+ * Next category code, such as CLT-001 or MOB-014.
+ * The number is the next free sequence for that prefix across items and purchases.
+ */
+export async function generateCategorySku(businessId, category, exclude = {}) {
+  const prefix = categoryPrefix(normalizeCategory(category, 'Clothes'));
+  const pattern = new RegExp(`^${escapeRegExp(prefix)}-(\\d+)$`, 'i');
+  const skuQuery = { $regex: `^${escapeRegExp(prefix)}-\\d+$`, $options: 'i' };
+  const [items, purchases] = await Promise.all([
+    Item.find({ business: businessId, sku: skuQuery }).select('sku').lean(),
+    Purchase.find({ business: businessId, sku: skuQuery }).select('sku purchaseId').lean()
+  ]);
+
+  let max = 0;
+  for (const row of [...items, ...purchases]) {
+    const match = String(row.sku || '').trim().match(pattern);
+    if (match) max = Math.max(max, parseInt(match[1], 10) || 0);
+  }
+
+  for (let n = max + 1; n < max + 5000; n += 1) {
+    const candidate = `${prefix}-${String(n).padStart(3, '0')}`;
+    const itemHit = await findItemBySku(businessId, candidate, exclude);
+    if (itemHit) continue;
+    const purchaseHit = await Purchase.findOne({
+      business: businessId,
+      sku: skuEqualsFilter(candidate)
+    })
+      .select('purchaseId')
+      .lean();
+    if (purchaseHit && String(purchaseHit.purchaseId || '') !== String(exclude.excludePurchaseId || '')) {
+      continue;
+    }
+    return candidate;
+  }
+  return suffixUntilFree(businessId, `${prefix}-${Date.now()}`, exclude);
+}
+
 async function generateFreshSku(businessId, exclude) {
   const count = await Item.countDocuments({ business: businessId });
   for (let i = 0; i < 40; i += 1) {
@@ -63,7 +101,10 @@ export async function claimUniqueItemSku(businessId, preferred, options = {}) {
   const { excludeId, excludePurchaseId, onConflict = 'reject' } = options;
   const exclude = { excludeId, excludePurchaseId };
   const requested = normalizeSku(preferred);
-  if (!requested) return generateFreshSku(businessId, exclude);
+  if (!requested) {
+    if (options.category) return generateCategorySku(businessId, options.category, exclude);
+    return generateFreshSku(businessId, exclude);
+  }
 
   const conflict = await findItemBySku(businessId, requested, exclude);
   if (!conflict) return requested;

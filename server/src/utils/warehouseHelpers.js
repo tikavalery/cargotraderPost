@@ -301,14 +301,19 @@ export function formatWarehouseCard(warehouse, stats, staffList = []) {
   };
 }
 
-export function formatStockItem(doc) {
+export function formatStockItem(doc, { nameFrom } = {}) {
   const o = doc.toObject ? doc.toObject() : doc;
   const meta = categoryMeta(o.category);
   const mongoId = o._id != null ? String(o._id) : '';
+  const snapshot = nameFrom === 'store'
+    ? o.storeNameSnapshot
+    : nameFrom === 'shipment'
+      ? o.shipmentNameSnapshot
+      : '';
   return {
     id: o.itemId || mongoId,
     _id: mongoId,
-    name: o.name,
+    name: String(snapshot || '').trim() || o.name,
     sku: o.sku,
     category: o.category,
     group: o.group || '',

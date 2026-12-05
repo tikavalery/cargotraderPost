@@ -2,7 +2,8 @@ import { categoryMeta, categoryPrefix, normalizeCategory, syncItemPricing } from
 import Item from '../models/Item.js';
 import Bale from '../models/Bale.js';
 import { locationLabelForStore } from './posHelpers.js';
-import { claimUniqueItemSku, skuEqualsFilter } from './uniqueItemSku.js';
+import { generateCategorySku, normalizeSku, skuEqualsFilter } from './uniqueItemSku.js';
+import { stampNameSnapshots } from './nameSnapshots.js';
 
 export function baleItemQty(bi) {
   const q = parseInt(bi?.qty, 10);
@@ -184,16 +185,28 @@ export async function unpackBaleToStore({ businessId, bale, store, userId, sessi
     const unitVal = line.targetPrice || line.priceXaf || 0;
     const unitCost = line.purchasePrice || 0;
     const shelfSku = shelfSkuForBaleLine(fullBale, line);
-
-    const findQ = Item.findOne({
+    const linkedSku = normalizeSku(line.sku);
+    const looseFilter = {
       business: businessId,
-      sku: skuEqualsFilter(shelfSku),
       status: { $ne: 'Sold' },
       $or: [{ bale: null }, { bale: { $exists: false } }]
-    });
-    let stock = session ? await findQ.session(session) : await findQ;
+    };
+    const findLoose = (sku) => {
+      const q = Item.findOne({ ...looseFilter, sku: skuEqualsFilter(sku) });
+      return session ? q.session(session) : q;
+    };
+    let stock = linkedSku ? await findLoose(linkedSku) : null;
+    if (!stock && shelfSku && normalizeSku(shelfSku) !== linkedSku) {
+      stock = await findLoose(shelfSku);
+    }
 
     if (stock) {
+      const previous = {
+        name: stock.name,
+        storeId: stock.storeId,
+        status: stock.status,
+        shipment: stock.shipment
+      };
       stock.qty += moveQty;
       stock.targetPrice = unitVal || stock.targetPrice;
       stock.purchasePrice = unitCost || stock.purchasePrice;
@@ -201,20 +214,22 @@ export async function unpackBaleToStore({ businessId, bale, store, userId, sessi
       stock.status = 'In Store';
       stock.storeId = storeId;
       stock.warehouse = undefined;
-      stock.name = line.name || stock.name;
       stock.category = line.category || stock.category;
       if (line.icon) stock.icon = line.icon;
       if (line.color) stock.color = line.color;
       if (line.photos?.length) stock.photos = line.photos;
+      stampNameSnapshots(stock, previous);
       syncItemPricing(stock);
       await stock.save({ session });
+      line.sku = stock.sku;
     } else {
       const meta = categoryMeta(line.category);
-      const itemData = {
+      const sku = await generateCategorySku(businessId, line.category);
+      const itemData = stampNameSnapshots({
         business: businessId,
         itemId: await nextShelfItemId(businessId, session),
         name: line.name,
-        sku: await claimUniqueItemSku(businessId, shelfSku, { onConflict: 'suffix' }),
+        sku,
         category: line.category,
         qty: moveQty,
         reorder: 5,
@@ -227,11 +242,12 @@ export async function unpackBaleToStore({ businessId, bale, store, userId, sessi
         color: line.color || meta.color,
         photos: line.photos || [],
         createdBy: userId
-      };
+      }, null);
       syncItemPricing(itemData);
       const createOpts = session ? { session } : {};
       const [doc] = await Item.create([itemData], createOpts);
       stock = doc;
+      line.sku = sku;
     }
 
     created.push(stock);

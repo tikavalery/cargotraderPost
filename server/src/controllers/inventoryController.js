@@ -44,7 +44,8 @@ import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 import { canViewCost } from '../utils/costRedaction.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
-import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
+import { generateCategorySku, normalizeSku } from '../utils/uniqueItemSku.js';
+import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 
@@ -723,11 +724,11 @@ export const getLooseOne = asyncHandler(async (req, res) => {
 export const createLoose = asyncHandler(async (req, res) => {
   await enforceInventoryItemLimit(req.businessId, Item);
   const body = { ...req.body, business: req.businessId, createdBy: req.userDoc._id };
-  const typedSku = normalizeSku(body.sku);
-  body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
-    onConflict: typedSku ? 'reject' : 'suffix'
-  });
+  delete body.sku;
+  delete body.storeNameSnapshot;
+  delete body.shipmentNameSnapshot;
   body.category = normalizeCategory(body.category, 'Clothes');
+  body.sku = await generateCategorySku(req.businessId, body.category);
   if (!body.itemId) body.itemId = await nextItemId(req.businessId);
   if (!body.status) body.status = 'Stored';
   if (!body.purchaseDate) body.purchaseDate = new Date().toISOString().slice(0, 10);
@@ -745,6 +746,7 @@ export const createLoose = asyncHandler(async (req, res) => {
   if (body.photos) {
     body.photos = await ensureCloudPhotos(body.photos, { businessId: req.businessId });
   }
+  stampNameSnapshots(body, null);
   const doc = await Item.saveNew(body);
   if (doc.group) await rememberInventoryGroup(req.businessId, doc.group);
   if ((Number(doc.purchasePrice) || 0) > 0 || (Number(doc.purchaseValue) || 0) > 0) {
@@ -770,14 +772,9 @@ export const updateLoose = asyncHandler(async (req, res) => {
   if (body.photos) {
     body.photos = await ensureCloudPhotos(body.photos, { businessId: req.businessId });
   }
-  if ('sku' in body) {
-    const typedSku = normalizeSku(body.sku);
-    if (!typedSku) throw new ApiError(400, 'SKU is required');
-    body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
-      excludeId: existing._id,
-      onConflict: 'reject'
-    });
-  }
+  delete body.sku;
+  delete body.storeNameSnapshot;
+  delete body.shipmentNameSnapshot;
   if ('category' in body) body.category = normalizeCategory(body.category, existing.category || 'Clothes');
   if ('group' in body) body.group = normalizeGroup(body.group);
   if (body.group) await rememberInventoryGroup(req.businessId, body.group);
@@ -803,9 +800,11 @@ export const updateLoose = asyncHandler(async (req, res) => {
   if (isWarehouseWorkerRole(req.businessRole)) {
     await assertWorkerItemAccess(req, { ...existing.toObject(), ...body });
   }
+  stampNameSnapshots(body, existing.toObject());
 
   const fields = [
-    'name', 'sku', 'category', 'group', 'reorder', 'location',
+    'name', 'category', 'group', 'reorder', 'location',
+    'storeNameSnapshot', 'shipmentNameSnapshot',
     'targetPrice', 'value', 'priceXaf',
     'supplierId', 'purchaseDate', 'notes', 'photos', 'icon', 'color',
     'storeId', 'warehouse', 'shipment', 'status'
@@ -896,15 +895,9 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
   // Purchase cost stays on Purchases → Finance; never bulk-edit from inventory.
   delete updates.purchasePrice;
   delete updates.purchaseValue;
-  if ('sku' in updates) {
-    if (ids.length !== 1) throw new ApiError(400, 'Each item needs its own SKU');
-    const typedSku = normalizeSku(updates.sku);
-    if (!typedSku) throw new ApiError(400, 'SKU is required');
-    updates.sku = await claimUniqueItemSku(req.businessId, typedSku, {
-      excludeId: ids[0],
-      onConflict: 'reject'
-    });
-  }
+  delete updates.sku;
+  delete updates.storeNameSnapshot;
+  delete updates.shipmentNameSnapshot;
   if ('category' in updates) updates.category = normalizeCategory(updates.category, 'Clothes');
   if ('group' in updates) updates.group = normalizeGroup(updates.group);
   if (updates.category) applyCategoryDefaults(updates);
@@ -932,9 +925,11 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
     if (isWarehouseWorkerRole(req.businessRole)) {
       await assertWorkerItemAccess(req, { ...existing.toObject(), ...body });
     }
+    stampNameSnapshots(body, existing.toObject());
 
     const fields = [
-      'name', 'sku', 'category', 'group', 'reorder', 'location',
+      'name', 'category', 'group', 'reorder', 'location',
+      'storeNameSnapshot', 'shipmentNameSnapshot',
       'targetPrice', 'value', 'priceXaf',
       'supplierId', 'purchaseDate', 'notes', 'photos', 'icon', 'color',
       'storeId', 'warehouse', 'shipment', 'status'
@@ -1211,7 +1206,12 @@ export const itemCtrl = createResourceController(Item, {
   beforeCreate: async (data, req) => {
     await enforceInventoryItemLimit(req.businessId, Item);
     data.createdBy = req.userDoc._id;
+    delete data.sku;
+    delete data.storeNameSnapshot;
+    delete data.shipmentNameSnapshot;
     applyCategoryDefaults(data);
+    data.sku = await generateCategorySku(req.businessId, data.category || 'Clothes');
+    stampNameSnapshots(data, null);
     syncItemPricing(data);
   }
 });

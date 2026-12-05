@@ -15,7 +15,8 @@ import {
 } from './inventoryLocationHelpers.js';
 import { logInventoryActivity } from './inventoryActivityLog.js';
 import Shipment from '../models/Shipment.js';
-import { claimUniqueItemSku, normalizeSku } from './uniqueItemSku.js';
+import { generateCategorySku, normalizeSku } from './uniqueItemSku.js';
+import { stampNameSnapshots } from './nameSnapshots.js';
 import { purchaseExpenseDate } from './financeHelpers.js';
 
 const SHIP_LOCATIONS = new Set(['On Transit', 'Douala Port']);
@@ -101,13 +102,16 @@ export async function nextInventoryItemId(businessId) {
   return `ITM-${String(count + 1).padStart(3, '0')}`;
 }
 
-async function resolveInventorySku(businessId, purchase) {
-  const typed = normalizeSku(purchase.sku);
-  const preferred = typed || autoSku(purchase.category, purchase.purchaseId, '');
-  return claimUniqueItemSku(businessId, preferred, {
-    excludePurchaseId: purchase.purchaseId,
-    onConflict: 'suffix'
+async function resolveInventorySku(businessId, purchase, existingItem) {
+  const locked = normalizeSku(existingItem?.sku) || normalizeSku(purchase.sku);
+  const sku = locked || await generateCategorySku(businessId, purchase.category, {
+    excludePurchaseId: purchase.purchaseId
   });
+  if (normalizeSku(purchase.sku) !== sku && typeof purchase.save === 'function') {
+    purchase.sku = sku;
+    await purchase.save();
+  }
+  return sku;
 }
 
 async function resolveInventoryItemId(businessId, purchase, existingItem) {
@@ -440,7 +444,7 @@ export async function syncPurchaseToInventory(
   }
 
   const [sku, itemId] = await Promise.all([
-    resolveInventorySku(businessId, purchase),
+    resolveInventorySku(businessId, purchase, existingItem),
     resolveInventoryItemId(businessId, purchase, existingItem)
   ]);
   if (normalizeSku(purchase.sku) !== sku && typeof purchase.save === 'function') {
@@ -456,7 +460,6 @@ export async function syncPurchaseToInventory(
     business: businessId,
     itemId,
     purchaseId,
-    name: purchase.itemName,
     sku,
     category: purchase.category,
     group: normalizeGroup(purchase.group),
@@ -478,6 +481,10 @@ export async function syncPurchaseToInventory(
     bale: null,
     storeId: ''
   });
+  // The purchase keeps the name from when it was recorded. A later product
+  // rename stays on the item, and editing the purchase does not rename the product.
+  if (existingItem) delete itemData.name;
+  else itemData.name = purchase.itemName;
 
   // Align warehouse / store / status from location (store purchases → In Store + storeId).
   itemData = await syncItemPlacementFromLocation(businessId, itemData, {
@@ -517,6 +524,8 @@ export async function syncPurchaseToInventory(
       else delete itemData.shipment;
     }
   }
+
+  stampNameSnapshots(itemData, existingItem?.toObject?.() || existingItem || null);
 
   const saved = await Item.findOneAndUpdate(
     { business: businessId, purchaseId },
@@ -625,6 +634,11 @@ export async function applyRestockToInventory(purchase, previousQuantity = 0, { 
   }
 
   item.qty = onHand + delta;
+  const lockedSku = normalizeSku(item.sku);
+  if (lockedSku && normalizeSku(purchase.sku) !== lockedSku && typeof purchase.save === 'function') {
+    purchase.sku = lockedSku;
+    await purchase.save();
+  }
   // Keep the existing unit purchase price — restock only adjusts quantity.
   // Changing cost/pricing for an SKU should be done via a new purchase.
   item.purchaseValue = (Number(item.purchasePrice) || 0) * item.qty;

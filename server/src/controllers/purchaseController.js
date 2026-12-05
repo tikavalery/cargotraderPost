@@ -4,7 +4,6 @@ import Item from '../models/Item.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
 import {
-  autoSku,
   computeStockStatus,
   formatPurchaseDoc,
   nextPurchaseId,
@@ -38,6 +37,7 @@ import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/finan
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 import { parsePurchaseDateBound, purchaseOrderBy } from '../utils/purchaseList.js';
 import { samePlace, sortSupplierRows, supplierMatchesSearch } from '../utils/supplierList.js';
+import { generateCategorySku, normalizeSku } from '../utils/uniqueItemSku.js';
 
 function purchaseFilter(businessId, id) {
   const clauses = [{ purchaseId: id }];
@@ -182,7 +182,7 @@ export const createPurchase = asyncHandler(async (req, res) => {
   const normalized = normalizePurchaseBody(req.body);
   const { supplierRef, ...fields } = normalized;
   const purchaseId = await nextPurchaseId(req.businessId);
-  fields.sku = autoSku(fields.category, purchaseId, fields.sku);
+  fields.sku = await generateCategorySku(req.businessId, fields.category);
   if (fields.photos?.length) {
     fields.photos = await ensureCloudPhotos(fields.photos, { businessId: req.businessId });
   }
@@ -236,11 +236,12 @@ export const updatePurchase = asyncHandler(async (req, res) => {
 
   const normalized = normalizePurchaseBody(body, existing);
   const { supplierRef, ...fields } = normalized;
-  fields.sku = autoSku(
-    fields.category || existing.category,
-    existing.purchaseId,
-    fields.sku || existing.sku
-  );
+  fields.sku = normalizeSku(existing.sku);
+  if (!fields.sku) {
+    fields.sku = await generateCategorySku(req.businessId, fields.category || existing.category, {
+      excludePurchaseId: existing.purchaseId
+    });
+  }
 
   const supplier = await resolveSupplier(
     req.businessId,
@@ -799,7 +800,7 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
       validateSavedPurchase(fields, supplier);
 
       const purchaseId = await nextPurchaseId(req.businessId);
-      fields.sku = autoSku(fields.category, purchaseId, fields.sku);
+      fields.sku = await generateCategorySku(req.businessId, fields.category);
 
       const doc = await Purchase.create({
         business: req.businessId,

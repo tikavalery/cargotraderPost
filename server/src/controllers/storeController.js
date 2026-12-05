@@ -107,8 +107,8 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
   if (!wantsPage) {
     return res.json({
       ok: true,
-      data: items.map(formatStockItem),
-      items: items.map(formatStockItem),
+      data: items.map((row) => formatStockItem(row, { nameFrom: 'store' })),
+      items: items.map((row) => formatStockItem(row, { nameFrom: 'store' })),
       summary,
       groups,
       store: card
@@ -119,7 +119,7 @@ export const getStoreInventory = asyncHandler(async (req, res) => {
   const pages = Math.max(1, Math.ceil(total / limit));
   const safePage = Math.min(page, pages);
   const start = (safePage - 1) * limit;
-  const pageItems = items.slice(start, start + limit).map(formatStockItem);
+  const pageItems = items.slice(start, start + limit).map((row) => formatStockItem(row, { nameFrom: 'store' }));
 
   res.json({
     ok: true,

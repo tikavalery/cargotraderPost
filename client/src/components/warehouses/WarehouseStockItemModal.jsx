@@ -86,6 +86,7 @@ export default function WarehouseStockItemModal({
               group: form.group.trim() || null,
               targetPrice: toXaf(form.targetPrice, currency)
             };
+            delete payload.sku;
             // Qty and purchase cost must not change via stock edit — use proper flows.
             if (isEdit) {
               delete payload.qty;
@@ -104,9 +105,15 @@ export default function WarehouseStockItemModal({
             <div className="form-grid-2">
               <div>
                 <label className="form-label">SKU</label>
-                <input className="form-input" value={form.sku} onChange={set('sku')} placeholder={t('Leave blank to auto-generate a unique SKU')} />
+                <input
+                  className="form-input"
+                  value={isEdit ? (form.sku || '') : ''}
+                  placeholder={t('Assigned automatically')}
+                  readOnly
+                  disabled
+                />
                 <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
-                  {t('Each item needs a unique SKU.')}
+                  {t('SKU is assigned automatically and cannot be changed.')}
                 </p>
               </div>
               <div>

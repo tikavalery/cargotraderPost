@@ -3,6 +3,7 @@ import PosTransaction from '../models/PosTransaction.js';
 import Store from '../models/Store.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { currentItemRetailValue } from '../constants/inventory.js';
+import { freezeContextNames } from './nameSnapshots.js';
 import { compareInventoryItems } from './inventorySort.js';
 
 export const STORE_LOCATION_MAP = {
@@ -141,16 +142,24 @@ async function reconcileStoreShelfItems(businessId) {
     qty: { $gt: 0 },
     $or: [{ storeId: { $exists: false } }, { storeId: null }, { storeId: '' }]
   })
-    .select('_id location')
+    .select('_id location name storeNameSnapshot')
     .limit(200)
     .lean();
 
   for (const item of orphans) {
     const store = stores.find((s) => matchesStoreLocation(item.location, s.storeId, s));
     if (store) {
+      const snapshot = String(item.storeNameSnapshot || '').trim() || String(item.name || '').trim();
       await Item.updateOne(
         { _id: item._id },
-        { $set: { storeId: store.storeId, status: 'In Store' }, $unset: { warehouse: '' } }
+        {
+          $set: {
+            storeId: store.storeId,
+            status: 'In Store',
+            ...(snapshot ? { storeNameSnapshot: snapshot } : {})
+          },
+          $unset: { warehouse: '' }
+        }
       );
     }
   }
@@ -285,6 +294,7 @@ export async function getStoreInventoryItems(
   }
 
   let items = [...byId.values()];
+  await freezeContextNames(items, 'storeNameSnapshot');
 
   const groups = [
     ...new Set(items.map((item) => String(item.group || '').trim()).filter(Boolean))
@@ -307,12 +317,17 @@ export async function getStoreInventoryItems(
     items = items.filter(
       (i) =>
         i.name?.toLowerCase().includes(q) ||
+        String(i.storeNameSnapshot || '').toLowerCase().includes(q) ||
         i.sku?.toLowerCase().includes(q) ||
         i.itemId?.toLowerCase().includes(q) ||
         String(i.group || '').toLowerCase().includes(q)
     );
   }
 
+  items = items.map((item) => {
+    const snapshot = String(item.storeNameSnapshot || '').trim();
+    return snapshot ? { ...item, name: snapshot } : item;
+  });
   items.sort((a, b) => compareInventoryItems(a, b, sort));
 
   const summary = items.reduce(

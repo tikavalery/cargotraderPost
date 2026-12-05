@@ -120,7 +120,6 @@ export default function NewPurchasePage() {
     const payload = {
       status,
       itemName: form.itemName.trim(),
-      sku: form.sku.trim(),
       category: form.category,
       group: form.group.trim() || null,
       location: form.location,

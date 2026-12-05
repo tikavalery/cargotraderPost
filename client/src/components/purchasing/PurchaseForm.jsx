@@ -66,10 +66,14 @@ export default function PurchaseForm({
               <label className="form-label">SKU</label>
               <input
                 className="form-input"
-                placeholder={t('Leave blank to auto-generate a unique SKU')}
-                value={form.sku}
-                onChange={set('sku')}
+                value={editing ? (form.sku || '') : ''}
+                placeholder={t('Assigned automatically')}
+                readOnly
+                disabled
               />
+              <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
+                {t('SKU is assigned automatically and cannot be changed.')}
+              </p>
             </div>
             <div className="form-group">
               <label className="form-label">Category</label>

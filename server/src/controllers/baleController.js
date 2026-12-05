@@ -18,7 +18,8 @@ import {
   recalcBale,
   returnedBaleItems
 } from '../utils/baleHelpers.js';
-import { claimUniqueItemSku, skuEqualsFilter } from '../utils/uniqueItemSku.js';
+import { generateCategorySku, normalizeSku, skuEqualsFilter } from '../utils/uniqueItemSku.js';
+import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { attachWarehouseFromLocation } from '../utils/warehouseHelpers.js';
@@ -197,16 +198,19 @@ export const removeBaleItemToStock = asyncHandler(async (req, res) => {
     const moveQty = Math.min(qty, currentQty);
     const unitVal = line.targetPrice || line.priceXaf || 0;
     const unitCost = line.purchasePrice || 0;
-    const sku = baleItemStockSku(line) || `${bale.sku}-${line.id}`;
-
-    let stock = await Item.findOne({
+    const legacySku = baleItemStockSku(line) || `${bale.sku}-${line.id}`;
+    const linkedSku = normalizeSku(line.sku);
+    const loose = {
       business: req.businessId,
-      sku: skuEqualsFilter(sku),
-      name: line.name,
-      category: line.category,
       status: { $ne: 'Sold' },
       $or: [{ bale: null }, { bale: { $exists: false } }]
-    }).session(session);
+    };
+    let stock = linkedSku
+      ? await Item.findOne({ ...loose, sku: skuEqualsFilter(linkedSku) }).session(session)
+      : null;
+    if (!stock && legacySku && normalizeSku(legacySku) !== linkedSku) {
+      stock = await Item.findOne({ ...loose, sku: skuEqualsFilter(legacySku) }).session(session);
+    }
 
     if (stock) {
       stock.qty += moveQty;
@@ -214,11 +218,13 @@ export const removeBaleItemToStock = asyncHandler(async (req, res) => {
       stock.purchasePrice = unitCost;
       syncItemPricing(stock);
       await stock.save({ session });
+      line.sku = stock.sku;
     } else {
+      const sku = await generateCategorySku(req.businessId, line.category);
       const itemData = {
         business: req.businessId,
         name: line.name,
-        sku: await claimUniqueItemSku(req.businessId, sku, { onConflict: 'suffix' }),
+        sku,
         category: line.category,
         qty: moveQty,
         reorder: 5,
@@ -231,6 +237,7 @@ export const removeBaleItemToStock = asyncHandler(async (req, res) => {
         photos: line.photos || [],
         createdBy: req.userDoc._id
       };
+      line.sku = sku;
       syncItemPricing(itemData);
       const meta = categoryMeta(itemData.category);
       itemData.icon = line.icon || meta.icon;
@@ -278,23 +285,34 @@ export const bulkRemoveBaleItemsToStock = asyncHandler(async (req, res) => {
       const moveQty = 1;
       const unitVal = line.targetPrice || line.priceXaf || 0;
       const unitCost = line.purchasePrice || 0;
-      const sku = baleItemStockSku(line) || `${bale.sku}-${line.id}`;
-      let stock = await Item.findOne({
-        business: req.businessId,
-        sku: skuEqualsFilter(sku),
-        name: line.name,
-        status: { $ne: 'Sold' }
-      }).session(session);
+      const legacySku = baleItemStockSku(line) || `${bale.sku}-${line.id}`;
+      const linkedSku = normalizeSku(line.sku);
+      let stock = linkedSku
+        ? await Item.findOne({
+            business: req.businessId,
+            sku: skuEqualsFilter(linkedSku),
+            status: { $ne: 'Sold' }
+          }).session(session)
+        : null;
+      if (!stock && legacySku && normalizeSku(legacySku) !== linkedSku) {
+        stock = await Item.findOne({
+          business: req.businessId,
+          sku: skuEqualsFilter(legacySku),
+          status: { $ne: 'Sold' }
+        }).session(session);
+      }
       if (stock) {
         stock.qty += moveQty;
         syncItemPricing(stock);
         await stock.save({ session });
+        line.sku = stock.sku;
       } else {
         const meta = categoryMeta(line.category);
-        const itemData = {
+        const sku = await generateCategorySku(req.businessId, line.category);
+        const itemData = stampNameSnapshots({
           business: req.businessId,
           name: line.name,
-          sku: await claimUniqueItemSku(req.businessId, sku, { onConflict: 'suffix' }),
+          sku,
           category: line.category,
           qty: moveQty,
           location: bale.location,
@@ -304,7 +322,8 @@ export const bulkRemoveBaleItemsToStock = asyncHandler(async (req, res) => {
           icon: line.icon || meta.icon,
           color: line.color || meta.color,
           createdBy: req.userDoc._id
-        };
+        }, null);
+        line.sku = sku;
         syncItemPricing(itemData);
         await Item.create([itemData], { session });
       }

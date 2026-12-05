@@ -89,6 +89,8 @@ model Item {
   itemId               String   @default("")
   sku                  String
   name                 String
+  storeNameSnapshot    String   @default("")
+  shipmentNameSnapshot String   @default("")
   category             String   @default("Clothes")
   group                String?
   qty                  Float    @default(0)

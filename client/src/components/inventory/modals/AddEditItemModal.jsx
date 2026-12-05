@@ -108,6 +108,7 @@ export default function AddEditItemModal({
         // Convert display currency → XAF so dashboard / finance totals stay consistent.
         targetPrice: toXaf(Number(form.targetPrice) || 0, currency)
       };
+      delete payload.sku;
       if (mode === 'edit') {
         delete payload.qty;
         delete payload.purchaseValue;
@@ -156,9 +157,15 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group">
             <label className="form-label">SKU</label>
-            <input className="form-input" value={form.sku} onChange={set('sku')} placeholder={t('Leave blank to auto-generate a unique SKU')} />
+            <input
+              className="form-input"
+              value={isEdit ? (form.sku || '') : ''}
+              placeholder={t('Assigned automatically')}
+              readOnly
+              disabled
+            />
             <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
-              {t('Each item needs a unique SKU.')}
+              {t('SKU is assigned automatically and cannot be changed.')}
             </p>
           </div>
           <div className="form-group">

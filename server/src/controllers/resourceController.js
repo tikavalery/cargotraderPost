@@ -1,5 +1,6 @@
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
+import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 
 /**
  * Generic CRUD controller factory for business-scoped resources
@@ -51,9 +52,18 @@ export function createResourceController(Model, options = {}) {
     }),
 
     update: asyncHandler(async (req, res) => {
+      const body = { ...req.body };
+      if (Model.modelName === 'Item') {
+        delete body.sku;
+        delete body.storeNameSnapshot;
+        delete body.shipmentNameSnapshot;
+        const existing = await Model.findOne({ _id: req.params.id, [businessField]: req.businessId });
+        if (!existing) throw new ApiError(404, 'Not found');
+        stampNameSnapshots(body, existing.toObject ? existing.toObject() : existing);
+      }
       const doc = await Model.findOneAndUpdate(
         { _id: req.params.id, [businessField]: req.businessId },
-        req.body,
+        body,
         { new: true, runValidators: true }
       );
       if (!doc) throw new ApiError(404, 'Not found');

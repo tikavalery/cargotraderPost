@@ -33,7 +33,8 @@ import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore }
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
-import { claimUniqueItemSku, normalizeSku } from '../utils/uniqueItemSku.js';
+import { generateCategorySku } from '../utils/uniqueItemSku.js';
+import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
@@ -272,17 +273,15 @@ export const addStock = asyncHandler(async (req, res) => {
   const purchasePrice = Number(req.body.purchasePrice) || 0;
   const targetPrice = Number(req.body.targetPrice) || 0;
   const photos = await ensureCloudPhotos(req.body.photos || [], { businessId: req.businessId });
-  const typedSku = normalizeSku(req.body.sku);
-  const sku = await claimUniqueItemSku(req.businessId, typedSku, {
-    onConflict: typedSku ? 'reject' : 'suffix'
-  });
-  const doc = await Item.saveNew({
+  const category = normalizeCategory(req.body.category, 'Clothes');
+  const sku = await generateCategorySku(req.businessId, category);
+  const doc = await Item.saveNew(stampNameSnapshots({
     business: req.businessId,
     warehouse: wh._id,
     location: req.body.location || wh.name,
     name: req.body.name,
     sku,
-    category: normalizeCategory(req.body.category, 'Clothes'),
+    category,
     qty,
     reorder: Number(req.body.reorder) || 5,
     purchasePrice,
@@ -296,7 +295,7 @@ export const addStock = asyncHandler(async (req, res) => {
     notes: req.body.notes || '',
     group: normalizeStockGroup(req.body.group),
     createdBy: req.userDoc._id
-  });
+  }, null));
   if (doc.group) await rememberStockGroup(req.businessId, doc.group);
   if (purchasePrice > 0) invalidateFinanceSync(req.businessId);
   res.status(201).json({ ok: true, data: formatStockItem(doc) });
@@ -330,20 +329,16 @@ export const updateStock = asyncHandler(async (req, res) => {
   if (body.photos) {
     body.photos = await ensureCloudPhotos(body.photos, { businessId: req.businessId });
   }
-  if ('sku' in body) {
-    const typedSku = normalizeSku(body.sku);
-    if (!typedSku) throw new ApiError(400, 'SKU is required');
-    body.sku = await claimUniqueItemSku(req.businessId, typedSku, {
-      excludeId: existing._id,
-      onConflict: 'reject'
-    });
-  }
+  delete body.sku;
+  delete body.storeNameSnapshot;
+  delete body.shipmentNameSnapshot;
   if ('category' in body) body.category = normalizeCategory(body.category, existing.category || 'Clothes');
   if ('group' in body) {
     body.group = normalizeStockGroup(body.group);
     if (body.group) await rememberStockGroup(req.businessId, body.group);
   }
 
+  stampNameSnapshots(body, existing.toObject());
   Object.assign(existing, body);
   await existing.save();
 
