@@ -79,18 +79,16 @@ export default function PurchaseForm({
             </div>
             <div className="form-group">
               <label className="form-label">Group / Bale (optional)</label>
-              <input
-                className="form-input"
-                list="purchase-group-suggestions"
-                placeholder="e.g. Bale-001, Summer Clothes"
-                value={form.group || ''}
-                onChange={set('group')}
-              />
-              <datalist id="purchase-group-suggestions">
-                {itemGroups.map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
+              <select className="form-select" value={String(form.group || '').trim()} onChange={set('group')}>
+                <option value="">{t('None')}</option>
+                {[...new Set(
+                  [...itemGroups, form.group].map((name) => String(name || '').trim()).filter(Boolean)
+                )]
+                  .sort((a, b) => a.localeCompare(b))
+                  .map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+              </select>
             </div>
             <div className="form-group">
               <label className="form-label">Condition / Grade</label>
