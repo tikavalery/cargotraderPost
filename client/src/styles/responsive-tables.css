@@ -337,4 +337,29 @@
     border: 1.5px solid var(--border, #d8dee8);
     box-shadow: 0 1px 4px rgba(15, 25, 40, 0.05);
   }
+
+  /* Finance record cards: keep the select box on the left, not centered */
+  .at-responsive-table tbody td.fin-check-col {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 10px;
+  }
+
+  .at-responsive-table tbody td.fin-check-col::before {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: none;
+    padding-top: 0;
+  }
+
+  .at-responsive-table tbody td.fin-check-col input[type="checkbox"] {
+    order: -1;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: 0 0 auto;
+    align-self: center;
+  }
 }

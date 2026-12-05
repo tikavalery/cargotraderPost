@@ -11,6 +11,7 @@ import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
+import FinanceSortSelect, { SortableTh } from '../../components/finance/FinanceSortSelect';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -49,45 +50,6 @@ function formatExpenseDate(value) {
   } catch {
     return '—';
   }
-}
-
-function expenseSortValue(row, field) {
-  switch (field) {
-    case 'date': {
-      const ts = row.date ? new Date(row.date).getTime() : 0;
-      return Number.isFinite(ts) ? ts : 0;
-    }
-    case 'amount':
-      return Number(row.amountXaf) || Number(row.amount) || 0;
-    case 'category':
-      return String(row.category || '').toLowerCase();
-    case 'description':
-      return String(row.description || '').toLowerCase();
-    case 'related':
-      return String(row.relatedTo || row.reference || row.shipmentId || '').toLowerCase();
-    case 'status':
-      return row.auto ? 1 : 0;
-    case 'source':
-      return String(row.locationLabel || row.source || '').toLowerCase();
-    default:
-      return '';
-  }
-}
-
-function sortExpenseRows(rows, sortValue) {
-  const opt = EXPENSE_SORT_OPTIONS.find((o) => o.value === sortValue) || EXPENSE_SORT_OPTIONS[0];
-  const mult = opt.dir === 'asc' ? 1 : -1;
-  return [...rows].sort((a, b) => {
-    const av = expenseSortValue(a, opt.field);
-    const bv = expenseSortValue(b, opt.field);
-    if (typeof av === 'number' && typeof bv === 'number') {
-      if (av === bv) return String(a.id).localeCompare(String(b.id));
-      return (av - bv) * mult;
-    }
-    const cmp = String(av).localeCompare(String(bv), undefined, { sensitivity: 'base' });
-    if (cmp === 0) return String(a.id).localeCompare(String(b.id));
-    return cmp * mult;
-  });
 }
 
 export default function ExpensesPage() {
@@ -148,43 +110,6 @@ export default function ExpensesPage() {
   );
 }
 
-function SortableTh({ label, field, sortValue, onSort }) {
-  const t = useT();
-  const active = sortValue.startsWith(`${field}-`);
-  const dir = sortValue.endsWith('-asc') ? 'asc' : 'desc';
-  const next =
-    field === 'date' || field === 'amount' || field === 'status'
-      ? active && dir === 'desc'
-        ? `${field}-asc`
-        : `${field}-desc`
-      : active && dir === 'asc'
-        ? `${field}-desc`
-        : `${field}-asc`;
-
-  return (
-    <th className={`fin-sortable-th${active ? ' is-active' : ''}`}>
-      <button
-        type="button"
-        className="fin-sortable-btn"
-        onClick={() => onSort(next)}
-        aria-label={t('Sort by {field}', { field: label })}
-      >
-        <span>{label}</span>
-        <i
-          className={`fas ${
-            active
-              ? dir === 'asc'
-                ? 'fa-sort-up'
-                : 'fa-sort-down'
-              : 'fa-sort'
-          }`}
-          aria-hidden
-        />
-      </button>
-    </th>
-  );
-}
-
 function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const t = useT();
   const sourceLabel = useFinanceSourceLabel();
@@ -202,14 +127,14 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
-  const rows = useMemo(() => {
-    const mapped = (list.data || []).map((r) => ({
+  const rows = useMemo(
+    () => (list.data || []).map((r) => ({
       ...r,
       selectId: r.id,
       locationLabel: sourceLabel(r.locationKey)
-    }));
-    return sortExpenseRows(mapped, sortValue);
-  }, [list.data, sortValue, sourceLabel]);
+    })),
+    [list.data, sourceLabel]
+  );
   const selection = usePurchaseSelection(rows);
   const pagination = list.pagination || { page: 1, pageSize, total: rows.length, pages: 1 };
 
@@ -224,13 +149,13 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
 
   useEffect(() => {
     setPage(1);
-  }, [query, tick]);
+  }, [query, tick, sortValue]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError('');
-    financeApi.expensesOverview({ ...query, page, pageSize })
+    financeApi.expensesOverview({ ...query, page, pageSize, sort: sortValue })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -253,7 +178,7 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [query, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, sortValue, showToast]);
 
   const handleEdit = (row) => {
     if (!canModifyFinanceEntry(row)) {
@@ -412,21 +337,12 @@ function ExpensesBody({ query, tick, refresh, rowsRef }) {
         <div className="fin-card-header">
           <div className="fin-card-title">{t('Recent Expenses')}</div>
           <div className="fin-card-header-actions">
-            <label className="fin-sort-control">
-              <span className="fin-sort-label">{t('Sort by')}</span>
-              <select
-                className="fin-filter-select fin-sort-select"
-                value={sortValue}
-                onChange={(e) => setSortValue(e.target.value)}
-                aria-label={t('Sort expenses')}
-              >
-                {EXPENSE_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {t(opt.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <FinanceSortSelect
+              value={sortValue}
+              onChange={setSortValue}
+              options={EXPENSE_SORT_OPTIONS}
+              label="Sort expenses"
+            />
             <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
               <i className="fas fa-file-excel" /> {t('Export All Expenses')}
             </button>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import FinanceLayout from '../../components/finance/FinanceLayout';
 import FinanceScopeBar from '../../components/finance/FinanceScopeBar';
 import ProfitLossKpiCard from '../../components/finance/ProfitLossKpiCard';
@@ -12,6 +12,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
+import FinanceSortSelect from '../../components/finance/FinanceSortSelect';
 import { emptyProfitLossData, normalizeProfitLossData } from '../../utils/normalizeProfitLoss';
 import {
   copyProfitLossSummary,
@@ -35,6 +36,44 @@ function formatDisplayDate(iso) {
   if (!iso) return '—';
   const d = new Date(`${iso}T12:00:00`);
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+const PL_SORT_OPTIONS = [
+  { value: 'statement', label: 'Statement order' },
+  { value: 'amount-desc', label: 'Amount (high to low)' },
+  { value: 'amount-asc', label: 'Amount (low to high)' },
+  { value: 'name-asc', label: 'Line (A–Z)' },
+  { value: 'name-desc', label: 'Line (Z–A)' }
+];
+
+function sortPlStatement(rows, sort) {
+  if (!sort || sort === 'statement') return rows;
+  const out = [];
+  let lines = [];
+  const flush = () => {
+    if (!lines.length) return;
+    const sorted = [...lines].sort((a, b) => {
+      if (sort.startsWith('amount')) {
+        const av = Math.abs(Number(a.amountXaf) || 0);
+        const bv = Math.abs(Number(b.amountXaf) || 0);
+        const mult = sort.endsWith('asc') ? 1 : -1;
+        if (av !== bv) return (av - bv) * mult;
+      }
+      const cmp = String(a.label || '').localeCompare(String(b.label || ''), undefined, { sensitivity: 'base' });
+      return sort.endsWith('desc') ? -cmp : cmp;
+    });
+    out.push(...sorted);
+    lines = [];
+  };
+  for (const row of rows || []) {
+    if (row.type === 'line') lines.push(row);
+    else {
+      flush();
+      out.push(row);
+    }
+  }
+  flush();
+  return out;
 }
 
 function formatRangeLabel(range) {
@@ -238,6 +277,7 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
   const [data, setData] = useState(() => emptyProfitLossData(currency));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [plSort, setPlSort] = useState('statement');
 
   const rangeLabel = formatRangeLabel(range);
 
@@ -289,6 +329,7 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
   }, [query, dataRef, currency]);
 
   const { kpis, statement } = data;
+  const statementRows = useMemo(() => sortPlStatement(statement, plSort), [statement, plSort]);
 
   return (
     <>
@@ -299,6 +340,12 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
             <i className="fas fa-calendar" />
             {rangeLabel}
           </div>
+          <FinanceSortSelect
+            value={plSort}
+            onChange={setPlSort}
+            options={PL_SORT_OPTIONS}
+            label="Sort lines"
+          />
         </div>
         <button
           type="button"
@@ -349,7 +396,7 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
         />
       </div>
 
-      <ProfitLossStatement rows={statement} />
+      <ProfitLossStatement rows={statementRows} />
     </>
   );
 }

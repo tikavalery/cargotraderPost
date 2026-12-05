@@ -67,7 +67,8 @@ export const revenueOverview = asyncHandler(async (req, res) => {
     currency: req.query.currency || 'USD',
     location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
-    pageSize
+    pageSize,
+    sort: req.query.sort || 'date-desc'
   });
   res.json({ ok: true, data });
 });
@@ -311,7 +312,8 @@ export const expensesOverview = asyncHandler(async (req, res) => {
     currency: req.query.currency || 'USD',
     location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
-    pageSize
+    pageSize,
+    sort: req.query.sort || 'date-desc'
   });
   res.json({ ok: true, data });
 });
@@ -506,7 +508,8 @@ export const cashFlow = asyncHandler(async (req, res) => {
     page,
     pageSize,
     tab: req.query.tab || 'all',
-    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : '')
+    location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
+    sort: req.query.sort || 'date-desc'
   });
   res.json({ ok: true, data });
 });

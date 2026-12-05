@@ -11,6 +11,7 @@ import TablePagination from '../../components/common/TablePagination';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
+import FinanceSortSelect, { SortableTh } from '../../components/finance/FinanceSortSelect';
 import { financeApi } from '../../services/financeApi';
 import { useToast } from '../../context/ToastContext';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -21,6 +22,21 @@ import {
   printRevenueReport,
   printSelectedRevenue
 } from '../../utils/revenueExport';
+
+const REVENUE_SORT_OPTIONS = [
+  { value: 'date-desc', label: 'Date (newest first)' },
+  { value: 'date-asc', label: 'Date (oldest first)' },
+  { value: 'amount-desc', label: 'Amount (high to low)' },
+  { value: 'amount-asc', label: 'Amount (low to high)' },
+  { value: 'source-asc', label: 'Source (A–Z)' },
+  { value: 'source-desc', label: 'Source (Z–A)' },
+  { value: 'channel-asc', label: 'Channel (A–Z)' },
+  { value: 'channel-desc', label: 'Channel (Z–A)' },
+  { value: 'reference-asc', label: 'Reference (A–Z)' },
+  { value: 'reference-desc', label: 'Reference (Z–A)' },
+  { value: 'status-asc', label: 'Status (Recorded first)' },
+  { value: 'status-desc', label: 'Status (Synced first)' }
+];
 
 function sourceBadgeClass(source) {
   if (source === 'POS') return 'badge-pos';
@@ -108,6 +124,7 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
   const [editRow, setEditRow] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sortValue, setSortValue] = useState('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -125,16 +142,16 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
   useEffect(() => {
     selection.clearSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset selection when filters change
-  }, [query, tick, page, pageSize]);
+  }, [query, tick, sortValue, page, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, tick]);
+  }, [query, tick, sortValue]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    financeApi.revenueOverview({ ...query, page, pageSize })
+    financeApi.revenueOverview({ ...query, page, pageSize, sort: sortValue })
       .then((res) => {
         if (cancelled) return;
         const payload = res.data?.data;
@@ -145,7 +162,7 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
       .catch(() => { if (!cancelled) showToast('Unable to load revenue'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [query, tick, page, pageSize, showToast]);
+  }, [query, tick, page, pageSize, sortValue, showToast]);
 
   const handleView = async (row) => {
     try {
@@ -310,9 +327,17 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
             <div className="fin-card-title">Revenue</div>
             <p className="fin-card-sub">{t(sourceName)} · {t(timeLabel)}</p>
           </div>
-          <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
-            <i className="fas fa-file-excel" /> Export All Revenue
-          </button>
+          <div className="fin-card-header-actions">
+            <FinanceSortSelect
+              value={sortValue}
+              onChange={setSortValue}
+              options={REVENUE_SORT_OPTIONS}
+              label="Sort revenue"
+            />
+            <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
+              <i className="fas fa-file-excel" /> Export All Revenue
+            </button>
+          </div>
         </div>
 
         {count > 0 && (
@@ -359,11 +384,11 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
                     disabled={!rows.length}
                   />
                 </th>
-                <th>Date</th>
-                <th>Source</th>
-                <th>Amount</th>
-                <th>Reference</th>
-                <th>Status</th>
+                <SortableTh label="Date" field="date" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Source" field="source" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Amount" field="amount" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Reference" field="reference" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Status" field="status" sortValue={sortValue} onSort={setSortValue} />
                 <th>Actions</th>
               </tr>
             </thead>

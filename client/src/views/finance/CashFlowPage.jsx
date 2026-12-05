@@ -12,6 +12,7 @@ import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emptyCashFlowData, normalizeCashFlowData } from '../../utils/normalizeCashFlow';
 import { useFinanceFilters } from '../../context/FinanceFilterContext';
 import { financeScopedPath, financeTimeLabel } from '../../constants/financeFilters';
+import FinanceSortSelect, { SortableTh } from '../../components/finance/FinanceSortSelect';
 import { useFinanceSourceLabel } from '../../components/finance/FinanceSourceSelect';
 import {
   canDeleteCashFlowEntry,
@@ -20,6 +21,21 @@ import {
   printSelectedCashFlow
 } from '../../utils/cashFlowExport';
 import TablePagination from '../../components/common/TablePagination';
+
+const CASH_FLOW_SORT_OPTIONS = [
+  { value: 'date-desc', label: 'Date (newest first)' },
+  { value: 'date-asc', label: 'Date (oldest first)' },
+  { value: 'signed-desc', label: 'Inflow (high to low)' },
+  { value: 'signed-asc', label: 'Outflow (high to low)' },
+  { value: 'description-asc', label: 'Description (A–Z)' },
+  { value: 'description-desc', label: 'Description (Z–A)' },
+  { value: 'source-asc', label: 'Source (A–Z)' },
+  { value: 'source-desc', label: 'Source (Z–A)' },
+  { value: 'type-asc', label: 'Income first' },
+  { value: 'type-desc', label: 'Money out first' },
+  { value: 'status-asc', label: 'Status (Pending first)' },
+  { value: 'status-desc', label: 'Status (Synced first)' }
+];
 
 const TABLE_TABS = [
   { id: 'all', label: 'All' },
@@ -169,6 +185,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState('all');
+  const [sortValue, setSortValue] = useState('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [deleting, setDeleting] = useState(false);
@@ -177,7 +194,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    financeApi.cashFlow({ ...query, page, pageSize, tab })
+    financeApi.cashFlow({ ...query, page, pageSize, tab, sort: sortValue })
       .then((res) => {
         if (!cancelled) setData(normalizeCashFlowData(res.data?.data));
       })
@@ -189,9 +206,9 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [query, page, pageSize, tab, tick]);
+  }, [query, page, pageSize, tab, sortValue, tick]);
 
-  useEffect(() => { setPage(1); }, [tab, query]);
+  useEffect(() => { setPage(1); }, [tab, query, sortValue]);
 
   const { summary, rows, tabCounts, pagination } = data;
 
@@ -337,9 +354,17 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
       <div className="fin-card cf-table-card">
         <div className="fin-card-header">
           <div className="fin-card-title">Cash Flow Ledger</div>
-          <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
-            <i className="fas fa-file-excel" /> Export All Cash Flow
-          </button>
+          <div className="fin-card-header-actions">
+            <FinanceSortSelect
+              value={sortValue}
+              onChange={setSortValue}
+              options={CASH_FLOW_SORT_OPTIONS}
+              label="Sort cash flow"
+            />
+            <button type="button" className="fin-export-all-btn" onClick={handleExportAll}>
+              <i className="fas fa-file-excel" /> Export All Cash Flow
+            </button>
+          </div>
         </div>
 
         {count > 0 && (
@@ -400,11 +425,11 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
                     disabled={!pageRows.length}
                   />
                 </th>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Source</th>
-                <th>Amount</th>
-                <th>Status</th>
+                <SortableTh label="Date" field="date" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Description" field="description" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Source" field="source" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Amount" field="signed" sortValue={sortValue} onSort={setSortValue} />
+                <SortableTh label="Status" field="status" sortValue={sortValue} onSort={setSortValue} />
               </tr>
             </thead>
             <tbody>

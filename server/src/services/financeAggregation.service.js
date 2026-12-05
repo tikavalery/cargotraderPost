@@ -30,6 +30,7 @@ import {
 } from '../utils/financeHelpers.js';
 import { groupDigits } from '../utils/numberFormat.js';
 import { ensureFinanceSynced, invalidateFinanceSync, syncFinanceLedger } from './financeSync.service.js';
+import { loadLocationCatalog } from '../utils/financeLocations.js';
 import {
   productsFromLines,
   revenueDescriptionFromProducts
@@ -911,7 +912,95 @@ async function loadTypedLedger(businessId, type, range) {
   return FinanceEntry.find({ business: businessId, type, ...dateFilter }).sort({ date: -1 }).lean();
 }
 
-export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location } = {}) {
+const LEDGER_SORTS = {
+  'date-desc': { field: 'date', dir: 'desc' },
+  'date-asc': { field: 'date', dir: 'asc' },
+  'amount-desc': { field: 'amount', dir: 'desc' },
+  'amount-asc': { field: 'amount', dir: 'asc' },
+  'signed-desc': { field: 'signed', dir: 'desc' },
+  'signed-asc': { field: 'signed', dir: 'asc' },
+  'category-asc': { field: 'category', dir: 'asc' },
+  'category-desc': { field: 'category', dir: 'desc' },
+  'description-asc': { field: 'description', dir: 'asc' },
+  'description-desc': { field: 'description', dir: 'desc' },
+  'source-asc': { field: 'source', dir: 'asc' },
+  'source-desc': { field: 'source', dir: 'desc' },
+  'channel-asc': { field: 'channel', dir: 'asc' },
+  'channel-desc': { field: 'channel', dir: 'desc' },
+  'reference-asc': { field: 'reference', dir: 'asc' },
+  'reference-desc': { field: 'reference', dir: 'desc' },
+  'related-asc': { field: 'related', dir: 'asc' },
+  'related-desc': { field: 'related', dir: 'desc' },
+  'status-asc': { field: 'status', dir: 'asc' },
+  'status-desc': { field: 'status', dir: 'desc' },
+  'type-asc': { field: 'type', dir: 'asc' },
+  'type-desc': { field: 'type', dir: 'desc' }
+};
+
+async function locationLabelOf(businessId) {
+  const catalog = await loadLocationCatalog(businessId);
+  const labels = new Map();
+  for (const [name, key] of catalog.storeByName) {
+    if (key && !labels.has(key)) labels.set(key, name);
+  }
+  for (const [name, key] of catalog.warehouseByName) {
+    if (key && !labels.has(key)) labels.set(key, name);
+  }
+  for (const area of FINANCE_AREAS) labels.set(area.key, String(area.label || '').toLowerCase());
+  return (entry) => labels.get(entry?.locationKey || '') || '';
+}
+
+function ledgerSortValue(entry, field, locationLabel) {
+  switch (field) {
+    case 'date': {
+      const ts = entry?.date ? new Date(entry.date).getTime() : 0;
+      return Number.isFinite(ts) ? ts : 0;
+    }
+    case 'amount':
+      return Math.abs(Number(entry?.amountXaf) || 0);
+    case 'signed': {
+      const amount = Math.abs(Number(entry?.amountXaf) || 0);
+      return entry?.type === 'revenue' ? amount : -amount;
+    }
+    case 'category':
+      return String(entry?.category || '').toLowerCase();
+    case 'description':
+      return String(entry?.description || '').toLowerCase();
+    case 'source':
+      return String(locationLabel(entry) || entry?.source || '').toLowerCase();
+    case 'channel':
+      return String(entry?.source || '').toLowerCase();
+    case 'reference':
+      return String(entry?.reference || '').toLowerCase();
+    case 'related':
+      return String(entry?.shipmentId || entry?.reference || '').toLowerCase();
+    case 'status':
+      return entry?.auto ? 1 : 0;
+    case 'type':
+      return entry?.type === 'revenue' ? 0 : 1;
+    default:
+      return 0;
+  }
+}
+
+function sortLedgerEntries(entries, sort, locationLabel) {
+  const spec = LEDGER_SORTS[sort] || LEDGER_SORTS['date-desc'];
+  const mult = spec.dir === 'asc' ? 1 : -1;
+  const label = typeof locationLabel === 'function' ? locationLabel : () => '';
+  return [...entries].sort((a, b) => {
+    const av = ledgerSortValue(a, spec.field, label);
+    const bv = ledgerSortValue(b, spec.field, label);
+    if (typeof av === 'number' && typeof bv === 'number') {
+      if (av !== bv) return (av - bv) * mult;
+    } else {
+      const cmp = String(av).localeCompare(String(bv), undefined, { sensitivity: 'base', numeric: true });
+      if (cmp !== 0) return cmp * mult;
+    }
+    return String(a?.entryId || a?._id || '').localeCompare(String(b?.entryId || b?._id || ''));
+  });
+}
+
+export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
@@ -919,11 +1008,13 @@ export async function getRevenueOverview(businessId, { range = 'month', currency
   const dateFilter = rangeToMongoDateFilter(range);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'revenue', ...dateFilter, ...(storeClause || {}) };
-  const [ledger, total, slice] = await Promise.all([
-    FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
-    FinanceEntry.countDocuments(filter),
-    FinanceEntry.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean()
+  const [ledger, labelOf] = await Promise.all([
+    FinanceEntry.find(filter).lean(),
+    locationLabelOf(businessId)
   ]);
+  const sorted = sortLedgerEntries(ledger, sort, labelOf);
+  const total = sorted.length;
+  const slice = sorted.slice(skip, skip + limit);
   const lookups = await loadRevenueProductLookups(businessId, slice);
   return {
     summary: computeRevenueSummary(ledger, { currency }),
@@ -1072,7 +1163,7 @@ function computeExpenseInsights(summary) {
   ];
 }
 
-export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location } = {}) {
+export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
@@ -1080,10 +1171,9 @@ export async function getExpensesOverview(businessId, { range = 'month', currenc
   const dateFilter = rangeToMongoDateFilter(range);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'expense', ...dateFilter, ...(storeClause || {}) };
-  const [ledger, total, slice, ytdLedger] = await Promise.all([
-    FinanceEntry.find(filter).select('type amountXaf amount currency source date category').lean(),
-    FinanceEntry.countDocuments(filter),
-    FinanceEntry.find(filter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
+  const [ledger, labelOf, ytdLedger] = await Promise.all([
+    FinanceEntry.find(filter).lean(),
+    locationLabelOf(businessId),
     FinanceEntry.find({
       business: businessId,
       type: 'expense',
@@ -1091,6 +1181,13 @@ export async function getExpensesOverview(businessId, { range = 'month', currenc
       ...(storeClause || {})
     }).lean()
   ]);
+  const normalized = ledger.map((entry) => ({
+    ...entry,
+    category: canonicalizeExpenseCategory(entry.category || 'Others (repairs, fees, misc.)')
+  }));
+  const sorted = sortLedgerEntries(normalized, sort, labelOf);
+  const total = sorted.length;
+  const slice = sorted.slice(skip, skip + limit);
   const summary = computeExpenseSummary(ledger, { currency });
   return {
     summary,
@@ -1318,7 +1415,7 @@ async function sumTypedAmounts(filter) {
 
 export async function getCashFlowPage(
   businessId,
-  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId, location } = {}
+  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId, location, sort = 'date-desc' } = {}
 ) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
@@ -1337,8 +1434,7 @@ export async function getCashFlowPage(
 
   const [
     totals,
-    pageEntries,
-    total,
+    matchedEntries,
     allCount,
     inCount,
     expenseNonRefund,
@@ -1348,8 +1444,7 @@ export async function getCashFlowPage(
     priorTotals
   ] = await Promise.all([
     sumTypedAmounts(baseFilter),
-    FinanceEntry.find(listFilter).sort({ date: -1 }).skip(skip).limit(limit).lean(),
-    FinanceEntry.countDocuments(listFilter),
+    FinanceEntry.find(listFilter).lean(),
     FinanceEntry.countDocuments(baseFilter),
     FinanceEntry.countDocuments(withFilter(baseFilter, { type: 'revenue' })),
     FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('expenses'))),
@@ -1361,6 +1456,10 @@ export async function getCashFlowPage(
       : Promise.resolve({ inflowXaf: 0, outflowXaf: 0 })
   ]);
 
+  const labelOf = await locationLabelOf(businessId);
+  const sortedEntries = sortLedgerEntries(matchedEntries, sort, labelOf);
+  const total = sortedEntries.length;
+  const pageEntries = sortedEntries.slice(skip, skip + limit);
   const rows = pageEntries.map((e) => formatCashFlowRow(e, currency));
   const inflowXaf = totals.inflowXaf;
   const outflowXaf = totals.outflowXaf;
