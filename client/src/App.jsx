@@ -12,6 +12,7 @@ import AllPurchasesPage from './views/purchasing/AllPurchasesPage';
 import SuppliersPage from './views/purchasing/SuppliersPage';
 import QuickStatsPage from './views/purchasing/QuickStatsPage';
 import WarehousesPage from './views/warehouses/WarehousesPage';
+import WarehouseDetailPage from './views/warehouses/WarehouseDetailPage';
 import WarehouseQuickStatsPage from './views/warehouses/WarehouseQuickStatsPage';
 import ActiveShipmentsPage from './views/shipping/ActiveShipmentsPage';
 import CompletedShipmentsPage from './views/shipping/CompletedShipmentsPage';
@@ -81,6 +82,7 @@ export default function App() {
         </Route>
         <Route element={<PermissionAnyRoute permissions={['manageInventory', 'viewWarehouses']} redirectTo="/dashboard" />}>
           <Route path="/warehouses" element={<WarehousesPage />} />
+          <Route path="/warehouses/:warehouseId" element={<WarehouseDetailPage />} />
         </Route>
         <Route element={<PermissionRoute permission="manageWarehouses" redirectTo="/warehouses" />}>
           <Route path="/warehouses/quick-stats" element={<WarehouseQuickStatsPage />} />

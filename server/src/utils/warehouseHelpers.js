@@ -198,6 +198,18 @@ export function personInitials(firstName, lastName) {
   return `${a}${b}`.toUpperCase() || 'ST';
 }
 
+export function normalizeWarehouseEmployees(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((row) => ({
+      name: String(row?.name || '').trim(),
+      title: String(row?.title || '').trim(),
+      phone: String(row?.phone || '').trim()
+    }))
+    .filter((row) => row.name || row.title || row.phone)
+    .slice(0, 40);
+}
+
 export function formatWarehouseSummary(warehouse) {
   return {
     id: warehouse.warehouseId,
@@ -258,7 +270,9 @@ export function formatWarehouseListCard(warehouse) {
     country: warehouse.country,
     status: warehouse.status || 'Operational',
     manager: warehouse.manager || '—',
-    phone: warehouse.phone || ''
+    phone: warehouse.phone || '',
+    capacityM3: warehouse.capacityM3 || 200,
+    employees: normalizeWarehouseEmployees(warehouse.employees)
   };
 }
 
@@ -280,6 +294,7 @@ export function formatWarehouseCard(warehouse, stats, staffList = []) {
     capacityM3: warehouse.capacityM3 || 200,
     manager: warehouse.manager || '—',
     phone: warehouse.phone || '',
+    employees: normalizeWarehouseEmployees(warehouse.employees),
     staffCount: staffList.filter((s) => s.status !== 'Inactive').length,
     staffInitials: staffInitials(staffList),
     critical: utilization >= 85

@@ -151,6 +151,7 @@ model Warehouse {
   used          Float    @default(0)
   manager       String   @default("")
   phone         String   @default("")
+  employees     Json     @default("[]")
   managerUserId String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

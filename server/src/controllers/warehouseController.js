@@ -14,6 +14,7 @@ import { createNoopSession } from '../utils/noopSession.js';
 import {
   computeUtilization,
   flagForCountry,
+  normalizeWarehouseEmployees,
   formatStockItem,
   formatWarehouseCard,
   formatWarehouseListCard,
@@ -123,7 +124,8 @@ export const createWarehouse = asyncHandler(async (req, res) => {
     status: 'Operational',
     capacityM3: Math.max(Number(req.body.capacityM3) || 200, 50),
     manager: (req.body.manager || '').trim(),
-    phone: (req.body.phone || '').trim()
+    phone: (req.body.phone || '').trim(),
+    employees: normalizeWarehouseEmployees(req.body.employees)
   });
 
   const card = formatWarehouseCard(doc, { itemsCount: 0, valueUsd: 0 }, []);
@@ -140,6 +142,7 @@ export const updateWarehouse = asyncHandler(async (req, res) => {
     if (req.body[f] != null) wh[f] = req.body[f];
   });
   if (req.body.capacityM3 != null) wh.capacityM3 = Math.max(Number(req.body.capacityM3), 50);
+  if (req.body.employees != null) wh.employees = normalizeWarehouseEmployees(req.body.employees);
   await wh.save();
 
   const [stats, staff] = await Promise.all([

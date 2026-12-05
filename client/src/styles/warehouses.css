@@ -181,7 +181,7 @@ html, body {
 .staff-avatar.green { background: linear-gradient(135deg, #27AE60, #2ECC71); }
 .staff-avatar.purple { background: linear-gradient(135deg, #8E44AD, #9B59B6); }
 .staff-avatar.teal { background: linear-gradient(135deg, #16A085, #1ABC9C); }
-.wh-actions { display: flex; gap: 6px; }
+.wh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .btn-view-details { padding: 6px 13px; background: transparent; color: var(--primary); border: 1.5px solid var(--primary); border-radius: var(--radius); font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }
 .btn-view-details:hover { background: var(--primary-light); }
 .btn-transfer-sm { padding: 6px 13px; background: transparent; color: var(--danger); border: 1.5px solid var(--danger); border-radius: var(--radius); font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }

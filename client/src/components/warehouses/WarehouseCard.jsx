@@ -1,4 +1,5 @@
-import { statusBadgeClass } from '../../utils/utilizationColors';
+import { useNavigate } from 'react-router-dom';
+import { useT } from '../../i18n/LanguageContext';
 
 export default function WarehouseCard({
   warehouse: wh,
@@ -9,16 +10,18 @@ export default function WarehouseCard({
   onEdit,
   onDelete
 }) {
+  const t = useT();
+  const navigate = useNavigate();
   const stop = (e) => e.stopPropagation();
 
+  const openDetails = () => {
+    const id = wh.warehouseId || wh.id;
+    if (!id) return;
+    navigate(`/warehouses/${encodeURIComponent(id)}`);
+  };
+
   return (
-    <div
-      className={`wh-card${selected ? ' selected' : ''}${checked ? ' checked' : ''}`}
-      onClick={() => onOpen(wh)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && onOpen(wh)}
-    >
+    <div className={`wh-card${selected ? ' selected' : ''}${checked ? ' checked' : ''}`}>
       <div className="wh-card-header">
         <div className="wh-card-header-left">
           {onToggleSelect && (
@@ -40,29 +43,31 @@ export default function WarehouseCard({
             </div>
           </div>
         </div>
-        <span className={`badge ${statusBadgeClass(wh.status)}`}>
-          {wh.status === 'Critical Capacity' && <i className="fas fa-exclamation-circle" style={{ fontSize: 9 }} />}
-          {wh.status === 'Operational' && <i className="fas fa-circle" style={{ fontSize: 6 }} />}
-          {wh.status}
-        </span>
       </div>
       <div className="wh-card-body">
-        <div className="wh-footer">
-          <div className="wh-actions">
-            <button type="button" className="btn-view-details" onClick={(e) => { stop(e); onOpen(wh); }}>
-              Warehouse Inventory
+        <div className="store-footer">
+          <div className="store-quick-links">
+            <button type="button" className="btn-open-pos" onClick={() => onOpen(wh)}>
+              <i className="fas fa-boxes" /> {t('Stock')}
             </button>
-            {onEdit && (
-              <button type="button" className="icon-action-btn" title="Edit" onClick={(e) => { stop(e); onEdit(wh); }}>
-                <i className="fas fa-pen" />
-              </button>
-            )}
-            {onDelete && (
-              <button type="button" className="icon-action-btn danger" title="Delete" onClick={(e) => { stop(e); onDelete(wh); }}>
-                <i className="fas fa-trash" />
-              </button>
-            )}
+            <button type="button" className="btn-store-inventory" onClick={openDetails}>
+              <i className="fas fa-id-card" /> {t('Details')}
+            </button>
           </div>
+          {(onEdit || onDelete) && (
+            <div className="store-actions">
+              {onEdit && (
+                <button type="button" className="icon-action-btn" title={t('Edit')} onClick={() => onEdit(wh)}>
+                  <i className="fas fa-pen" />
+                </button>
+              )}
+              {onDelete && (
+                <button type="button" className="icon-action-btn danger" title={t('Delete')} onClick={() => onDelete(wh)}>
+                  <i className="fas fa-trash" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
