@@ -253,6 +253,9 @@ const fr = {
   'revenue entries': 'écritures de revenu',
   'Add Group': 'Ajouter un groupe',
   'Add or manage groups': 'Ajouter ou gérer les groupes',
+  'Add group': 'Ajouter un groupe',
+  'Select or type a group': 'Choisir ou saisir un groupe',
+  'Add a group first, or type a new name': 'Ajoutez d’abord un groupe, ou saisissez un nouveau nom',
   'Adding…': 'Ajout…',
   'Manage Groups': 'Gérer les groupes',
   'Create, rename, or delete groups. A new name replaces the previous name on every item in that group.':

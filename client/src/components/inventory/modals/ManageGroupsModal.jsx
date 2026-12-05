@@ -115,7 +115,7 @@ export default function ManageGroupsModal({ open, groups = [], onClose, onChange
       showToast(t(res.data?.message || 'Group deleted'), 'success');
       setList((prev) => prev.filter((g) => g.toLowerCase() !== groupName.toLowerCase()));
       if (editing.toLowerCase() === groupName.toLowerCase()) cancelEdit();
-      await onChanged?.();
+      await onChanged?.({ removed: groupName });
     } catch (err) {
       showToast(t(err.response?.data?.message || 'Could not remove group'));
     } finally {

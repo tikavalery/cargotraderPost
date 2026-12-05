@@ -101,6 +101,8 @@ export function useInventoryMeta() {
     load();
   }, [load]);
 
+  useEffect(() => onInventoryChanged(load), [load]);
+
   return { locations, suppliers, groups, reloadMeta: load };
 }
 

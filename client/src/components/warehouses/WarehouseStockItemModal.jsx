@@ -9,6 +9,7 @@ const EMPTY = {
   name: '',
   sku: '',
   category: 'Clothes',
+  group: '',
   qty: 1,
   location: '',
   purchasePrice: '',
@@ -17,7 +18,16 @@ const EMPTY = {
   notes: ''
 };
 
-export default function WarehouseStockItemModal({ open, warehouseName, item, onClose, onSave, saving }) {
+export default function WarehouseStockItemModal({
+  open,
+  warehouseName,
+  item,
+  groups = [],
+  onManageGroups,
+  onClose,
+  onSave,
+  saving
+}) {
   const t = useT();
   const { currency } = useCurrency();
   const [form, setForm] = useState(EMPTY);
@@ -30,6 +40,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
         name: item.name || '',
         sku: item.sku || '',
         category: normalizeCategory(item.category, 'Clothes'),
+        group: item.group || '',
         qty: item.qty ?? 1,
         location: item.location || warehouseName || '',
         purchasePrice: item.purchasePrice != null && item.purchasePrice !== ''
@@ -72,6 +83,7 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
             e.preventDefault();
             const payload = {
               ...form,
+              group: form.group.trim() || null,
               targetPrice: toXaf(form.targetPrice, currency)
             };
             // Qty and purchase cost must not change via stock edit — use proper flows.
@@ -104,6 +116,27 @@ export default function WarehouseStockItemModal({ open, warehouseName, item, onC
                 </select>
               </div>
             </div>
+            <div className="form-label-row">
+              <label className="form-label" htmlFor="wh-item-group-input">Group</label>
+              {onManageGroups && (
+                <button type="button" className="inv-group-manage-link" onClick={onManageGroups}>
+                  <i className="fas fa-plus" /> {t('Add group')}
+                </button>
+              )}
+            </div>
+            <input
+              id="wh-item-group-input"
+              className="form-input"
+              list="wh-item-group-suggestions"
+              value={form.group}
+              onChange={set('group')}
+              placeholder={groups.length ? t('Select or type a group') : t('Add a group first, or type a new name')}
+            />
+            <datalist id="wh-item-group-suggestions">
+              {groups.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
             <div className="form-grid-2">
               <div>
                 <label className="form-label">Qty</label>

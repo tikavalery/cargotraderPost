@@ -1547,9 +1547,10 @@ html, body {
 }
 .wh-stock-table .wh-stock-col-check { width: 36px; }
 .wh-stock-table .wh-stock-col-photo { width: 44px; }
-.wh-stock-table .wh-stock-col-name { width: 26%; }
+.wh-stock-table .wh-stock-col-name { width: 20%; }
 .wh-stock-table .wh-stock-col-sku { width: 8%; }
-.wh-stock-table .wh-stock-col-category { width: 11%; }
+.wh-stock-table .wh-stock-col-category { width: 10%; }
+.wh-stock-table .wh-stock-col-group { width: 10%; }
 .wh-stock-table .wh-stock-col-qty { width: 5%; }
 .wh-stock-table .wh-stock-col-location { width: 13%; }
 .wh-stock-table .wh-stock-col-price { width: 9%; }

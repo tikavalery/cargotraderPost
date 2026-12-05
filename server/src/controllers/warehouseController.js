@@ -1,5 +1,6 @@
 import { isValidId } from '../utils/ids.js';
 import Item from '../models/Item.js';
+import Business from '../models/Business.js';
 import Shipment from '../models/Shipment.js';
 import {
   Warehouse,
@@ -171,6 +172,21 @@ export const deleteWarehouse = asyncHandler(async (req, res) => {
   res.json({ ok: true, message: 'Deleted' });
 });
 
+function normalizeStockGroup(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  return trimmed || null;
+}
+
+async function rememberStockGroup(businessId, groupName) {
+  const name = normalizeStockGroup(groupName);
+  if (!name) return;
+  await Business.updateOne(
+    { _id: businessId },
+    { $addToSet: { inventoryGroups: name } }
+  );
+}
+
 function applyStockGroupFilter(filter, groupQuery) {
   if (!groupQuery) return;
   if (groupQuery === '__ungrouped__') {
@@ -278,8 +294,10 @@ export const addStock = asyncHandler(async (req, res) => {
     icon: meta.icon,
     color: meta.color,
     notes: req.body.notes || '',
+    group: normalizeStockGroup(req.body.group),
     createdBy: req.userDoc._id
   });
+  if (doc.group) await rememberStockGroup(req.businessId, doc.group);
   if (purchasePrice > 0) invalidateFinanceSync(req.businessId);
   res.status(201).json({ ok: true, data: formatStockItem(doc) });
 });
@@ -321,6 +339,10 @@ export const updateStock = asyncHandler(async (req, res) => {
     });
   }
   if ('category' in body) body.category = normalizeCategory(body.category, existing.category || 'Clothes');
+  if ('group' in body) {
+    body.group = normalizeStockGroup(body.group);
+    if (body.group) await rememberStockGroup(req.businessId, body.group);
+  }
 
   Object.assign(existing, body);
   await existing.save();

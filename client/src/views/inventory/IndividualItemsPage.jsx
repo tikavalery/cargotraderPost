@@ -119,6 +119,7 @@ export default function IndividualItemsPage() {
       nextName &&
       group.toLowerCase() === String(previousName).toLowerCase();
     if (renamed) setGroup(nextName);
+    if (change?.removed && group.toLowerCase() === String(change.removed).toLowerCase()) setGroup('');
     await reloadMeta();
     if (!renamed) await refetch();
   };

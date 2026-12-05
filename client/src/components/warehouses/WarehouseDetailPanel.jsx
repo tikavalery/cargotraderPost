@@ -3,7 +3,8 @@ import { formatXaf } from '../../utils/format';
 import { statusBadgeClass } from '../../utils/utilizationColors';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { CategoryFilterOptions } from '../../theme/inventoryConstants';
-import { UNGROUPED_FILTER } from '../../hooks/useInventory';
+import { itemGroupLabel, UNGROUPED_FILTER, useInventoryMeta } from '../../hooks/useInventory';
+import ManageGroupsModal from '../inventory/modals/ManageGroupsModal';
 import { DEFAULT_INVENTORY_SORT, inventorySortOptions } from '../../constants/inventorySort';
 import { usePermissions } from '../../hooks/usePermissions';
 import ItemPhotoCell from '../inventory/ItemPhotoCell';
@@ -58,6 +59,16 @@ export default function WarehouseDetailPanel({
   const translate = useT();
   const { canViewCost } = usePermissions();
   const sortOptions = inventorySortOptions({ includeCost: canViewCost });
+  const { groups: catalogGroups } = useInventoryMeta();
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const groupOptions = useMemo(() => {
+    const names = new Set();
+    for (const name of [...(catalogGroups || []), ...(groups || [])]) {
+      const trimmed = String(name || '').trim();
+      if (trimmed) names.add(trimmed);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [catalogGroups, groups]);
   const { warehouse, stock, logs, pagination = {}, loading, reload } = detail;
   const [tab, setTab] = useState('stock');
   const [itemFormOpen, setItemFormOpen] = useState(false);
@@ -276,7 +287,7 @@ export default function WarehouseDetailPanel({
                       >
                         <option value="">{translate('All Groups')}</option>
                         <option value={UNGROUPED_FILTER}>{translate('Ungrouped')}</option>
-                        {groups.map((name) => (
+                        {groupOptions.map((name) => (
                           <option key={name} value={name}>{name}</option>
                         ))}
                       </select>
@@ -293,6 +304,18 @@ export default function WarehouseDetailPanel({
                           ))}
                         </select>
                       </label>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="btn-secondary inv-manage-groups-btn"
+                          onClick={() => setGroupsOpen(true)}
+                          title={translate('Add or manage groups')}
+                          aria-label={translate('Add Group')}
+                        >
+                          <i className="fas fa-layer-group" />
+                          <span className="inv-chrome-label">{translate('Add Group')}</span>
+                        </button>
+                      )}
                       <span className="stock-view-hint wh-detail-hint">Stock items in this warehouse</span>
                       {!readOnly && (
                         <button
@@ -399,6 +422,7 @@ export default function WarehouseDetailPanel({
                           <col className="wh-stock-col-name" />
                           <col className="wh-stock-col-sku" />
                           <col className="wh-stock-col-category" />
+                          <col className="wh-stock-col-group" />
                           <col className="wh-stock-col-qty" />
                           <col className="wh-stock-col-location" />
                           <col className="wh-stock-col-price" />
@@ -421,6 +445,7 @@ export default function WarehouseDetailPanel({
                             <th className="wh-stock-name-cell">{translate('Item Name')}</th>
                             <th>{translate('SKU')}</th>
                             <th>{translate('Category')}</th>
+                            <th>{translate('Group')}</th>
                             <th>{translate('Qty')}</th>
                             <th>{translate('Location')}</th>
                             <th>{translate('Purchase Price')}</th>
@@ -431,7 +456,7 @@ export default function WarehouseDetailPanel({
                         </thead>
                         <tbody>
                           {!stockRows.length && (
-                            <tr><td colSpan={11} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>No items in this warehouse</td></tr>
+                            <tr><td colSpan={12} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>No items in this warehouse</td></tr>
                           )}
                           {stockRows.map((row) => {
                             const sid = row.selectId;
@@ -453,6 +478,14 @@ export default function WarehouseDetailPanel({
                                 </Td>
                                 <Td label="SKU" className="sku-code">{row.sku}</Td>
                                 <Td label="Category"><span className="cat-chip">{categoryLabel(row.category, translate) || '—'}</span></Td>
+                                <Td label="Group">
+                                  <span
+                                    className={`inv-group-label${row.group?.trim() ? '' : ' inv-group-label--empty'}`}
+                                    title={translate(itemGroupLabel(row))}
+                                  >
+                                    {translate(itemGroupLabel(row))}
+                                  </span>
+                                </Td>
                                 <Td label="Qty">{row.qty}</Td>
                                 <Td label="Location">{row.location}</Td>
                                 <Td label="Purchase Price" className="val-cell">{formatXaf(row.purchasePrice)}</Td>
@@ -531,9 +564,28 @@ export default function WarehouseDetailPanel({
         open={itemFormOpen}
         warehouseName={wh?.name}
         item={editItem}
+        groups={groupOptions}
+        onManageGroups={readOnly ? undefined : () => setGroupsOpen(true)}
         onClose={() => { setItemFormOpen(false); setEditItem(null); }}
         onSave={saveStockItem}
         saving={itemSaving}
+      />
+      <ManageGroupsModal
+        open={groupsOpen}
+        groups={groupOptions}
+        onClose={() => setGroupsOpen(false)}
+        onChanged={(change) => {
+          const previousName = change?.previousName;
+          const nextName = change?.name;
+          if (previousName && group && String(group).toLowerCase() === String(previousName).toLowerCase()) {
+            onGroupChange?.(nextName || '');
+          }
+          if (change?.removed && group && String(group).toLowerCase() === String(change.removed).toLowerCase()) {
+            onGroupChange?.('');
+          }
+          emitInventoryChanged();
+          reload();
+        }}
       />
 
       <ViewItemModal

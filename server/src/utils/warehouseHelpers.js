@@ -311,6 +311,7 @@ export function formatStockItem(doc) {
     name: o.name,
     sku: o.sku,
     category: o.category,
+    group: o.group || '',
     qty: o.qty,
     reorder: o.reorder,
     location: o.location,
