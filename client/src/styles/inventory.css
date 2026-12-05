@@ -175,6 +175,16 @@ html.sidebar-rail-collapsed { --sidebar-w: 68px; }
   width: 5px; height: 5px; border-radius: 50%; background: var(--primary);
 }
 .sub-nav-item i { width: 14px; text-align: center; font-size: 11px; }
+.sub-sub-nav { padding: 0 0 4px; }
+.sub-sub-nav-item {
+  display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 56px;
+  color: rgba(255,255,255,0.42); font-size: 11px; font-weight: 500;
+  text-decoration: none; min-width: 0; transition: all 0.18s ease;
+}
+.sub-sub-nav-item:hover { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.05); }
+.sub-sub-nav-item.active { color: #fff; font-weight: 600; }
+.sub-sub-nav-flag { flex: 0 0 auto; font-size: 12px; line-height: 1; }
+.sub-sub-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-nav-badge {
   margin-left: auto;
   background: var(--danger);

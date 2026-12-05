@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { warehousesApi } from '../api';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 
-export function useWarehouses() {
+export function useWarehouses({ enabled = true } = {}) {
   const [warehouses, setWarehouses] = useState([]);
   const [meta, setMeta] = useState({ locationCount: 0, countryCount: 0 });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState(null);
 
   const refetch = useCallback(async () => {
@@ -24,10 +24,17 @@ export function useWarehouses() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return undefined;
+    }
     refetch();
-  }, [refetch]);
+  }, [refetch, enabled]);
 
-  useEffect(() => onInventoryChanged(refetch), [refetch]);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return onInventoryChanged(refetch);
+  }, [refetch, enabled]);
 
   return { warehouses, meta, loading, error, refetch };
 }

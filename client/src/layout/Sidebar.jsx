@@ -8,6 +8,7 @@ import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
 import { financeScopedPath } from '../constants/financeFilters';
 import { useOptionalFinanceFilters } from '../context/FinanceFilterContext';
+import { useWarehouses } from '../hooks/useWarehouses';
 
 export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand, onExpand }) {
   const { user } = useAuth();
@@ -43,6 +44,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const settingsActive = location.pathname.startsWith('/settings');
   const pricingActive = location.pathname.startsWith('/pricing');
   const [activeShipments, setActiveShipments] = useState(0);
+  const { warehouses: warehouseNav } = useWarehouses({ enabled: Boolean(canAccessWarehouses) });
 
   useEffect(() => {
     if (!canViewShipments || !user) return;
@@ -294,10 +296,38 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             </NavLink>
             {warehousesActive && (
               <div className="sub-nav">
-                <NavLink to="/warehouses" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
+                <NavLink
+                  to="/warehouses"
+                  end
+                  className={({ isActive }) => {
+                    const stockOpen = new URLSearchParams(location.search).get('stock');
+                    return `sub-nav-item${isActive && !stockOpen ? ' active' : ''}`;
+                  }}
+                >
                   <i className="fas fa-warehouse" />
                   {isWarehouseWorker ? t('My Warehouses') : t('All Warehouses')}
                 </NavLink>
+                {warehouseNav.length > 0 && (
+                  <div className="sub-sub-nav">
+                    {warehouseNav.map((wh) => {
+                      const id = wh.warehouseId || wh.id;
+                      if (!id) return null;
+                      const stockOpen = new URLSearchParams(location.search).get('stock');
+                      const active = location.pathname === '/warehouses' && stockOpen === id;
+                      return (
+                        <NavLink
+                          key={id}
+                          to={`/warehouses?stock=${encodeURIComponent(id)}`}
+                          className={() => `sub-sub-nav-item${active ? ' active' : ''}`}
+                          title={wh.name}
+                        >
+                          <span className="sub-sub-nav-flag">{wh.flag || '🏭'}</span>
+                          <span className="sub-sub-nav-label">{wh.name}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                )}
                 {canManageWarehouses && (
                   <NavLink to="/warehouses/quick-stats" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                     <i className="fas fa-chart-bar" />

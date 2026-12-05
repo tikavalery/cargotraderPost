@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -122,19 +122,51 @@ export default function WarehousesPage() {
     if (canManageWarehouses) openAddWarehouse();
   }, [searchParams, canManageWarehouses, atWarehouseLimit]);
 
+  const stockParam = searchParams.get('stock') || '';
+  const openedStockRef = useRef('');
+
   const openDetail = (wh) => {
-    setSelectedId(wh.id);
+    const id = wh.id || wh.warehouseId;
+    setSelectedId(id);
     setDetailCategory('');
     setDetailSearch('');
     setDetailSearchDebounced('');
     setDetailPage(1);
     setDetailPageSize(25);
     setDetailOpen(true);
+    openedStockRef.current = id;
+    const next = new URLSearchParams(searchParams);
+    if (next.get('stock') !== id) {
+      next.set('stock', id);
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const closeDetail = () => {
     setDetailOpen(false);
+    openedStockRef.current = '';
+    if (searchParams.get('stock')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('stock');
+      setSearchParams(next, { replace: true });
+    }
   };
+
+  useEffect(() => {
+    if (!stockParam || !warehouses.length) return;
+    const match = warehouses.find((w) => warehouseMatches(w, stockParam));
+    if (!match) return;
+    if (openedStockRef.current !== stockParam) {
+      openedStockRef.current = stockParam;
+      setDetailCategory('');
+      setDetailSearch('');
+      setDetailSearchDebounced('');
+      setDetailPage(1);
+      setDetailPageSize(25);
+    }
+    setSelectedId(match.id);
+    setDetailOpen(true);
+  }, [stockParam, warehouses]);
 
   const handleAdd = async (form) => {
     if (atWarehouseLimit) {
@@ -152,6 +184,7 @@ export default function WarehousesPage() {
       showToast(`Warehouse added: ${res.data.data.name}`, 'success');
       setAddOpen(false);
       refetch();
+      emitInventoryChanged();
       reloadUsage();
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to add warehouse');
@@ -167,6 +200,7 @@ export default function WarehousesPage() {
       showToast('Warehouse updated', 'success');
       setEditWh(null);
       refetch();
+      emitInventoryChanged();
       detail.reload();
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to update');
@@ -182,6 +216,7 @@ export default function WarehousesPage() {
       showToast('Warehouse deleted', 'success');
       if (selectedId === wh.id) closeDetail();
       refetch();
+      emitInventoryChanged();
       reloadUsage();
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to delete');
