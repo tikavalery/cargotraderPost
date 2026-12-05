@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AppShell from '../../layout/AppShell';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import SuppliersTable from '../../components/purchasing/SuppliersTable';
@@ -8,6 +8,13 @@ import TablePagination from '../../components/common/TablePagination';
 import { useSuppliers } from '../../hooks/useSuppliers';
 import { useSupplierSelection } from '../../hooks/useSupplierSelection';
 import { useSyncedSearch } from '../../context/SearchContext';
+import { useT } from '../../i18n/LanguageContext';
+import { COUNTRY_OPTIONS, FLAGS } from '../../utils/countryFlags';
+import {
+  DEFAULT_SUPPLIER_SORT,
+  SUPPLIER_ACTIVITY_FILTERS,
+  SUPPLIER_SORT_OPTIONS
+} from '../../constants/supplierFilters';
 import { useToast } from '../../context/ToastContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { suppliersApi } from '../../api';
@@ -19,13 +26,27 @@ const BREADCRUMBS = [
   { label: 'Suppliers', current: true }
 ];
 
+function countryOptionLabel(value) {
+  const raw = String(value || '').trim();
+  const known = COUNTRY_OPTIONS.find(
+    (country) => country.code === raw || country.label.toLowerCase() === raw.toLowerCase()
+  );
+  const flag = FLAGS[known?.code] || FLAGS[raw] || '';
+  return `${flag} ${known?.label || raw}`.trim();
+}
+
 export default function SuppliersPage() {
-  const { search } = useSyncedSearch();
+  const t = useT();
+  const { search, setSearch } = useSyncedSearch();
   const { showToast } = useToast();
   const { canManagePurchases, isOperationsReadOnly } = usePermissions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [searchDebounced, setSearchDebounced] = useState('');
+  const [country, setCountry] = useState('');
+  const [city, setCity] = useState('');
+  const [activity, setActivity] = useState('');
+  const [sort, setSort] = useState(DEFAULT_SUPPLIER_SORT);
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(search.trim()), 300);
@@ -34,13 +55,17 @@ export default function SuppliersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchDebounced]);
+  }, [searchDebounced, country, city, activity, sort]);
 
-  const { suppliers, pagination, loading, error, refresh } = useSuppliers({
+  const { suppliers, pagination, meta, loading, error, refresh } = useSuppliers({
     paginated: true,
     page,
     limit: pageSize,
-    search: searchDebounced
+    search: searchDebounced,
+    country,
+    city,
+    activity,
+    sort
   });
 
   const [formOpen, setFormOpen] = useState(false);
@@ -52,6 +77,30 @@ export default function SuppliersPage() {
 
   const selection = useSupplierSelection(suppliers);
   const canManage = canManagePurchases && !isOperationsReadOnly;
+  const sortValue = SUPPLIER_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_SUPPLIER_SORT;
+  const filtersActive =
+    Boolean(country || city || activity || searchDebounced) || sortValue !== DEFAULT_SUPPLIER_SORT;
+  const cityOptions = useMemo(() => {
+    const source = country
+      ? (meta.cities || []).filter((row) => String(row.country || '').trim().toLowerCase() === country.trim().toLowerCase())
+      : meta.cities || [];
+    return [...new Set(source.map((row) => String(row.city || '').trim()).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' })
+    );
+  }, [meta.cities, country]);
+
+  useEffect(() => {
+    selection.clearSelection();
+  }, [searchDebounced, country, city, activity, sort]);
+
+  const clearFilters = () => {
+    setSearch('');
+    setCountry('');
+    setCity('');
+    setActivity('');
+    setSort(DEFAULT_SUPPLIER_SORT);
+    selection.clearSelection();
+  };
 
   const openDetail = async (supplier) => {
     setDetailSupplier(supplier);
@@ -234,8 +283,83 @@ export default function SuppliersPage() {
 
         <AccountantReadOnlyNotice module="purchases" />
 
+        <div className="toolbar inv-action-bar pur-filters">
+          <select
+            className="filter-select"
+            value={country}
+            aria-label={t('All countries')}
+            onChange={(e) => {
+              setCountry(e.target.value);
+              setCity('');
+            }}
+          >
+            <option value="">{t('All countries')}</option>
+            {country && !(meta.countries || []).some((item) => item.toLowerCase() === country.toLowerCase()) ? (
+              <option value={country}>{countryOptionLabel(country)}</option>
+            ) : null}
+            {(meta.countries || []).map((item) => (
+              <option key={item} value={item}>
+                {countryOptionLabel(item)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="filter-select"
+            value={city}
+            aria-label={t('All cities')}
+            onChange={(e) => setCity(e.target.value)}
+          >
+            <option value="">{t('All cities')}</option>
+            {city && !cityOptions.some((item) => item.toLowerCase() === city.toLowerCase()) ? (
+              <option value={city}>{city}</option>
+            ) : null}
+            {cityOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+          <select
+            className="filter-select"
+            value={activity}
+            aria-label={t('All suppliers')}
+            onChange={(e) => setActivity(e.target.value)}
+          >
+            {SUPPLIER_ACTIVITY_FILTERS.map((opt) => (
+              <option key={opt.value || 'all-activity'} value={opt.value}>
+                {t(opt.label)}
+              </option>
+            ))}
+          </select>
+          <label className="inv-sort-control">
+            <span className="inv-sort-label">{t('Sort by')}</span>
+            <select
+              className="filter-select inv-sort-select"
+              value={sortValue}
+              aria-label={t('Sort by')}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {SUPPLIER_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {filtersActive ? (
+            <button type="button" className="link-btn pur-clear-filters" onClick={clearFilters}>
+              {t('Clear filters')}
+            </button>
+          ) : null}
+        </div>
+
         <SuppliersTable
           suppliers={suppliers}
+          emptyMessage={
+            filtersActive
+              ? 'No suppliers match these filters'
+              : 'No suppliers yet. Add your first supplier to use on purchase records.'
+          }
           loading={loading}
           error={error}
           selection={selection}

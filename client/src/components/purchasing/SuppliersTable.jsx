@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { FLAGS } from '../../utils/countryFlags';
 import Td from '../common/Td';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
+import { useT } from '../../i18n/LanguageContext';
 
 function supplierId(s) {
   return s.supplierId || s.id || s._id;
@@ -24,8 +25,10 @@ export default function SuppliersTable({
   onEdit,
   onDelete,
   onExportSelected,
-  onBulkDelete
+  onBulkDelete,
+  emptyMessage = 'No suppliers yet. Add your first supplier to use on purchase records.'
 }) {
+  const t = useT();
   const {
     selectedIds,
     toggleRow,
@@ -106,7 +109,7 @@ export default function SuppliersTable({
             {!loading && !error && suppliers.length === 0 && (
               <tr>
                 <td colSpan={colCount} className="pur-empty-cell">
-                  No suppliers yet. Add your first supplier to use on purchase records.
+                  {t(emptyMessage)}
                 </td>
               </tr>
             )}

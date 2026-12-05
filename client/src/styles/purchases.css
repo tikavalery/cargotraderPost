@@ -992,35 +992,41 @@ a.sup-website:hover { color: var(--primary); }
     font-size: 11px;
   }
 
-  .pur-all-page .pur-filters {
+  .pur-all-page .pur-filters,
+  .pur-suppliers-page .pur-filters {
     margin-bottom: 8px;
     padding: 8px;
     gap: 6px;
   }
 
-  .pur-all-page .pur-filters .filter-select {
+  .pur-all-page .pur-filters .filter-select,
+  .pur-suppliers-page .pur-filters .filter-select {
     flex: 1 1 calc(50% - 6px);
     min-width: 0;
     max-width: none;
   }
 
-  .pur-all-page .pur-filters .inv-sort-control {
+  .pur-all-page .pur-filters .inv-sort-control,
+  .pur-suppliers-page .pur-filters .inv-sort-control {
     flex: 1 1 100%;
     min-width: 0;
   }
 
   .pur-all-page .pur-filters .inv-sort-select,
-  .pur-all-page .pur-filters .txn-date-input {
+  .pur-all-page .pur-filters .txn-date-input,
+  .pur-suppliers-page .pur-filters .inv-sort-select {
     width: 100%;
     min-width: 0;
   }
 }
 
-.pur-all-page .pur-filters {
+.pur-all-page .pur-filters,
+.pur-suppliers-page .pur-filters {
   margin-bottom: 14px;
 }
 
-.pur-all-page .pur-clear-filters {
+.pur-all-page .pur-clear-filters,
+.pur-suppliers-page .pur-clear-filters {
   margin-left: auto;
   font-size: 12px;
   font-weight: 700;

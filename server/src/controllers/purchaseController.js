@@ -37,6 +37,7 @@ import FinanceEntry from '../models/FinanceEntry.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 import { parsePurchaseDateBound, purchaseOrderBy } from '../utils/purchaseList.js';
+import { samePlace, sortSupplierRows, supplierMatchesSearch } from '../utils/supplierList.js';
 
 function purchaseFilter(businessId, id) {
   const clauses = [{ purchaseId: id }];
@@ -403,48 +404,87 @@ export const deletePurchase = asyncHandler(async (req, res) => {
   res.json({ ok: true, message: 'Deleted' });
 });
 
+function supplierStats(purchases) {
+  const countMap = {};
+  for (const purchase of purchases) {
+    const key = String(purchase.supplier);
+    if (!countMap[key]) countMap[key] = { purchaseCount: 0, totalPurchaseValue: 0 };
+    countMap[key].purchaseCount += 1;
+    countMap[key].totalPurchaseValue += purchase.purchaseValue || 0;
+  }
+  return countMap;
+}
+
+function withSupplierStats(suppliers, countMap) {
+  return suppliers.map((supplier) =>
+    formatSupplierRecord(supplier, {
+      purchaseCount: countMap[String(supplier._id)]?.purchaseCount || 0,
+      totalPurchaseValue: countMap[String(supplier._id)]?.totalPurchaseValue || 0
+    })
+  );
+}
+
+function uniqueLabels(values) {
+  const seen = new Map();
+  for (const value of values) {
+    const label = String(value || '').trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (!seen.has(key)) seen.set(key, label);
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
 export const listSuppliers = asyncHandler(async (req, res) => {
-  const filter = {
-    business: req.businessId,
-    ...buildSearchFilter(req.query.search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone', 'website'])
-  };
+  const search = String(req.query.search || '').trim().slice(0, 80);
   const wantsPage = req.query.page != null || req.query.limit != null || req.query.pageSize != null;
+  const purchasesForCounts = await Purchase.find({ business: req.businessId, supplier: { $ne: null } })
+    .select('supplier purchaseValue')
+    .lean();
+  const countMap = supplierStats(purchasesForCounts);
+
+  if (!wantsPage) {
+    const filter = {
+      business: req.businessId,
+      ...buildSearchFilter(search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone', 'website'])
+    };
+    const suppliers = await Supplier.find(filter).sort({ name: 1 });
+    return res.json({ ok: true, data: withSupplierStats(suppliers, countMap) });
+  }
+
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
   const skip = (page - 1) * limit;
+  const country = String(req.query.country || '').trim().slice(0, 80);
+  const city = String(req.query.city || '').trim().slice(0, 80);
+  const activity = String(req.query.activity || '').trim();
 
-  const [suppliers, total, purchasesForCounts] = await Promise.all([
-    wantsPage
-      ? Supplier.find(filter).sort({ name: 1 }).skip(skip).limit(limit)
-      : Supplier.find(filter).sort({ name: 1 }),
-    wantsPage ? Supplier.countDocuments(filter) : Promise.resolve(null),
-    Purchase.find({ business: req.businessId, supplier: { $ne: null } })
-      .select('supplier purchaseValue')
-      .lean()
-  ]);
-
-  const countMap = {};
-  for (const p of purchasesForCounts) {
-    const key = String(p.supplier);
-    if (!countMap[key]) countMap[key] = { purchaseCount: 0, totalPurchaseValue: 0 };
-    countMap[key].purchaseCount += 1;
-    countMap[key].totalPurchaseValue += p.purchaseValue || 0;
+  const roster = withSupplierStats(await Supplier.find({ business: req.businessId }), countMap);
+  const countries = uniqueLabels(roster.map((supplier) => supplier.country));
+  const cities = [];
+  const citySeen = new Set();
+  for (const supplier of roster) {
+    const cityName = String(supplier.city || '').trim();
+    if (!cityName) continue;
+    const key = `${cityName.toLowerCase()}|${String(supplier.country || '').trim().toLowerCase()}`;
+    if (citySeen.has(key)) continue;
+    citySeen.add(key);
+    cities.push({ city: cityName, country: String(supplier.country || '').trim() });
   }
-  const data = suppliers.map((s) =>
-    formatSupplierRecord(s, {
-      purchaseCount: countMap[String(s._id)]?.purchaseCount || 0,
-      totalPurchaseValue: countMap[String(s._id)]?.totalPurchaseValue || 0
-    })
-  );
+  cities.sort((a, b) => a.city.localeCompare(b.city, undefined, { sensitivity: 'base' }));
 
-  if (!wantsPage) {
-    return res.json({ ok: true, data });
-  }
+  let rows = roster.filter((supplier) => supplierMatchesSearch(supplier, search));
+  if (country) rows = rows.filter((supplier) => samePlace(supplier.country, country));
+  if (city) rows = rows.filter((supplier) => samePlace(supplier.city, city));
+  if (activity === 'active') rows = rows.filter((supplier) => supplier.purchaseCount > 0);
+  if (activity === 'unused') rows = rows.filter((supplier) => !supplier.purchaseCount);
+  rows = sortSupplierRows(rows, req.query.sort);
 
-  const totalCount = total ?? data.length;
+  const totalCount = rows.length;
   res.json({
     ok: true,
-    data,
+    data: rows.slice(skip, skip + limit),
+    meta: { countries, cities },
     pagination: {
       page,
       pageSize: limit,
