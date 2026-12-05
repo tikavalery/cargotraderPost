@@ -6,11 +6,10 @@ import { useWarehouseWorker, warehouseMatches } from '../../context/WarehouseWor
 import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import { useToast } from '../../context/ToastContext';
-import { useSyncedSearch } from '../../context/SearchContext';
 import { useT } from '../../i18n/LanguageContext';
 import AppShell from '../../layout/AppShell';
 import { warehousesApi } from '../../api';
-import { useWarehouses, filterWarehouses } from '../../hooks/useWarehouses';
+import { useWarehouses } from '../../hooks/useWarehouses';
 import { useStores } from '../../hooks/useStores';
 import { useShipments } from '../../hooks/useShipments';
 import { useWarehouseDetail } from '../../hooks/useWarehouseDetail';
@@ -35,7 +34,6 @@ export default function WarehousesPage() {
   const { canManageWarehouses, canManageInventory } = usePermissions();
   const warehouseCtx = useWarehouseWorker();
   const { showToast } = useToast();
-  const { search } = useSyncedSearch();
   const [searchParams, setSearchParams] = useSearchParams();
   const receiveForStoreId = searchParams.get('receiveFor') || '';
   const { warehouses, meta, loading, error, refetch } = useWarehouses();
@@ -62,12 +60,12 @@ export default function WarehousesPage() {
   const [detailPageSize, setDetailPageSize] = useState(25);
 
   const filtered = useMemo(() => {
-    let list = filterWarehouses(warehouses, search).map((w) => ({ ...w, selectId: w.id }));
+    let list = warehouses.map((w) => ({ ...w, selectId: w.id }));
     if (warehouseCtx?.isWarehouseWorker && warehouseCtx?.warehouseId) {
       list = list.filter((w) => warehouseMatches(w, warehouseCtx.warehouseId));
     }
     return list;
-  }, [warehouses, search, warehouseCtx?.isWarehouseWorker, warehouseCtx?.warehouseId]);
+  }, [warehouses, warehouseCtx?.isWarehouseWorker, warehouseCtx?.warehouseId]);
 
   useEffect(() => {
     if (!warehouseCtx?.isWarehouseWorker || !warehouseCtx?.warehouseId || !detailOpen) return;
@@ -249,7 +247,7 @@ export default function WarehousesPage() {
   return (
     <AppShell
       className="app-shell--warehouses"
-      searchPlaceholder={t('Search warehouses, items, locations…')}
+      hideSearch
       breadcrumbs={BREADCRUMBS}
       navbarRight={
         canManageWarehouses ? (
@@ -297,7 +295,6 @@ export default function WarehousesPage() {
           <WarehouseGrid
             warehouses={filtered}
             totalCount={warehouses.length}
-            searchActive={Boolean(search?.trim())}
             selectedId={detailOpen ? selectedId : null}
             toolbarRight={(
               <button
