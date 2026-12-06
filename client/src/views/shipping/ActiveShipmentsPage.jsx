@@ -47,6 +47,8 @@ export default function ActiveShipmentsPage() {
   const [refreshingLocationId, setRefreshingLocationId] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const locationHydrateAttempted = useRef(false);
+  const detailRef = useRef(null);
+  detailRef.current = detail;
 
   const filtered = useMemo(
     () => filterShipments(shipments, { search, statusChip: chip, statusFilter, carrierFilter }),
@@ -105,6 +107,35 @@ export default function ActiveShipmentsPage() {
       cancelled = true;
     };
   }, [loading, shipments, refetch]);
+
+  /** The server poller writes status and location. Pull those onto the open page. */
+  useEffect(() => {
+    const timer = setInterval(() => {
+      refetch({ soft: true });
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [refetch]);
+
+  useEffect(() => {
+    const current = detailRef.current;
+    const id = current?.shipmentId || current?.id;
+    if (!id) return undefined;
+    const fresh = shipments.find((s) => (s.shipmentId || s.id) === id);
+    if (fresh) {
+      setDetail(fresh);
+      return undefined;
+    }
+    if (loading) return undefined;
+    let cancelled = false;
+    shippingApi.get(id).then((res) => {
+      if (cancelled) return;
+      const openId = detailRef.current?.shipmentId || detailRef.current?.id;
+      if (openId === id && res.data?.data) setDetail(res.data.data);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [shipments, loading]);
 
   const delayedCount = shipments.filter((s) => s.status === 'Delayed').length;
   const routes = new Set(shipments.map((s) => `${s.origin}-${s.dest}`)).size;

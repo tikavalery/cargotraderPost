@@ -8,9 +8,36 @@ import { STATUS_BADGE, TRACKING_STAGES } from './carrierTypes.js';
 import { shipmentByIdFilter } from '../../utils/shipmentHelpers.js';
 import { applyEventLocation, formatLocationLabel } from './locationHelpers.js';
 
+const STATUS_ORDER = [
+  'Pending',
+  'In Transit',
+  'Delayed',
+  'At Customs',
+  'Arrived',
+  'Delivered',
+  'Offloaded',
+  'Closed'
+];
+
 function isTraveler(shipment) {
   const tn = String(shipment.trackingNumber || shipment.container || '');
   return /traveler/i.test(tn) || /traveler/i.test(shipment.carrier || '') || shipment.shippingMethod === 'traveler';
+}
+
+function asIso(value) {
+  if (value == null || value === '') return value;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
+/** Mock stages must not walk a shipment backward (for example In Transit → Pending). */
+function shouldApplyStatus(previous, next, provider) {
+  if (!next || next === previous) return false;
+  if (provider !== 'mock') return true;
+  const prevRank = STATUS_ORDER.indexOf(previous);
+  const nextRank = STATUS_ORDER.indexOf(next);
+  if (prevRank === -1 || nextRank === -1) return true;
+  return nextRank >= prevRank;
 }
 
 async function findShipment(businessId, shipmentId) {
@@ -162,7 +189,7 @@ export async function refreshShipmentTracking(
     autoTrack: shipment.tracking?.autoTrack !== false,
     provider: result.provider,
     carrierCode: result.carrierCode || shipment.tracking?.carrierCode || '',
-    lastPolledAt: new Date(),
+    lastPolledAt: new Date().toISOString(),
     mockStage,
     lastError: result.ok ? '' : result.error || 'Tracking failed'
   };
@@ -217,7 +244,7 @@ export async function refreshShipmentTracking(
       source: result.provider,
       notified: false
     });
-    shipment.tracking.lastEventAt = ev.occurredAt;
+    shipment.tracking.lastEventAt = asIso(ev.occurredAt);
   }
 
   if (toCreate.length) {
@@ -259,7 +286,7 @@ export async function refreshShipmentTracking(
     if (stored.length) applyEventLocation(shipment, stored[stored.length - 1]);
   }
 
-  if (latestStatus && latestStatus !== previousStatus) {
+  if (shouldApplyStatus(previousStatus, latestStatus, result.provider)) {
     shipment.status = latestStatus;
     shipment.statusBadge = STATUS_BADGE[latestStatus] || shipment.statusBadge;
     if (['Delivered', 'Closed', 'Offloaded'].includes(latestStatus)) {
@@ -269,15 +296,15 @@ export async function refreshShipmentTracking(
     shipment.statusHistory.push({
       status: latestStatus,
       note: `Auto-tracking (${result.provider})`,
-      at: new Date()
+      at: new Date().toISOString()
     });
   }
 
   await shipment.save();
 
-  if (newEvents.length && latestStatus !== previousStatus) {
+  if (newEvents.length && shipment.status !== previousStatus) {
     const last = newEvents[newEvents.length - 1];
-    await notifyBusiness(shipment, latestStatus, last.description);
+    await notifyBusiness(shipment, shipment.status, last.description);
     await TrackingEvent.updateMany(
       { _id: { $in: newEvents.map((e) => e._id) } },
       { $set: { notified: true } }

@@ -28,6 +28,7 @@ export default function ShipmentDetailModal({
   onClose,
   onMarkArrived,
   onItemsChanged,
+  onShipmentUpdated,
   completed,
   readOnly = false,
   canViewCost = true,
@@ -69,6 +70,24 @@ export default function ShipmentDetailModal({
     if (!open || !shipment) return;
     setLiveShipment(shipment);
   }, [open, shipment]);
+
+  // Pull the latest carrier status and location when an active shipment is opened.
+  useEffect(() => {
+    if (!open || !shipmentId || completed) return undefined;
+    let cancelled = false;
+    shippingApi.refreshTracking(shipmentId, { advanceMock: false })
+      .then((res) => {
+        if (cancelled || !res.data?.ok) return;
+        const next = res.data.shipment;
+        if (!next) return;
+        setLiveShipment((prev) => ({ ...prev, ...next }));
+        onShipmentUpdated?.(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, shipmentId, completed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
