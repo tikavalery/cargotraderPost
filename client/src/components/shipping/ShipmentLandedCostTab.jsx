@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { shippingApi } from '../../services/shippingApi';
+import { fromXaf, toXaf } from '../../constants/financeConstants';
 import { formatXaf } from '../../utils/format';
 import {
   DEFAULT_LANDED_RATES,
@@ -13,6 +14,48 @@ function numOrEmpty(v) {
   if (v === '' || v == null) return '';
   const n = Number(v);
   return Number.isFinite(n) ? n : '';
+}
+
+function usdTextFromXaf(value) {
+  if (value === '' || value == null) return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  return String(fromXaf(n, 'USD'));
+}
+
+/** Freight and clearing are stored in XAF. The field shows and accepts US dollars. */
+function UsdInput({ id, valueXaf, onChangeXaf, disabled, ariaLabel }) {
+  const [draft, setDraft] = useState(null);
+  const shown = draft != null ? draft : usdTextFromXaf(valueXaf);
+
+  return (
+    <div className="ship-lc-usd">
+      <span className="ship-lc-usd-prefix" aria-hidden="true">$</span>
+      <input
+        id={id}
+        type="number"
+        min="0"
+        step="0.01"
+        className="ship-lc-input ship-lc-input-usd"
+        value={shown}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onFocus={() => setDraft(usdTextFromXaf(valueXaf))}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          if (raw === '' || raw === '.') {
+            onChangeXaf('');
+            return;
+          }
+          const n = Number(raw);
+          if (!Number.isFinite(n)) return;
+          onChangeXaf(toXaf(Math.max(0, n), 'USD'));
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </div>
+  );
 }
 
 function MoneyInput({ value, onChange, disabled, ariaLabel }) {
@@ -265,21 +308,23 @@ export default function ShipmentLandedCostTab({
           />
         </div>
         <div className="ship-lc-rate">
-          <label htmlFor="lc-freight">Freight total</label>
-          <MoneyInput
-            value={rates.freightTotalXaf}
+          <label htmlFor="lc-freight">Freight total (USD)</label>
+          <UsdInput
+            id="lc-freight"
+            valueXaf={rates.freightTotalXaf}
             disabled={readOnly || !itemCount}
-            ariaLabel="Freight total"
-            onChange={(v) => updateRate('freightTotalXaf', v)}
+            ariaLabel="Freight total in US dollars"
+            onChangeXaf={(v) => updateRate('freightTotalXaf', v)}
           />
         </div>
         <div className="ship-lc-rate">
-          <label htmlFor="lc-clear">Clearing / handling</label>
-          <MoneyInput
-            value={rates.clearingXaf}
+          <label htmlFor="lc-clear">Clearing / handling (USD)</label>
+          <UsdInput
+            id="lc-clear"
+            valueXaf={rates.clearingXaf}
             disabled={readOnly || !itemCount}
-            ariaLabel="Clearing fee"
-            onChange={(v) => updateRate('clearingXaf', v)}
+            ariaLabel="Clearing and handling in US dollars"
+            onChangeXaf={(v) => updateRate('clearingXaf', v)}
           />
         </div>
       </div>
