@@ -33,6 +33,108 @@
 .filter-chip:hover { border-color: var(--primary); color: var(--primary); }
 .filter-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
+.ship-track-connect {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #F0FFF4;
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  border-left: 4px solid var(--success);
+  border-radius: var(--radius);
+}
+.ship-track-connect-icon {
+  color: var(--success);
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.ship-track-connect-copy {
+  flex: 1;
+  min-width: 0;
+}
+.ship-track-connect-copy strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-dark);
+}
+.ship-track-connect-copy p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-mid, #5c6b7a);
+}
+.ship-track-demo-btn {
+  flex-shrink: 0;
+}
+.ship-track-demo-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #E8F8EF;
+  color: #1E7A45;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.ship-track-timeline {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: #F7FBFF;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.ship-track-timeline-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+.ship-track-timeline-title .ship-track-demo-chip {
+  margin-top: 0;
+}
+.ship-track-timeline-empty {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-mid, #5c6b7a);
+}
+.ship-track-timeline-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow: auto;
+}
+.ship-track-timeline-list li {
+  display: grid;
+  grid-template-columns: 110px minmax(120px, 180px) 1fr;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dark);
+}
+.ship-track-timeline-list li span:last-child {
+  color: var(--text-mid, #5c6b7a);
+}
+@media (max-width: 720px) {
+  .ship-track-connect {
+    flex-wrap: wrap;
+  }
+  .ship-track-demo-btn {
+    width: 100%;
+  }
+  .ship-track-timeline-list li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
 .alert-banner { background: #FFF8ED; border: 1px solid rgba(245,166,35,0.35); border-left: 4px solid var(--accent); border-radius: var(--radius); padding: 12px 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
 .alert-banner.success { background: #F0FFF4; border-color: rgba(46,204,113,0.35); border-left-color: var(--success); }
 .alert-banner i.alert-icon { color: #D4880F; font-size: 15px; flex-shrink: 0; }

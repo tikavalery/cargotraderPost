@@ -11,6 +11,7 @@ const viewAuth = authorizePermission('viewShipments');
 const manageAuth = authorizePermission('manageShipments');
 
 router.get('/stats', viewAuth, ctrl.getStats);
+router.get('/tracking/status', viewAuth, ctrl.trackingStatus);
 router.get('/shipments/next-id', viewAuth, ctrl.nextId);
 router.get('/shipments', viewAuth, ctrl.listShipments);
 router.get('/shipments/:shipmentId', viewAuth, ctrl.getShipment);

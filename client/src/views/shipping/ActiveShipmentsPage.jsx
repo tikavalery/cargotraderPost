@@ -46,6 +46,8 @@ export default function ActiveShipmentsPage() {
   const [detail, setDetail] = useState(null);
   const [refreshingLocationId, setRefreshingLocationId] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [trackingMode, setTrackingMode] = useState('demo');
+  const [demoRunning, setDemoRunning] = useState(false);
   const locationHydrateAttempted = useRef(false);
   const detailRef = useRef(null);
   detailRef.current = detail;
@@ -107,6 +109,19 @@ export default function ActiveShipmentsPage() {
       cancelled = true;
     };
   }, [loading, shipments, refetch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (typeof shippingApi.trackingStatus !== 'function') return undefined;
+    shippingApi.trackingStatus()
+      .then((res) => {
+        if (!cancelled && res.data?.mode === 'live') setTrackingMode('live');
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /** The server poller writes status and location. Pull those onto the open page. */
   useEffect(() => {
@@ -225,6 +240,50 @@ export default function ActiveShipmentsPage() {
     } catch (e) {
       showToast(e.response?.data?.message || 'Could not mark shipment as arrived');
       throw e;
+    }
+  };
+
+  const handleRunTrackingDemo = async () => {
+    const targets = shipments.filter((s) => {
+      if (s.isTraveler) return false;
+      if (['Delivered', 'Closed', 'Offloaded', 'Cancelled'].includes(s.status)) return false;
+      return String(s.trackingNumber || s.container || '').trim().length >= 4;
+    });
+    if (!targets.length) {
+      showToast('Add a container or tracking number of at least 4 characters, then run the demo');
+      return;
+    }
+    setDemoRunning(true);
+    let moved = 0;
+    let lastPlace = '';
+    let lastStatus = '';
+    try {
+      for (const s of targets.slice(0, 8)) {
+        const id = s.shipmentId || s.id;
+        try {
+          const res = await shippingApi.refreshTracking(id, { advanceMock: trackingMode !== 'live' });
+          const data = res.data || {};
+          if (data.ok === false) continue;
+          moved += 1;
+          lastPlace = data.currentLocation || [data.currentCity, data.currentCountry].filter(Boolean).join(', ') || lastPlace;
+          lastStatus = data.status || lastStatus;
+        } catch {
+          /* keep going so one shipment does not stop the demo */
+        }
+      }
+      await refetch({ soft: true });
+      if (!moved) {
+        showToast('The tracking service did not update these shipments');
+        return;
+      }
+      const where = lastPlace ? ` Latest location: ${lastPlace}` : '';
+      const statusBit = lastStatus ? ` (${lastStatus})` : '';
+      showToast(
+        `Tracking demo updated ${moved} shipment${moved === 1 ? '' : 's'}.${where}${statusBit}`,
+        'success'
+      );
+    } finally {
+      setDemoRunning(false);
     }
   };
 
@@ -475,6 +534,37 @@ export default function ActiveShipmentsPage() {
           </div>
 
           <AccountantReadOnlyNotice module="shipping" />
+
+          <div className="ship-track-connect" role="status">
+            <i className="fas fa-satellite-dish ship-track-connect-icon" aria-hidden />
+            <div className="ship-track-connect-copy">
+              <strong>
+                {trackingMode === 'live'
+                  ? t('Live carrier tracking is connected.')
+                  : t('Demo tracking is connected.')}
+              </strong>
+              <p>
+                {trackingMode === 'live'
+                  ? t('Container and tracking numbers are checked with the carrier, and status and location update from that result.')
+                  : t('A container or tracking number is sent to the demo carrier. Run a demo step to move status and location one stage, the same way a live carrier API would.')}
+              </p>
+            </div>
+            {canManageShipments && (
+              <button
+                type="button"
+                className="btn-ghost ship-track-demo-btn"
+                onClick={handleRunTrackingDemo}
+                disabled={demoRunning}
+              >
+                <i className={`fas ${demoRunning ? 'fa-spinner fa-spin' : 'fa-route'}`} aria-hidden />
+                {demoRunning
+                  ? t('Checking tracking…')
+                  : trackingMode === 'live'
+                    ? t('Check tracking')
+                    : t('Run tracking demo')}
+              </button>
+            )}
+          </div>
 
           <PlanLimitBanner
             feature="shipments"

@@ -280,6 +280,7 @@ export async function refreshShipmentTracking(
 
   const latestFromCarrier = result.events[result.events.length - 1];
   if (latestFromCarrier) {
+    shipment.tracking.lastDescription = latestFromCarrier.description || '';
     applyEventLocation(shipment, latestFromCarrier);
   } else {
     const stored = await listEvents(businessId, shipment.shipmentId);

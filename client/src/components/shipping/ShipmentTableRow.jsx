@@ -35,7 +35,14 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
           {label ? (
             <>
               <span className="ship-location-place">{label}</span>
-              {updated ? <span className="ship-location-updated">Updated {updated}</span> : null}
+              {s.trackingNote ? (
+                <span className="ship-location-updated">{s.trackingNote}</span>
+              ) : updated ? (
+                <span className="ship-location-updated">Updated {updated}</span>
+              ) : null}
+              {s.trackingDemo && (s.trackingProvider === 'mock' || s.trackingNote) ? (
+                <span className="ship-track-demo-chip">Demo</span>
+              ) : null}
             </>
           ) : (
             <span className="ship-location-empty">

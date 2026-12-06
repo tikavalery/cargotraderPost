@@ -29,6 +29,7 @@ import {
   maybeRegisterTracking,
   refreshShipmentTracking
 } from '../services/tracking/trackingService.js';
+import { trackingConnection } from '../services/tracking/carrierFactory.js';
 import { uploadDocumentBuffer, parseDataUrl, fetchRemoteFileBuffer, formatBytes } from '../services/cloudinaryUpload.service.js';
 import { isCloudinaryConfigured } from '../config/cloudinary.js';
 
@@ -669,6 +670,12 @@ export const nextId = asyncHandler(async (req, res) => {
     Expires: '0'
   });
   res.status(200).json({ ok: true, shipmentId: id });
+});
+
+/** Demo vs live carrier connection. No secrets are returned. */
+export const trackingStatus = asyncHandler(async (req, res) => {
+  const connection = trackingConnection();
+  res.json({ ok: true, ...connection });
 });
 
 /** Live carrier tracking timeline + history. */

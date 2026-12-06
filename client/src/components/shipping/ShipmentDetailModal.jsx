@@ -53,6 +53,7 @@ export default function ShipmentDetailModal({
   const [activeTab, setActiveTab] = useState('items');
   const [worksheetTotals, setWorksheetTotals] = useState(null);
   const [liveShipment, setLiveShipment] = useState(shipment);
+  const [trackingEvents, setTrackingEvents] = useState([]);
   const { warehouses } = useWarehouses();
   const { stores: allStores } = useStores({ lite: true });
   const { shipments: activeShipments } = useShipments({ mode: 'active', limit: 100 });
@@ -62,6 +63,7 @@ export default function ShipmentDetailModal({
   useEffect(() => {
     setLiveShipment(shipment);
     setWorksheetTotals(null);
+    setTrackingEvents([]);
     setActiveTab('items');
   }, [shipmentId, open]);
 
@@ -71,19 +73,26 @@ export default function ShipmentDetailModal({
     setLiveShipment(shipment);
   }, [open, shipment]);
 
-  // Pull the latest carrier status and location when an active shipment is opened.
+  // Pull the latest carrier status, location, and event list when a shipment is opened.
   useEffect(() => {
-    if (!open || !shipmentId || completed) return undefined;
+    if (!open || !shipmentId) return undefined;
     let cancelled = false;
-    shippingApi.refreshTracking(shipmentId, { advanceMock: false })
-      .then((res) => {
-        if (cancelled || !res.data?.ok) return;
-        const next = res.data.shipment;
-        if (!next) return;
+    const apply = (data) => {
+      if (cancelled || !data) return;
+      if (Array.isArray(data.events)) setTrackingEvents(data.events);
+      const next = data.shipment;
+      if (next && data.ok !== false) {
         setLiveShipment((prev) => ({ ...prev, ...next }));
-        onShipmentUpdated?.(next);
-      })
-      .catch(() => {});
+        if (!completed) onShipmentUpdated?.(next);
+      }
+    };
+    const request = completed
+      ? shippingApi.getTracking(shipmentId)
+      : shippingApi.refreshTracking(shipmentId, { advanceMock: false });
+    request.then((res) => apply(res.data)).catch(() => {
+      if (completed) return;
+      shippingApi.getTracking(shipmentId).then((res) => apply(res.data)).catch(() => {});
+    });
     return () => {
       cancelled = true;
     };
@@ -413,6 +422,32 @@ export default function ShipmentDetailModal({
         </div>
 
         <div className="fw-modal-body">
+          {(trackingEvents.length > 0 || displayShipment.trackingNumber || displayShipment.container) && (
+            <div className="ship-track-timeline" aria-label={t('Tracking updates')}>
+              <div className="ship-track-timeline-title">
+                <i className="fas fa-route" aria-hidden />
+                <span>{t('Tracking updates')}</span>
+                <span className="ship-track-demo-chip">
+                  {displayShipment.trackingDemo === false ? t('Live carrier') : t('Demo carrier')}
+                </span>
+              </div>
+              {trackingEvents.length === 0 ? (
+                <p className="ship-track-timeline-empty">
+                  {t('No tracking events yet. Run the tracking demo on Active Shipments.')}
+                </p>
+              ) : (
+                <ol className="ship-track-timeline-list">
+                  {[...trackingEvents].reverse().map((ev) => (
+                    <li key={ev.id || `${ev.carrierStatus}-${ev.occurredAt}`}>
+                      <strong>{ev.status}</strong>
+                      <span>{ev.location || [ev.city, ev.country].filter(Boolean).join(', ') || '—'}</span>
+                      <span>{ev.description}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
           {activeTab === 'landed' ? (
             <ShipmentLandedCostTab
               shipmentId={shipmentId}

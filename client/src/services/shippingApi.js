@@ -27,6 +27,7 @@ export const shippingApi = {
   createDocument: (data) => api.post('/shipping/documents', data),
   updateDocument: (id, data) => api.put(`/shipping/documents/${id}`, data),
   deleteDocument: (id) => api.delete(`/shipping/documents/${id}`),
+  trackingStatus: () => api.get('/shipping/tracking/status'),
   getTracking: (id) => api.get(`/shipping/shipments/${id}/tracking`),
   refreshTracking: (id, { advanceMock = true } = {}) =>
     api.post(`/shipping/shipments/${id}/tracking/refresh`, { advanceMock })

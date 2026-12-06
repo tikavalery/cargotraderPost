@@ -931,6 +931,20 @@ const fr = {
   POS: 'POS',
   'Shipments & Logistics': 'Expéditions et logistique',
   'Active tracking across {count} routes': 'Suivi actif sur {count} itinéraires',
+  'Demo tracking is connected.': 'Le suivi de démonstration est connecté.',
+  'Live carrier tracking is connected.': 'Le suivi transporteur en direct est connecté.',
+  'A container or tracking number is sent to the demo carrier. Run a demo step to move status and location one stage, the same way a live carrier API would.':
+    'Un numéro de conteneur ou de suivi est envoyé au transporteur de démonstration. Lancez une étape de démo pour faire avancer le statut et le lieu, comme le ferait une API transporteur.',
+  'Container and tracking numbers are checked with the carrier, and status and location update from that result.':
+    'Les numéros de conteneur et de suivi sont vérifiés auprès du transporteur, puis le statut et le lieu sont mis à jour.',
+  'Run tracking demo': 'Lancer la démo de suivi',
+  'Check tracking': 'Vérifier le suivi',
+  'Checking tracking…': 'Vérification du suivi…',
+  'Tracking updates': 'Mises à jour du suivi',
+  'Demo carrier': 'Transporteur de démo',
+  'Live carrier': 'Transporteur en direct',
+  'No tracking events yet. Run the tracking demo on Active Shipments.':
+    'Pas encore d’événements de suivi. Lancez la démo de suivi dans les expéditions actives.',
   'Print Docs': 'Imprimer les docs',
   'Export All Shipments': 'Exporter toutes les expéditions',
   'Shipments this year': 'Expéditions cette année',
