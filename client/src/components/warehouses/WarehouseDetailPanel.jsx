@@ -21,13 +21,20 @@ import {
   printInventoryLabels,
   printInventoryReport
 } from '../../utils/inventoryExport';
-import { useT } from '../../i18n/LanguageContext';
+import { useLocale, useT } from '../../i18n/LanguageContext';
 import { categoryLabel } from '../../constants/categories';
 
 const TAB_DEFS = [
   { id: 'stock', label: 'Stock List', icon: 'fa-boxes' },
   { id: 'log', label: 'Inbound/Outbound Log', icon: 'fa-history' }
 ];
+
+function logClock(log, locale) {
+  if (!log?.createdAt) return '';
+  const parsed = new Date(log.createdAt);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+}
 
 export default function WarehouseDetailPanel({
   open,
@@ -56,6 +63,7 @@ export default function WarehouseDetailPanel({
   readOnly = false
 }) {
   const translate = useT();
+  const locale = useLocale();
   const { canViewCost } = usePermissions();
   const sortOptions = inventorySortOptions({ includeCost: canViewCost });
   const { groups: catalogGroups } = useInventoryMeta();
@@ -552,7 +560,7 @@ export default function WarehouseDetailPanel({
                         </div>
                         <div className="log-right">
                           <div className={`log-qty ${log.type}`}>{log.type === 'inbound' ? '+' : '-'}{log.qty}</div>
-                          <div className="log-date">{log.ago}</div>
+                          <div className="log-date">{logClock(log, locale)}</div>
                         </div>
                       </div>
                     ))
