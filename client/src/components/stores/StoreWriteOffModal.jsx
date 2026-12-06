@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../i18n/LanguageContext';
 import { WRITE_OFF_REASONS } from '../../constants/storeWriteOff';
 
-export default function StoreWriteOffModal({ open, lines, saving, onClose, onConfirm }) {
+export default function StoreWriteOffModal({
+  open,
+  lines,
+  saving,
+  onClose,
+  onConfirm,
+  title = 'Write off store stock',
+  subtitle = 'These units leave the shelf. The purchase stays on record, and the store inventory value drops by what you remove.',
+  notePlaceholder = 'Why are these goods leaving the shelf?'
+}) {
   const t = useT();
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
@@ -48,12 +57,10 @@ export default function StoreWriteOffModal({ open, lines, saving, onClose, onCon
           <div className="pos-modal-header">
             <div>
               <div className="pos-modal-title" id="store-writeoff-title">
-                {t('Write off store stock')}
+                {t(title)}
               </div>
               <div className="pos-modal-sub">
-                {t(
-                  'These units leave the shelf. The purchase stays on record, and the store inventory value drops by what you remove.'
-                )}
+                {t(subtitle)}
               </div>
             </div>
             <button type="button" className="pos-modal-close" onClick={onClose} aria-label={t('Close')}>
@@ -88,7 +95,7 @@ export default function StoreWriteOffModal({ open, lines, saving, onClose, onCon
                 className="form-textarea"
                 maxLength={500}
                 value={note}
-                placeholder={t('Why are these goods leaving the shelf?')}
+                placeholder={t(notePlaceholder)}
                 onChange={(event) => setNote(event.target.value)}
               />
             </div>

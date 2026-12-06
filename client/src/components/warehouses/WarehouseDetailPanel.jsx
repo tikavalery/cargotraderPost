@@ -14,7 +14,7 @@ import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import TablePagination from '../common/TablePagination';
 import StockBulkSelectionBar from '../common/StockBulkSelectionBar';
 import WarehouseStockItemModal from './WarehouseStockItemModal';
-import { inventoryItemsApi } from '../../api';
+import StoreWriteOffModal from '../stores/StoreWriteOffModal';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import {
   exportInventoryCsv,
@@ -49,7 +49,6 @@ export default function WarehouseDetailPanel({
   onPageSize,
   onClose,
   onTransfer,
-  onDeleteStock,
   onRefresh,
   transferTick = 0,
   warehousesApi,
@@ -75,7 +74,8 @@ export default function WarehouseDetailPanel({
   const [editItem, setEditItem] = useState(null);
   const [viewItem, setViewItem] = useState(null);
   const [itemSaving, setItemSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [writeOffSaving, setWriteOffSaving] = useState(false);
 
   const stockRows = useMemo(
     () => stock.map((r) => ({ ...r, selectId: r._id || r.id })),
@@ -170,29 +170,34 @@ export default function WarehouseDetailPanel({
     if (!ok) showToast('Allow pop-ups to print the warehouse report');
   };
 
-  const handleBulkDelete = async () => {
-    if (!selection.count || readOnly) return;
-    const count = selection.count;
-    if (!window.confirm(`Delete ${count} selected item(s) from this warehouse? This cannot be undone.`)) {
-      return;
-    }
-    setDeleting(true);
+  const writeOffLines = selection.selectedRows
+    .map((row) => ({
+      id: row._id || row.id,
+      name: row.name || translate('Item'),
+      sku: row.sku || '',
+      onHand: Math.max(1, Math.floor(Number(row.qty) || 1))
+    }))
+    .filter((row) => row.id);
+
+  const handleWriteOff = async ({ reason, note, lines }) => {
+    if (readOnly || !warehouseId) return;
+    setWriteOffSaving(true);
     try {
-      const ids = selection.selectedRows.map((r) => r._id || r.id).filter(Boolean);
-      if (onDeleteStock) {
-        await onDeleteStock(ids);
-      } else {
-        await inventoryItemsApi.bulkDelete(ids);
-      }
+      const res = await warehousesApi.writeOff(warehouseId, { reason, note, lines });
+      const units = Number(res.data?.units) || lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+      showToast(
+        units === 1 ? translate('1 unit written off') : translate('{count} units written off', { count: units }),
+        'success'
+      );
+      setWriteOffOpen(false);
       selection.clearSelection();
       emitInventoryChanged();
-      reload();
+      await reload();
       onRefresh?.();
-      showToast(count === 1 ? 'Item deleted' : `${count} item(s) deleted`, 'success');
     } catch (e) {
-      showToast(e.response?.data?.message || 'Delete failed');
+      showToast(e.response?.data?.message || translate('Could not write off this stock'));
     } finally {
-      setDeleting(false);
+      setWriteOffSaving(false);
     }
   };
 
@@ -393,13 +398,13 @@ export default function WarehouseDetailPanel({
                           hidden: readOnly || selection.count !== 1
                         },
                         {
-                          key: 'delete',
-                          icon: 'fa-trash',
-                          label: 'Delete Selected',
-                          shortLabel: 'Delete',
-                          onClick: handleBulkDelete,
+                          key: 'writeoff',
+                          icon: 'fa-clipboard-list',
+                          label: 'Write off',
+                          shortLabel: 'Write off',
+                          onClick: () => setWriteOffOpen(true),
                           danger: true,
-                          disabled: deleting,
+                          disabled: writeOffSaving,
                           hidden: readOnly
                         }
                       ]}
@@ -529,7 +534,7 @@ export default function WarehouseDetailPanel({
                     <div className="damage-empty">
                       <i className="fas fa-history" />
                       <div className="empty-title">No activity logged yet</div>
-                      <div className="empty-sub">Transfers and stock changes will appear in this log</div>
+                      <div className="empty-sub">{translate('Transfers, write-offs, and stock changes will appear in this log')}</div>
                     </div>
                   ) : (
                     logs.map((log) => (
@@ -586,6 +591,19 @@ export default function WarehouseDetailPanel({
           emitInventoryChanged();
           reload();
         }}
+      />
+
+      <StoreWriteOffModal
+        open={writeOffOpen}
+        lines={writeOffLines}
+        saving={writeOffSaving}
+        title="Write off warehouse stock"
+        subtitle="These units leave the warehouse. The purchase stays on record, and the warehouse stock value drops by what you remove."
+        notePlaceholder="Why are these goods leaving the warehouse?"
+        onClose={() => {
+          if (!writeOffSaving) setWriteOffOpen(false);
+        }}
+        onConfirm={handleWriteOff}
       />
 
       <ViewItemModal

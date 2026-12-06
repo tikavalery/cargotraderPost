@@ -35,6 +35,7 @@ import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/finan
 import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
+import { writeOffWarehouseStock as applyWarehouseWriteOff } from '../utils/warehouseWriteOff.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
@@ -360,15 +361,32 @@ export const updateStock = asyncHandler(async (req, res) => {
 });
 
 export const deleteStock = asyncHandler(async (req, res) => {
+  throw new ApiError(
+    400,
+    'Write off this stock with a reason and a note. Warehouse stock cannot be removed without a record.'
+  );
+});
+
+export const writeOffStock = asyncHandler(async (req, res) => {
   const wh = await findWarehouseScoped(req, req.params.warehouseId);
-  const doc = await Item.findOneAndDelete({
-    business: req.businessId,
-    _id: req.params.itemId,
-    ...warehouseMatchFilter(wh)
-  });
-  if (!doc) throw new ApiError(404, 'Item not found');
+  let records;
+  try {
+    records = await applyWarehouseWriteOff(req.businessId, wh, req.body.lines, {
+      reason: req.body.reason,
+      note: req.body.note,
+      userName: req.userDoc?.name || req.userDoc?.email || 'Staff'
+    });
+  } catch (err) {
+    throw new ApiError(err.statusCode || 400, err.message);
+  }
   invalidateFinanceSync(req.businessId);
-  res.json({ ok: true, message: 'Deleted' });
+  const units = records.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+  res.json({
+    ok: true,
+    removed: records.length,
+    units,
+    message: units === 1 ? '1 unit written off' : `${units} units written off`
+  });
 });
 
 export const getLogs = asyncHandler(async (req, res) => {
@@ -380,7 +398,7 @@ export const getLogs = asyncHandler(async (req, res) => {
     locationKind: { $ne: 'shipment' }
   })
     .sort({ createdAt: -1 })
-    .limit(100);
+    .limit(500);
   res.json({
     ok: true,
     data: logs.map((l) => ({

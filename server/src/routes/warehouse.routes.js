@@ -23,5 +23,6 @@ router.delete('/:warehouseId', authorizePermission('manageWarehouses'), ctrl.del
 router.post('/:warehouseId/stock', manageAuth, enforceInventoryLimit, ctrl.addStock);
 router.put('/:warehouseId/stock/:itemId', manageAuth, ctrl.updateStock);
 router.delete('/:warehouseId/stock/:itemId', manageAuth, ctrl.deleteStock);
+router.post('/:warehouseId/write-offs', manageAuth, ctrl.writeOffStock);
 
 export default router;

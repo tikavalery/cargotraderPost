@@ -58,6 +58,7 @@ model Business {
   warehouseStaff     WarehouseStaff[]
   warehouseLogs      WarehouseLog[]
   warehouseDamages   WarehouseDamage[]
+  warehouseWriteOffs WarehouseWriteOff[]
   bales              Bale[]
   purchases          Purchase[]
   suppliers          Supplier[]
@@ -164,6 +165,7 @@ model Warehouse {
   staff            WarehouseStaff[]
   logs             WarehouseLog[]
   damages          WarehouseDamage[]
+  writeOffs        WarehouseWriteOff[]
   stockFrom        StockMovement[] @relation("StockFrom")
   stockTo          StockMovement[] @relation("StockTo")
 
@@ -265,6 +267,29 @@ model WarehouseDamage {
 
   @@index([businessId])
   @@map("warehouse_damages")
+}
+
+model WarehouseWriteOff {
+  id             String    @id @default(cuid())
+  businessId     String
+  business       Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  warehouseIdRef String
+  warehouse      Warehouse @relation(fields: [warehouseIdRef], references: [id], onDelete: Cascade)
+  warehouseId    String
+  warehouseName  String    @default("")
+  itemName       String    @default("")
+  sku            String    @default("")
+  itemId         String    @default("")
+  quantity       Float     @default(0)
+  unitCost       Float     @default(0)
+  totalCost      Float     @default(0)
+  reason         String
+  note           String    @default("")
+  userName       String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@index([businessId, warehouseId, createdAt])
+  @@map("warehouse_write_offs")
 }
 
 model Bale {

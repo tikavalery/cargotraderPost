@@ -175,6 +175,7 @@ export const warehousesApi = {
   addStock: (id, data) => api.post(`/warehouses/${id}/stock`, data),
   updateStock: (id, itemId, data) => api.put(`/warehouses/${id}/stock/${itemId}`, data),
   deleteStock: (id, itemId) => api.delete(`/warehouses/${id}/stock/${itemId}`),
+  writeOff: (id, data) => api.post(`/warehouses/${id}/write-offs`, data),
   logs: (id) => api.get(`/warehouses/${id}/logs`),
   transfer: (data) => api.post('/warehouses/transfer', data)
 };

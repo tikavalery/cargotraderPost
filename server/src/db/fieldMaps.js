@@ -68,6 +68,10 @@ export const MODEL_FIELD_MAPS = {
     toPrisma: { _id: 'id', business: 'businessId', warehouse: 'warehouseId' },
     fromPrisma: { businessId: 'business', warehouseId: 'warehouse' }
   },
+  WarehouseWriteOff: {
+    toPrisma: { _id: 'id', business: 'businessId', warehouse: 'warehouseIdRef' },
+    fromPrisma: { businessId: 'business', warehouseIdRef: 'warehouse' }
+  },
   Bale: {
     toPrisma: {
       _id: 'id',

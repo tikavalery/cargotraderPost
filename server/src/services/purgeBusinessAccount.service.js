@@ -8,7 +8,8 @@ import {
   StockMovement,
   WarehouseStaff,
   WarehouseLog,
-  WarehouseDamage
+  WarehouseDamage,
+  WarehouseWriteOff
 } from '../models/Warehouse.js';
 import Store, { StoreLog, StoreWriteOff } from '../models/Store.js';
 import Shipment from '../models/Shipment.js';
@@ -73,6 +74,7 @@ export async function purgeBusinessAccount(businessId) {
     WarehouseStaff.deleteMany(filter),
     WarehouseLog.deleteMany(filter),
     WarehouseDamage.deleteMany(filter),
+    WarehouseWriteOff.deleteMany(filter),
     Store.deleteMany(filter),
     StoreLog.deleteMany(filter),
     StoreWriteOff.deleteMany(filter),

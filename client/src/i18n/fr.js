@@ -498,6 +498,12 @@ const fr = {
   'Stock written off': 'Stock radié',
   'Transfers and stock changes will appear in this log':
     'Les transferts et changements de stock apparaîtront ici',
+  'Write off warehouse stock': 'Radier le stock de l’entrepôt',
+  'These units leave the warehouse. The purchase stays on record, and the warehouse stock value drops by what you remove.':
+    'Ces unités quittent l’entrepôt. L’achat reste enregistré, et la valeur du stock entrepôt baisse du montant retiré.',
+  'Why are these goods leaving the warehouse?': 'Pourquoi ces articles quittent-ils l’entrepôt ?',
+  'Transfers, write-offs, and stock changes will appear in this log':
+    'Les transferts, les radiations et les changements de stock apparaîtront ici',
   Staff: 'Personnel',
   'Add Staff': 'Ajouter du personnel',
   'Search staff…': 'Rechercher du personnel…',
