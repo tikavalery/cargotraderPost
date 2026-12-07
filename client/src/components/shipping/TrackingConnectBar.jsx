@@ -16,7 +16,7 @@ export function listTrackingTargets(shipments, { includeFinished = false } = {})
     if (shipment.isTraveler) return false;
     if (
       !includeFinished
-      && ['Delivered', 'Closed', 'Offloaded', 'Cancelled'].includes(shipment.status)
+      && ['Draft', 'Delivered', 'Closed', 'Offloaded', 'Cancelled'].includes(shipment.status)
     ) {
       return false;
     }

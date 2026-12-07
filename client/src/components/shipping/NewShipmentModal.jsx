@@ -21,8 +21,7 @@ const STATUSES = [
   'At Customs',
   'Delivered',
   'Closed',
-  'Offloaded',
-  'Cancelled'
+  'Offloaded'
 ];
 
 const EMPTY_FORM = {
@@ -39,7 +38,7 @@ const EMPTY_FORM = {
   weight: '',
   goodsValue: 0,
   freight: 0,
-  status: 'In Transit',
+  status: 'Draft',
   warehouseId: '',
   warehouseName: ''
 };
@@ -189,7 +188,18 @@ export default function NewShipmentModal({
     }));
   };
 
-  const buildPayload = () => ({
+  const isDraftRecord = !isEdit || form.status === 'Draft' || shipment?.status === 'Draft';
+
+  const startMissing = () => {
+    const missing = [];
+    if (!String(form.origin || '').trim()) missing.push('origin city');
+    if (!String(form.dest || '').trim()) missing.push('destination city');
+    if (!String(form.carrier || '').trim()) missing.push('carrier');
+    if (!String(form.container || '').trim()) missing.push('container or tracking number');
+    return missing;
+  };
+
+  const buildPayload = (status = form.status) => ({
     shipmentId: form.shipmentId || undefined,
     origin: form.origin,
     originFlag: FLAG_MAP[form.originCountry] || '🇨🇳',
@@ -207,23 +217,37 @@ export default function NewShipmentModal({
     goodsCostUsd: Number(form.goodsValue),
     freightCostUsd: Number(form.freight),
     landedCostUsd: preview,
-    status: form.status,
+    status,
+    statusNote: status === 'In Transit' && (shipment?.status === 'Draft' || !isEdit) ? 'Shipment started' : undefined,
     warehouseId: form.warehouseId,
     warehouseName: form.warehouseName
   });
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event, intent) => {
+    event.preventDefault();
+    const starting = intent === 'start';
+    if (starting) {
+      const missing = startMissing();
+      if (missing.length) {
+        showToast?.(`Add ${missing.join(', ')} before starting this shipment`);
+        return;
+      }
+    }
+    const nextStatus = intent === 'draft'
+      ? 'Draft'
+      : starting
+        ? 'In Transit'
+        : form.status;
     setSaving(true);
     try {
       if (isEdit) {
         const id = shipment.shipmentId || shipment.id;
-        const res = await shippingApi.update(id, buildPayload());
-        showToast?.('Shipment updated', 'success');
+        const res = await shippingApi.update(id, buildPayload(nextStatus));
+        showToast?.(starting ? 'Shipment started' : intent === 'draft' ? 'Draft saved' : 'Shipment updated', 'success');
         onUpdated?.(res.data.data);
       } else {
-        const res = await shippingApi.create(buildPayload());
-        showToast?.('Shipment created', 'success');
+        const res = await shippingApi.create(buildPayload(nextStatus));
+        showToast?.(starting ? 'Shipment started' : 'Draft saved', 'success');
         onCreated?.(res.data.data);
       }
       onClose();
@@ -276,7 +300,7 @@ export default function NewShipmentModal({
               <i className="fas fa-times" />
             </button>
           </div>
-          <form className="ship-modal-form" onSubmit={handleSubmit}>
+          <form className="ship-modal-form" onSubmit={(event) => handleSubmit(event, isDraftRecord ? 'draft' : 'save')}>
             <div className="ship-modal-body">
               <label className="form-label" htmlFor="ship-form-id">Shipment ID</label>
               <input id="ship-form-id" className="form-input" value={form.shipmentId} readOnly />
@@ -284,7 +308,7 @@ export default function NewShipmentModal({
               <div className="form-grid-2">
                 <div>
                   <label className="form-label" htmlFor="ship-form-origin">Origin City</label>
-                  <input id="ship-form-origin" className="form-input" value={form.origin} onChange={set('origin')} required />
+                  <input id="ship-form-origin" className="form-input" value={form.origin} onChange={set('origin')} />
                 </div>
                 <div>
                   <label className="form-label" htmlFor="ship-form-origin-country">Origin Country</label>
@@ -294,14 +318,13 @@ export default function NewShipmentModal({
                     value={form.originCountry}
                     onChange={set('originCountry')}
                     placeholder="e.g. China"
-                    required
                   />
                 </div>
               </div>
               <div className="form-grid-2">
                 <div>
                   <label className="form-label" htmlFor="ship-form-dest">Destination City</label>
-                  <input id="ship-form-dest" className="form-input" value={form.dest} onChange={set('dest')} required />
+                  <input id="ship-form-dest" className="form-input" value={form.dest} onChange={set('dest')} />
                 </div>
                 <div>
                   <label className="form-label" htmlFor="ship-form-dest-country">Destination Country</label>
@@ -311,16 +334,18 @@ export default function NewShipmentModal({
                     value={form.destCountry}
                     onChange={set('destCountry')}
                     placeholder="e.g. Cameroon"
-                    required
                   />
                 </div>
               </div>
 
-              {isEdit && (
+              {isEdit && !isDraftRecord && (
                 <div>
                   <label className="form-label" htmlFor="ship-form-status">Status</label>
                   <select id="ship-form-status" className="form-input" value={form.status} onChange={set('status')}>
-                    {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {form.status === 'Cancelled' ? <option value="Cancelled">Cancelled</option> : null}
+                    {STATUSES.filter((s) => form.status !== 'Cancelled' || s === form.status).map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -433,10 +458,28 @@ export default function NewShipmentModal({
             </div>
             <div className="ship-modal-footer">
               <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
-              <button type="submit" className="btn-primary-green" disabled={saving}>
-                <i className={`fas ${isEdit ? 'fa-save' : 'fa-check'}`} />
-                {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Shipment'}
-              </button>
+              {isDraftRecord ? (
+                <>
+                  <button type="submit" className="btn-ghost" disabled={saving}>
+                    <i className="fas fa-save" />
+                    {saving ? 'Saving…' : 'Save as Draft'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary-green"
+                    disabled={saving}
+                    onClick={(event) => handleSubmit(event, 'start')}
+                  >
+                    <i className="fas fa-play" />
+                    {saving ? 'Saving…' : 'Start Shipment'}
+                  </button>
+                </>
+              ) : (
+                <button type="submit" className="btn-primary-green" disabled={saving}>
+                  <i className="fas fa-save" />
+                  {saving ? 'Saving…' : 'Save Changes'}
+                </button>
+              )}
             </div>
           </form>
         </div>

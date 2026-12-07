@@ -25,7 +25,7 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
     '';
   const updated = formatLocationUpdated(s.lastLocationUpdate);
   const hasTracking = Boolean(String(s.trackingNumber || s.container || '').trim());
-  const canRefresh = hasTracking && !s.isTraveler;
+  const canRefresh = hasTracking && !s.isTraveler && s.status !== 'Draft' && s.status !== 'Cancelled';
 
   return (
     <div className="ship-location-cell">
@@ -83,7 +83,10 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
   );
 }
 
-function ShipmentActions({ shipment: s, onView, onEdit, onDelete, completed, stop }) {
+function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, completed, stop }) {
+  const canDelete = s.status === 'Draft';
+  const canStart = s.status === 'Draft';
+  const canCancel = ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(s.status);
   return (
     <div className="action-cell" onClick={stop}>
       <button
@@ -115,7 +118,29 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, completed, sto
       >
         <i className="fas fa-file-alt" aria-hidden />
       </Link>
-      {!completed && onDelete && (
+      {!completed && canStart && onStart && (
+        <button
+          type="button"
+          className="tbl-btn tbl-btn-icon tbl-btn-view"
+          onClick={(e) => { e.stopPropagation(); onStart(s); }}
+          aria-label="Start shipment"
+          title="Start"
+        >
+          <i className="fas fa-play" aria-hidden />
+        </button>
+      )}
+      {!completed && canCancel && onCancel && (
+        <button
+          type="button"
+          className="tbl-btn tbl-btn-icon tbl-btn-delete"
+          onClick={(e) => { e.stopPropagation(); onCancel(s); }}
+          aria-label="Cancel shipment"
+          title="Cancel"
+        >
+          <i className="fas fa-ban" aria-hidden />
+        </button>
+      )}
+      {!completed && canDelete && onDelete && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-delete"
@@ -135,6 +160,8 @@ export default function ShipmentTableRow({
   onView,
   onEdit,
   onDelete,
+  onStart,
+  onCancel,
   onRefreshLocation,
   refreshingLocationId,
   completed,
@@ -190,9 +217,11 @@ export default function ShipmentTableRow({
       </Td>
       <Td label="Status">
         <span className={`badge ${shipmentStatusBadgeClass(s.status)}`}>
-          {s.status === 'In Transit' && <i className="fas fa-circle" style={{ fontSize: 6 }} />}
+          {(s.status === 'In Transit' || s.status === 'Active') && <i className="fas fa-circle" style={{ fontSize: 6 }} />}
           {s.status === 'Delayed' && <i className="fas fa-exclamation-triangle" style={{ fontSize: 9 }} />}
           {s.status === 'Arrived' && <i className="fas fa-check" style={{ fontSize: 9 }} />}
+          {s.status === 'Draft' && <i className="fas fa-pencil-alt" style={{ fontSize: 9 }} />}
+          {s.status === 'Cancelled' && <i className="fas fa-ban" style={{ fontSize: 9 }} />}
           {s.status}
         </span>
       </Td>
@@ -228,6 +257,8 @@ export default function ShipmentTableRow({
           onView={onView}
           onEdit={onEdit}
           onDelete={onDelete}
+          onStart={onStart}
+          onCancel={onCancel}
           completed={completed}
           stop={stop}
         />

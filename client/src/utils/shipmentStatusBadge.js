@@ -1,12 +1,15 @@
 export function shipmentStatusBadgeClass(status) {
   const map = {
+    Draft: 'badge-draft',
     'In Transit': 'badge-transit',
+    Active: 'badge-transit',
     Delayed: 'badge-delayed',
     Arrived: 'badge-arrived',
     'At Customs': 'badge-customs',
     Delivered: 'badge-delivered',
     Closed: 'badge-closed',
-    Offloaded: 'badge-offloaded'
+    Offloaded: 'badge-offloaded',
+    Cancelled: 'badge-cancelled'
   };
   return map[status] || 'badge-transit';
 }
@@ -37,7 +40,9 @@ export function filterShipments(list, { search, statusChip, statusFilter, carrie
     );
   }
   if (statusChip && statusChip !== 'All') {
-    if (statusChip === 'Active') rows = rows.filter((s) => s.status === 'In Transit');
+    if (statusChip === 'Active') {
+      rows = rows.filter((s) => s.status === 'In Transit' || s.status === 'Active');
+    }
     else rows = rows.filter((s) => s.status === statusChip);
   }
   if (statusFilter) rows = rows.filter((s) => s.status === statusFilter);

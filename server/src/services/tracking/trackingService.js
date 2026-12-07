@@ -110,6 +110,7 @@ export function maybeRegisterTracking(businessId, shipment) {
   const tn = String(shipment?.trackingNumber || shipment?.container || '').trim();
   if (!tn || tn.length < 4) return;
   if (isTraveler(shipment)) return;
+  if (shipment.status === 'Draft' || shipment.status === 'Cancelled') return;
   registerShipmentTracking(businessId, shipment, { forceRefresh: true }).catch((err) => {
     console.warn('[tracking] register failed:', err.message);
   });
@@ -161,6 +162,18 @@ export async function refreshShipmentTracking(
     const err = new Error('Shipment not found');
     err.status = 404;
     throw err;
+  }
+
+  if (shipment.status === 'Draft' || shipment.status === 'Cancelled') {
+    return {
+      ok: true,
+      skipped: true,
+      status: shipment.status,
+      tracking: shipment.tracking,
+      currentCity: shipment.currentCity || '',
+      currentCountry: shipment.currentCountry || '',
+      events: await listEvents(businessId, shipment.shipmentId)
+    };
   }
 
   const trackingNumber = String(shipment.trackingNumber || shipment.container || '').trim();
@@ -337,7 +350,7 @@ export async function pollActiveShipments() {
   // `tracking` is JSONB in Postgres — nested autoTrack must be filtered in JS.
   const candidates = await Shipment.find({
     mode: 'active',
-    status: { $nin: ['Delivered', 'Closed', 'Cancelled', 'Offloaded'] }
+    status: { $nin: ['Draft', 'Delivered', 'Closed', 'Cancelled', 'Offloaded'] }
   }).limit(200);
 
   const active = candidates.filter((shipment) => {

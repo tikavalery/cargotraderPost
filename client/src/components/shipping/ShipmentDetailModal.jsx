@@ -288,6 +288,12 @@ export default function ShipmentDetailModal({
                 <span className={`badge ${shipmentStatusBadgeClass(liveStatus)}`}>
                   {liveStatus}
                 </span>
+                {liveStatus === 'Cancelled' && displayShipment.cancellationReason ? (
+                  <p className="ship-cancel-reason">
+                    <strong>{t('Reason for cancellation')}</strong>
+                    {displayShipment.cancellationReason}
+                  </p>
+                ) : null}
               </div>
             </div>
             <div className="fw-modal-summary-center">

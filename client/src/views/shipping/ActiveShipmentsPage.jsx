@@ -21,6 +21,7 @@ import NewShipmentModal from '../../components/shipping/NewShipmentModal';
 import ShipmentDetailModal from '../../components/shipping/ShipmentDetailModal';
 import PlanLimitBanner from '../../components/plan/PlanLimitBanner';
 import TrackingConnectBar, { checkListedShipments, listTrackingTargets } from '../../components/shipping/TrackingConnectBar';
+import ShipmentDecisionModal from '../../components/shipping/ShipmentDecisionModal';
 import { showPlanLimit } from '../../utils/planLimitNotice';
 import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentExport';
@@ -57,6 +58,8 @@ export default function ActiveShipmentsPage() {
   const [refreshingLocationId, setRefreshingLocationId] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [decision, setDecision] = useState(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
   const locationHydrateAttempted = useRef(false);
   const detailRef = useRef(null);
   detailRef.current = detail;
@@ -218,14 +221,83 @@ export default function ActiveShipmentsPage() {
     }
   };
 
-  const handleDelete = async (s) => {
-    if (!window.confirm(`Delete shipment ${s.shipmentId}?`)) return;
+  const handleDelete = (s) => {
+    if (s.status !== 'Draft') {
+      showToast('Active shipments cannot be deleted.');
+      return;
+    }
+    setDecision({ mode: 'delete', shipments: [s] });
+  };
+
+  const handleStart = (s) => {
+    if (s.status !== 'Draft') return;
+    setDecision({ mode: 'start', shipments: [s] });
+  };
+
+  const handleCancelShipment = (s) => {
+    if (!['Active', 'In Transit', 'Delayed', 'At Customs'].includes(s.status)) {
+      showToast(s.status === 'Arrived' ? 'Arrived shipments cannot be cancelled.' : 'This shipment cannot be cancelled.');
+      return;
+    }
+    setDecision({ mode: 'cancel', shipments: [s] });
+  };
+
+  const closeDecision = () => {
+    if (!decisionBusy) setDecision(null);
+  };
+
+  const confirmDecision = async (reason) => {
+    const rows = decision?.shipments || [];
+    if (!rows.length) return;
+    setDecisionBusy(true);
     try {
-      await remove(s.shipmentId || s.id);
-      showToast('Shipment deleted', 'success');
-      selection.clearSelection();
+      if (decision.mode === 'delete') {
+        let okCount = 0;
+        let firstError = '';
+        for (const s of rows) {
+          try {
+            await remove(s.shipmentId || s.id);
+            okCount += 1;
+          } catch (e) {
+            if (!firstError) firstError = e.response?.data?.message || 'Delete failed';
+          }
+        }
+        if (okCount) {
+          showToast(okCount === 1 ? 'Draft shipment removed' : `Removed ${okCount} draft shipment(s)`, 'success');
+          selection.clearSelection();
+          setDecision(null);
+        }
+        if (firstError) showToast(firstError);
+      } else if (decision.mode === 'start') {
+        const s = rows[0];
+        const res = await shippingApi.updateStatus(s.shipmentId || s.id, {
+          status: 'In Transit',
+          note: 'Shipment started'
+        });
+        showToast('Shipment started', 'success');
+        setDecision(null);
+        refetch();
+        if (detail && (detail.shipmentId || detail.id) === (s.shipmentId || s.id)) {
+          setDetail(res.data?.data || { ...s, status: 'In Transit' });
+        }
+      } else if (decision.mode === 'cancel') {
+        const s = rows[0];
+        const res = await shippingApi.updateStatus(s.shipmentId || s.id, {
+          status: 'Cancelled',
+          note: reason
+        });
+        showToast('Shipment cancelled', 'success');
+        setDecision(null);
+        refetch();
+        const updated = res.data?.data;
+        if (updated && detail && (detail.shipmentId || detail.id) === (updated.shipmentId || updated.id)) {
+          setDetail(updated);
+        }
+      }
     } catch (e) {
-      showToast(e.response?.data?.message || 'Delete failed');
+      showToast(e.response?.data?.message || 'Could not update the shipment');
+    } finally {
+      setDecisionBusy(false);
     }
   };
 
@@ -395,37 +467,15 @@ export default function ActiveShipmentsPage() {
   const handleDeleteSelected = async () => {
     const rows = selection.selectedRows;
     if (!rows.length || !canManageShipments) return;
-    if (!window.confirm(`Delete ${rows.length} selected shipment(s)? This cannot be undone.`)) {
+    const drafts = rows.filter((s) => s.status === 'Draft');
+    if (!drafts.length) {
+      showToast('Active shipments cannot be deleted.');
       return;
     }
-    setBulkBusy(true);
-    let okCount = 0;
-    try {
-      for (const s of rows) {
-        const id = s.shipmentId || s.id;
-        try {
-          await remove(id);
-          okCount += 1;
-        } catch {
-          /* continue remaining */
-        }
-      }
-      if (okCount) {
-        showToast(
-          okCount === rows.length
-            ? `Deleted ${okCount} shipment(s)`
-            : `Deleted ${okCount} of ${rows.length} shipment(s)`,
-          'success'
-        );
-        selection.clearSelection();
-        refetch();
-        reloadUsage();
-      } else {
-        showToast('Could not delete selected shipments');
-      }
-    } finally {
-      setBulkBusy(false);
+    if (drafts.length < rows.length) {
+      showToast('Active shipments cannot be deleted. Only drafts in this selection can be removed.');
     }
+    setDecision({ mode: 'delete', shipments: drafts });
   };
 
   const openViewSelected = () => {
@@ -608,6 +658,8 @@ export default function ActiveShipmentsPage() {
             onView={setDetail}
             onEdit={canManageShipments ? handleEdit : undefined}
             onDelete={canManageShipments ? handleDelete : undefined}
+            onStart={canManageShipments ? handleStart : undefined}
+            onCancel={canManageShipments ? handleCancelShipment : undefined}
             onRefreshLocation={handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
             selectable
@@ -641,6 +693,15 @@ export default function ActiveShipmentsPage() {
         />
       </AppShell>
 
+      <ShipmentDecisionModal
+        open={Boolean(decision)}
+        mode={decision?.mode}
+        count={decision?.shipments?.length || 1}
+        shipmentLabel={decision?.shipments?.length === 1 ? (decision.shipments[0].shipmentId || decision.shipments[0].id) : ''}
+        saving={decisionBusy}
+        onClose={closeDecision}
+        onConfirm={confirmDecision}
+      />
       {canManageShipments && (
         <NewShipmentModal
           open={newOpen}

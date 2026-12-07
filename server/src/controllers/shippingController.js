@@ -1,5 +1,7 @@
 import Shipment from '../models/Shipment.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
+import Item from '../models/Item.js';
+import Bale from '../models/Bale.js';
 import TrackingEvent from '../models/TrackingEvent.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
@@ -12,6 +14,8 @@ import {
   resolveClearingFee,
   resolveShipmentId,
   shipmentByIdFilter,
+  shipmentCanCancel,
+  shipmentCanDelete,
   shipmentListSort,
   statusBadgeForStatus
 } from '../utils/shipmentHelpers.js';
@@ -74,6 +78,18 @@ async function findShipment(businessId, id) {
   return doc;
 }
 
+function assertReadyToStart(doc) {
+  const missing = [];
+  if (!String(doc.origin || '').trim()) missing.push('origin city');
+  if (!String(doc.dest || '').trim()) missing.push('destination city');
+  const carrier = String(doc.carrier || '').trim();
+  if (!carrier || carrier === 'TBD') missing.push('carrier');
+  if (!String(doc.trackingNumber || doc.container || '').trim()) missing.push('container or tracking number');
+  if (missing.length) {
+    throw new ApiError(400, `Add ${missing.join(', ')} before starting this shipment`);
+  }
+}
+
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -90,6 +106,9 @@ export const listShipments = asyncHandler(async (req, res) => {
   if (req.query.mode) {
     filter.mode = req.query.mode;
     scope.mode = req.query.mode;
+  } else {
+    filter.mode = { $ne: 'deleted' };
+    scope.mode = { $ne: 'deleted' };
   }
   if (req.query.status) filter.status = req.query.status;
   if (req.query.carrier) filter.carrier = new RegExp(escapeRegExp(req.query.carrier), 'i');
@@ -172,6 +191,7 @@ export const listShipmentItems = asyncHandler(async (req, res) => {
 export const createShipment = asyncHandler(async (req, res) => {
   let shipmentId = await resolveShipmentId(req.businessId, Shipment, req.body.shipmentId);
   const status = req.body.status || 'In Transit';
+  const isDraft = status === 'Draft';
   const goodsUsd = Number(req.body.goodsCostUsd ?? req.body.goodsValue ?? 0);
   const freightUsd = Number(req.body.freightCostUsd ?? req.body.freight ?? 0);
   const landed = computeLandedCost({
@@ -211,13 +231,18 @@ export const createShipment = asyncHandler(async (req, res) => {
     mode: 'active',
     baleCount: Number(req.body.baleCount) || 0,
     individualCount: Number(req.body.individualCount) || 0,
-    statusHistory: [{ status, note: 'Created', by: req.userDoc._id }],
+    statusHistory: [{
+      status,
+      note: req.body.statusNote || (isDraft ? 'Saved as draft' : 'Created'),
+      by: req.userDoc._id
+    }],
     tracking: {
-      autoTrack: true,
+      autoTrack: !isDraft,
       provider: process.env.TRACKING_PROVIDER || 'mock',
       carrierCode: '',
       lastError: '',
-      mockStage: 0
+      mockStage: 0,
+      cancellationReason: ''
     }
   };
 
@@ -240,7 +265,7 @@ export const createShipment = asyncHandler(async (req, res) => {
   }
 
   invalidateFinanceSync(req.businessId);
-  maybeRegisterTracking(req.businessId, doc);
+  if (!isDraft) maybeRegisterTracking(req.businessId, doc);
   res.status(201).json({ ok: true, data: formatShipmentRow(doc) });
 });
 
@@ -297,6 +322,12 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
   if (req.body.status) {
     const prevStatus = doc.status;
+    if (req.body.status === 'Cancelled' && prevStatus !== 'Cancelled') {
+      throw new ApiError(400, 'Cancel the shipment from the list so a reason is saved.');
+    }
+    if (req.body.status === 'Draft' && prevStatus !== 'Draft') {
+      throw new ApiError(400, 'A started shipment cannot be moved back to Draft.');
+    }
     doc.status = req.body.status;
     doc.statusBadge = statusBadgeForStatus(req.body.status);
     const completedStatuses = ['Delivered', 'Closed', 'Offloaded'];
@@ -305,10 +336,19 @@ export const updateShipment = asyncHandler(async (req, res) => {
     } else if (req.body.mode === 'active' || !completedStatuses.includes(req.body.status)) {
       doc.mode = req.body.mode || 'active';
     }
-    if (prevStatus !== req.body.status) {
+    if (prevStatus === 'Draft' && (req.body.status === 'In Transit' || req.body.status === 'Active')) {
+      assertReadyToStart(doc);
+      doc.status = 'In Transit';
+      doc.statusBadge = statusBadgeForStatus('In Transit');
+      doc.tracking = {
+        ...(doc.tracking?.toObject?.() || doc.tracking || {}),
+        autoTrack: true
+      };
+    }
+    if (prevStatus !== doc.status) {
       doc.statusHistory.push({
-        status: req.body.status,
-        note: req.body.statusNote || 'Updated',
+        status: doc.status,
+        note: req.body.statusNote || (prevStatus === 'Draft' ? 'Shipment started' : 'Updated'),
         by: req.userDoc._id
       });
     }
@@ -318,32 +358,90 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
   await doc.save();
   invalidateFinanceSync(req.businessId);
-  maybeRegisterTracking(req.businessId, doc);
+  if (doc.status !== 'Draft' && doc.status !== 'Cancelled') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
 });
 
 export const deleteShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await Promise.all([
-    ShipmentDocument.deleteMany({ business: req.businessId, shipmentId: doc.shipmentId }),
-    TrackingEvent.deleteMany({ business: req.businessId, shipmentId: doc.shipmentId }),
-    Shipment.deleteOne({ _id: doc._id })
+  if (!shipmentCanDelete(doc.status)) {
+    throw new ApiError(400, 'Active shipments cannot be deleted.');
+  }
+  const [linkedItems, linkedBales] = await Promise.all([
+    Item.countDocuments({ business: req.businessId, shipment: doc._id }),
+    Bale.countDocuments({ business: req.businessId, shipment: doc._id })
   ]);
+  if (linkedItems > 0 || linkedBales > 0) {
+    throw new ApiError(400, 'This draft has inventory linked to it, so it cannot be deleted.');
+  }
+  doc.mode = 'deleted';
+  doc.tracking = {
+    ...(doc.tracking?.toObject?.() || doc.tracking || {}),
+    autoTrack: false,
+    deletedAt: new Date().toISOString()
+  };
+  doc.statusHistory = doc.statusHistory || [];
+  doc.statusHistory.push({
+    status: doc.status,
+    note: 'Draft removed from the list',
+    by: req.userDoc._id
+  });
+  await doc.save();
   invalidateFinanceSync(req.businessId);
-  res.json({ ok: true, message: 'Deleted' });
+  res.json({ ok: true, message: 'Draft removed' });
 });
 
 export const updateStatus = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const { status, note } = req.body;
   if (status) {
-    doc.status = status;
-    doc.statusBadge = statusBadgeForStatus(status);
-    doc.statusHistory.push({ status, note: note || '', by: req.userDoc._id });
-    if (['Delivered', 'Closed', 'Offloaded'].includes(status)) doc.mode = 'completed';
+    const prevStatus = doc.status;
+    if (status === 'Cancelled') {
+      const reason = String(note || '').trim();
+      if (!reason) throw new ApiError(400, 'Enter a reason for cancellation');
+      if (!shipmentCanCancel(prevStatus)) {
+        throw new ApiError(
+          400,
+          prevStatus === 'Arrived'
+            ? 'Arrived shipments cannot be cancelled.'
+            : 'This shipment cannot be cancelled.'
+        );
+      }
+      doc.status = 'Cancelled';
+      doc.statusBadge = statusBadgeForStatus('Cancelled');
+      doc.mode = 'active';
+      doc.tracking = {
+        ...(doc.tracking?.toObject?.() || doc.tracking || {}),
+        autoTrack: false,
+        cancellationReason: reason,
+        cancelledAt: new Date().toISOString()
+      };
+      doc.statusHistory.push({ status: 'Cancelled', note: reason, by: req.userDoc._id });
+    } else if (status === 'Draft' && prevStatus !== 'Draft') {
+      throw new ApiError(400, 'A started shipment cannot be moved back to Draft.');
+    } else {
+      const starting = prevStatus === 'Draft' && (status === 'In Transit' || status === 'Active');
+      if (starting) assertReadyToStart(doc);
+      const nextStatus = starting ? 'In Transit' : status;
+      doc.status = nextStatus;
+      doc.statusBadge = statusBadgeForStatus(nextStatus);
+      doc.statusHistory.push({
+        status: nextStatus,
+        note: note || (prevStatus === 'Draft' ? 'Shipment started' : ''),
+        by: req.userDoc._id
+      });
+      if (['Delivered', 'Closed', 'Offloaded'].includes(nextStatus)) doc.mode = 'completed';
+      if (prevStatus === 'Draft' && nextStatus === 'In Transit') {
+        doc.tracking = {
+          ...(doc.tracking?.toObject?.() || doc.tracking || {}),
+          autoTrack: true
+        };
+      }
+    }
   }
   await doc.save();
   invalidateFinanceSync(req.businessId);
+  if (doc.status === 'In Transit') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
 });
 

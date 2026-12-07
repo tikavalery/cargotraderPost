@@ -42,15 +42,28 @@ export const DOC_TYPES = {
   duty: { label: 'Duty Payment Receipt', icon: 'fa-receipt', color: '#E74C3C' }
 };
 
+export const SHIPMENT_CANCELLABLE_STATUSES = ['Active', 'In Transit', 'Delayed', 'At Customs'];
+
+export function shipmentCanCancel(status) {
+  return SHIPMENT_CANCELLABLE_STATUSES.includes(status);
+}
+
+export function shipmentCanDelete(status) {
+  return status === 'Draft';
+}
+
 export function statusBadgeForStatus(status) {
   const map = {
+    Draft: 'badge-draft',
     'In Transit': 'badge-transit',
+    Active: 'badge-transit',
     Delayed: 'badge-delayed',
     Arrived: 'badge-arrived',
     'At Customs': 'badge-customs',
     Delivered: 'badge-delivered',
     Closed: 'badge-closed',
     Offloaded: 'badge-offloaded',
+    Cancelled: 'badge-cancelled',
     Pending: 'badge-pending'
   };
   return map[status] || 'badge-transit';
@@ -137,6 +150,7 @@ export function formatShipmentRow(doc) {
     ),
     trackingDemo: String(o.tracking?.mode || o.tracking?.provider || 'mock') === 'mock'
       || String(o.tracking?.mode || '') === 'demo',
+    cancellationReason: String(o.tracking?.cancellationReason || ''),
     currentCity: o.currentCity || '',
     currentCountry: o.currentCountry || '',
     lastLocationUpdate: o.lastLocationUpdate || null,

@@ -23,12 +23,22 @@ export const SHIPMENT_SORT_OPTIONS = [
 
 export const ACTIVE_SHIPMENT_STATUSES = [
   { value: '', label: 'All statuses' },
+  { value: 'Draft', label: 'Draft' },
   { value: 'Pending', label: 'Pending' },
   { value: 'In Transit', label: 'In Transit' },
   { value: 'Delayed', label: 'Delayed' },
   { value: 'At Customs', label: 'At Customs' },
-  { value: 'Arrived', label: 'Arrived' }
+  { value: 'Arrived', label: 'Arrived' },
+  { value: 'Cancelled', label: 'Cancelled' }
 ];
+
+export function shipmentCanCancel(status) {
+  return ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(status);
+}
+
+export function shipmentCanDelete(status) {
+  return status === 'Draft';
+}
 
 export const COMPLETED_SHIPMENT_STATUSES = [
   { value: '', label: 'All statuses' },

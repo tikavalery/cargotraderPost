@@ -1,6 +1,6 @@
 import { useT } from '../../i18n/LanguageContext';
 
-const ACTIVE_CHIPS = ['All', 'Active', 'Delayed', 'At Customs', 'Arrived'];
+const ACTIVE_CHIPS = ['All', 'Active', 'Delayed', 'At Customs', 'Arrived', 'Cancelled'];
 const COMPLETED_CHIPS = ['All', 'Delivered', 'Offloaded', 'Closed', '2025'];
 const DOC_CHIPS = ['All', 'Verified', 'Pending Review', 'Expiring Soon'];
 

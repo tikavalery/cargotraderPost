@@ -28,6 +28,20 @@
 .ship-icon-btn:hover { background: var(--border); color: var(--text-dark); }
 .ship-notif-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; background: var(--primary); border-radius: 50%; border: 2px solid #fff; }
 
+.badge-draft { background: rgba(138, 151, 168, 0.16); color: #5c6b7a; }
+.badge-cancelled { background: rgba(231, 76, 60, 0.12); color: var(--danger); }
+.ship-cancel-reason {
+  margin: 8px 0 0;
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-mid);
+}
+.ship-cancel-reason strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text-dark);
+}
 .filter-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .filter-chip { padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--border); background: var(--white); color: var(--text-mid); font-family: inherit; transition: all 0.18s ease; }
 .filter-chip:hover { border-color: var(--primary); color: var(--primary); }

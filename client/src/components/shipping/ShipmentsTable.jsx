@@ -10,6 +10,8 @@ export default function ShipmentsTable({
   onView,
   onEdit,
   onDelete,
+  onStart,
+  onCancel,
   onRefreshLocation,
   refreshingLocationId,
   selection,
@@ -97,6 +99,8 @@ export default function ShipmentsTable({
                   onView={onView}
                   onEdit={onEdit}
                   onDelete={onDelete}
+                  onStart={onStart}
+                  onCancel={onCancel}
                   onRefreshLocation={onRefreshLocation}
                   refreshingLocationId={refreshingLocationId}
                   selectable={hasSelection}

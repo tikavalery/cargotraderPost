@@ -153,6 +153,25 @@ const fr = {
   'Shipment ID (A–Z)': 'ID d’expédition (A–Z)',
   'Shipment ID (Z–A)': 'ID d’expédition (Z–A)',
   'No shipments match these filters': 'Aucune expédition ne correspond à ces filtres',
+  Draft: 'Brouillon',
+  Cancelled: 'Annulée',
+  'Cancel this shipment?': 'Annuler cette expédition ?',
+  'Start this shipment?': 'Démarrer cette expédition ?',
+  'Delete this draft?': 'Supprimer ce brouillon ?',
+  'The shipment will be cancelled and kept in the system. Tracking stops. It stays visible under Cancelled and All.':
+    'L’expédition sera annulée et conservée. Le suivi s’arrête. Elle reste visible dans Annulée et Tous.',
+  'The shipment will become active and tracking can begin.':
+    'L’expédition devient active et le suivi peut commencer.',
+  '{count} draft shipments will be removed from the list. The records are kept.':
+    '{count} brouillons seront retirés de la liste. Les enregistrements sont conservés.',
+  'This draft will be removed from the list. The record is kept.':
+    'Ce brouillon sera retiré de la liste. L’enregistrement est conservé.',
+  'Reason for cancellation': 'Motif d’annulation',
+  'Why is this shipment being cancelled?': 'Pourquoi cette expédition est-elle annulée ?',
+  'Go back': 'Retour',
+  'Cancel shipment': 'Annuler l’expédition',
+  'Start Shipment': 'Démarrer l’expédition',
+  'Delete draft': 'Supprimer le brouillon',
   'Newest added': 'Ajoutés récemment',
   'Oldest added': 'Ajoutés en premier',
   'Name (A–Z)': 'Nom (A–Z)',
