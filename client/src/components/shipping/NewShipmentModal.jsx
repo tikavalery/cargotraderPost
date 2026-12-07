@@ -460,18 +460,18 @@ export default function NewShipmentModal({
               <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
               {isDraftRecord ? (
                 <>
-                  <button type="submit" className="btn-ghost" disabled={saving}>
-                    <i className="fas fa-save" />
-                    {saving ? 'Saving…' : 'Save as Draft'}
-                  </button>
                   <button
                     type="button"
-                    className="btn-primary-green"
+                    className="btn-secondary"
                     disabled={saving}
                     onClick={(event) => handleSubmit(event, 'start')}
                   >
                     <i className="fas fa-play" />
                     {saving ? 'Saving…' : 'Start Shipment'}
+                  </button>
+                  <button type="submit" className="btn-primary-green" disabled={saving}>
+                    <i className="fas fa-save" />
+                    {saving ? 'Saving…' : 'Save as Draft'}
                   </button>
                 </>
               ) : (

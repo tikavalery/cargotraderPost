@@ -1657,6 +1657,7 @@
   }
 
   .ship-modal-footer .btn-ghost,
+  .ship-modal-footer .btn-secondary,
   .ship-modal-footer .btn-primary-green {
     flex: 1 1 calc(50% - 8px);
     justify-content: center;
