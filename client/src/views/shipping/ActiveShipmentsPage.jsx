@@ -10,9 +10,11 @@ import { useT } from '../../i18n/LanguageContext';
 import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { shippingApi } from '../../services/shippingApi';
-import { filterShipments } from '../../utils/shipmentStatusBadge';
+import { filterShipments, sortShipments } from '../../utils/shipmentStatusBadge';
+import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions, statusFromShipmentChip } from '../../constants/shipmentFilters';
 import ShippingNavbarExtras from '../../components/shipping/ShippingNavbarExtras';
 import ShipmentFilterChips from '../../components/shipping/ShipmentFilterChips';
+import ShipmentFilterBar from '../../components/shipping/ShipmentFilterBar';
 import ShipmentsTable from '../../components/shipping/ShipmentsTable';
 import ShipmentPagination from '../../components/shipping/ShipmentPagination';
 import NewShipmentModal from '../../components/shipping/NewShipmentModal';
@@ -32,15 +34,22 @@ export default function ActiveShipmentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const { shipments, pagination, loading, refetch, remove } = useShipments({
-    mode: 'active',
-    page,
-    limit: pageSize
-  });
-  const { planId, shipmentLimit, shipmentsUsed, atShipmentLimit, reload: reloadUsage } = usePlanUsage();
   const [chip, setChip] = useState('All');
   const [statusFilter, setStatusFilter] = useState('');
   const [carrierFilter, setCarrierFilter] = useState('');
+  const [destFilter, setDestFilter] = useState('');
+  const [sort, setSort] = useState(DEFAULT_SHIPMENT_SORT);
+  const { shipments, facets, pagination, loading, refetch, remove } = useShipments({
+    mode: 'active',
+    page,
+    limit: pageSize,
+    search,
+    status: statusFilter || statusFromShipmentChip(chip),
+    carrier: carrierFilter,
+    dest: destFilter,
+    sort
+  });
+  const { planId, shipmentLimit, shipmentsUsed, atShipmentLimit, reload: reloadUsage } = usePlanUsage();
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [editShipment, setEditShipment] = useState(null);
@@ -53,8 +62,27 @@ export default function ActiveShipmentsPage() {
   detailRef.current = detail;
 
   const filtered = useMemo(
-    () => filterShipments(shipments, { search, statusChip: chip, statusFilter, carrierFilter }),
-    [shipments, search, chip, statusFilter, carrierFilter]
+    () => sortShipments(
+      filterShipments(shipments, { search, statusChip: chip, statusFilter, carrierFilter, destFilter }),
+      sort
+    ),
+    [shipments, search, chip, statusFilter, carrierFilter, destFilter, sort]
+  );
+  const carrierOptions = useMemo(
+    () => shipmentCarrierOptions(shipments, facets?.carriers),
+    [shipments, facets]
+  );
+  const destinationOptions = useMemo(
+    () => shipmentDestinationOptions(shipments, facets?.destinations),
+    [shipments, facets]
+  );
+  const filtersActive = Boolean(
+    String(search || '').trim()
+    || statusFilter
+    || carrierFilter
+    || destFilter
+    || (chip && chip !== 'All')
+    || sort !== DEFAULT_SHIPMENT_SORT
   );
 
   const selectableShipments = useMemo(
@@ -66,11 +94,11 @@ export default function ActiveShipmentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [chip, statusFilter, carrierFilter, search]);
+  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]);
 
   useEffect(() => {
     selection.clearSelection();
-  }, [chip, statusFilter, carrierFilter, search, page, pageSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chip, statusFilter, carrierFilter, destFilter, sort, search, page, pageSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Fill empty Location cells once in demo mode. Ocean lookups wait for Check tracking so sandbox credits are not spent on page load. */
   useEffect(() => {
@@ -551,13 +579,32 @@ export default function ActiveShipmentsPage() {
             </div>
           )}
 
+          <ShipmentFilterBar
+            variant="active"
+            status={statusFilter}
+            carrier={carrierFilter}
+            destination={destFilter}
+            sort={sort}
+            carriers={carrierOptions}
+            destinations={destinationOptions}
+            chipActive={chip !== 'All'}
+            onStatus={setStatusFilter}
+            onCarrier={setCarrierFilter}
+            onDestination={setDestFilter}
+            onSort={setSort}
+            onClear={() => {
+              setChip('All');
+              setStatusFilter('');
+              setCarrierFilter('');
+              setDestFilter('');
+              setSort(DEFAULT_SHIPMENT_SORT);
+            }}
+          />
+
           <ShipmentsTable
             shipments={selectableShipments}
             loading={loading}
-            statusFilter={statusFilter}
-            carrierFilter={carrierFilter}
-            onStatusFilter={setStatusFilter}
-            onCarrierFilter={setCarrierFilter}
+            emptyMessage={filtersActive ? 'No shipments match these filters' : 'No shipments found'}
             onView={setDetail}
             onEdit={canManageShipments ? handleEdit : undefined}
             onDelete={canManageShipments ? handleDelete : undefined}

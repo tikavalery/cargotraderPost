@@ -6,10 +6,7 @@ export default function ShipmentsTable({
   shipments,
   loading,
   completed,
-  statusFilter,
-  carrierFilter,
-  onStatusFilter,
-  onCarrierFilter,
+  emptyMessage = 'No shipments found',
   onView,
   onEdit,
   onDelete,
@@ -31,26 +28,6 @@ export default function ShipmentsTable({
           <i className="fas fa-list" /> {completed ? t('Completed Shipments') : t('All Shipments')}
         </div>
       </div>
-      <div className="table-controls">
-        <select className="table-filter-select" value={statusFilter} onChange={(e) => onStatusFilter(e.target.value)}>
-          <option value="">{t('By Status')}</option>
-          <option value="In Transit">{t('In Transit')}</option>
-          <option value="Delayed">{t('Delayed')}</option>
-          <option value="At Customs">{t('At Customs')}</option>
-          <option value="Arrived">{t('Arrived')}</option>
-          <option value="Delivered">{t('Delivered')}</option>
-        </select>
-        <select className="table-filter-select" value={carrierFilter} onChange={(e) => onCarrierFilter(e.target.value)}>
-          <option value="">{t('By Carrier')}</option>
-          <option value="COSCO">COSCO</option>
-          <option value="MSC">MSC</option>
-          <option value="Maersk">Maersk</option>
-        </select>
-        {hasSelection && selection.count > 0 && (
-          <span className="ship-selection-hint">{selection.count} selected</span>
-        )}
-      </div>
-
       {hasSelection && selection.count > 0 && bulkBar}
 
       <div className="ship-table-wrapper">
@@ -106,7 +83,7 @@ export default function ShipmentsTable({
             )}
             {!loading && !shipments.length && (
               <tr>
-                <td colSpan={colCount} className="ship-empty-cell">{t('No shipments found')}</td>
+                <td colSpan={colCount} className="ship-empty-cell">{t(emptyMessage)}</td>
               </tr>
             )}
             {!loading && shipments.map((s) => {

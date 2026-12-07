@@ -6,9 +6,11 @@ import { useSyncedSearch } from '../../context/SearchContext';
 import { useToast } from '../../context/ToastContext';
 import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
-import { filterShipments } from '../../utils/shipmentStatusBadge';
+import { filterShipments, sortShipments } from '../../utils/shipmentStatusBadge';
+import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions, statusFromShipmentChip } from '../../constants/shipmentFilters';
 import ShippingNavbarExtras from '../../components/shipping/ShippingNavbarExtras';
 import ShipmentFilterChips from '../../components/shipping/ShipmentFilterChips';
+import ShipmentFilterBar from '../../components/shipping/ShipmentFilterBar';
 import ShipmentsTable from '../../components/shipping/ShipmentsTable';
 import ShipmentPagination from '../../components/shipping/ShipmentPagination';
 import { shippingApi } from '../../services/shippingApi';
@@ -24,14 +26,22 @@ export default function CompletedShipmentsPage() {
   const { search } = useSyncedSearch();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const { shipments, pagination, loading, refetch } = useShipments({
-    mode: 'completed',
-    page,
-    limit: pageSize
-  });
   const [chip, setChip] = useState('All');
   const [statusFilter, setStatusFilter] = useState('');
   const [carrierFilter, setCarrierFilter] = useState('');
+  const [destFilter, setDestFilter] = useState('');
+  const [sort, setSort] = useState(DEFAULT_SHIPMENT_SORT);
+  const { shipments, facets, pagination, loading, refetch } = useShipments({
+    mode: 'completed',
+    page,
+    limit: pageSize,
+    search,
+    status: statusFilter || statusFromShipmentChip(chip),
+    carrier: carrierFilter,
+    dest: destFilter,
+    sort,
+    year: chip === '2025' ? '2025' : ''
+  });
   const [newOpen, setNewOpen] = useState(false);
   const [editShipment, setEditShipment] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -40,16 +50,32 @@ export default function CompletedShipmentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [chip, statusFilter, carrierFilter, search]);
+  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]);
 
   const filtered = useMemo(() => {
-    let rows = filterShipments(shipments, { search, statusFilter, carrierFilter });
+    let rows = filterShipments(shipments, { search, statusFilter, carrierFilter, destFilter });
     if (chip === 'Delivered') rows = rows.filter((s) => s.status === 'Delivered');
     else if (chip === 'Offloaded') rows = rows.filter((s) => s.status === 'Offloaded');
     else if (chip === 'Closed') rows = rows.filter((s) => s.status === 'Closed');
     else if (chip === '2025') rows = rows.filter((s) => (s.shipmentId || '').includes('2025'));
-    return rows;
-  }, [shipments, search, chip, statusFilter, carrierFilter]);
+    return sortShipments(rows, sort);
+  }, [shipments, search, chip, statusFilter, carrierFilter, destFilter, sort]);
+  const carrierOptions = useMemo(
+    () => shipmentCarrierOptions(shipments, facets?.carriers),
+    [shipments, facets]
+  );
+  const destinationOptions = useMemo(
+    () => shipmentDestinationOptions(shipments, facets?.destinations),
+    [shipments, facets]
+  );
+  const filtersActive = Boolean(
+    String(search || '').trim()
+    || statusFilter
+    || carrierFilter
+    || destFilter
+    || (chip && chip !== 'All')
+    || sort !== DEFAULT_SHIPMENT_SORT
+  );
 
   const selectableShipments = useMemo(
     () => filtered.map((s) => ({ ...s, selectId: s.shipmentId || s.id })),
@@ -60,7 +86,7 @@ export default function CompletedShipmentsPage() {
 
   useEffect(() => {
     selection.clearSelection();
-  }, [chip, statusFilter, carrierFilter, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const businessName = user?.businessName || 'ThriftShip Cameroon';
 
@@ -250,14 +276,33 @@ export default function CompletedShipmentsPage() {
             onCheck={handleCheckTracking}
           />
 
+          <ShipmentFilterBar
+            variant="completed"
+            status={statusFilter}
+            carrier={carrierFilter}
+            destination={destFilter}
+            sort={sort}
+            carriers={carrierOptions}
+            destinations={destinationOptions}
+            chipActive={chip !== 'All'}
+            onStatus={setStatusFilter}
+            onCarrier={setCarrierFilter}
+            onDestination={setDestFilter}
+            onSort={setSort}
+            onClear={() => {
+              setChip('All');
+              setStatusFilter('');
+              setCarrierFilter('');
+              setDestFilter('');
+              setSort(DEFAULT_SHIPMENT_SORT);
+            }}
+          />
+
           <ShipmentsTable
             shipments={selectableShipments}
             loading={loading}
             completed
-            statusFilter={statusFilter}
-            carrierFilter={carrierFilter}
-            onStatusFilter={setStatusFilter}
-            onCarrierFilter={setCarrierFilter}
+            emptyMessage={filtersActive ? 'No shipments match these filters' : 'No shipments found'}
             onView={setDetail}
             onEdit={canManageShipments ? handleEdit : undefined}
             onRefreshLocation={handleRefreshLocation}

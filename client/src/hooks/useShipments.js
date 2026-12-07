@@ -2,8 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { shippingApi } from '../services/shippingApi';
 
 export function useShipments(options = {}) {
-  const { mode = 'active', page = 1, limit = 50 } = options;
+  const {
+    mode = 'active',
+    page = 1,
+    limit = 50,
+    search = '',
+    status = '',
+    carrier = '',
+    dest = '',
+    sort = '',
+    year = ''
+  } = options;
   const [shipments, setShipments] = useState([]);
+  const [facets, setFacets] = useState({ carriers: [], destinations: [] });
   const [pagination, setPagination] = useState({ page: 1, limit, total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -12,8 +23,22 @@ export function useShipments(options = {}) {
     if (!soft) setLoading(true);
     setError(null);
     try {
-      const res = await shippingApi.list({ mode, page, limit });
+      const res = await shippingApi.list({
+        mode,
+        page,
+        limit,
+        search: search || undefined,
+        status: status || undefined,
+        carrier: carrier || undefined,
+        dest: dest || undefined,
+        sort: sort || undefined,
+        year: year || undefined
+      });
       setShipments(res.data.shipments || []);
+      setFacets({
+        carriers: res.data.facets?.carriers || [],
+        destinations: res.data.facets?.destinations || []
+      });
       setPagination(res.data.pagination || { page, limit, total: 0, pages: 1 });
     } catch (e) {
       setError(e.response?.data?.message || 'Failed to load shipments');
@@ -21,7 +46,7 @@ export function useShipments(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [mode, page, limit]);
+  }, [mode, page, limit, search, status, carrier, dest, sort, year]);
 
   useEffect(() => {
     refetch();
@@ -44,7 +69,7 @@ export function useShipments(options = {}) {
     [refetch]
   );
 
-  return { shipments, pagination, loading, error, refetch, remove, create };
+  return { shipments, facets, pagination, loading, error, refetch, remove, create };
 }
 
 export function useShipmentStats() {

@@ -3,6 +3,25 @@ import ApiError from './ApiError.js';
 
 const XAF_RATE = 600;
 
+const SHIPMENT_LIST_SORTS = {
+  'updated-desc': { updatedAt: -1 },
+  'updated-asc': { updatedAt: 1 },
+  'eta-asc': { eta: 1 },
+  'eta-desc': { eta: -1 },
+  'created-desc': { createdAt: -1 },
+  'created-asc': { createdAt: 1 },
+  'carrier-asc': { carrier: 1 },
+  'carrier-desc': { carrier: -1 },
+  'dest-asc': { dest: 1 },
+  'dest-desc': { dest: -1 },
+  'id-asc': { shipmentId: 1 },
+  'id-desc': { shipmentId: -1 }
+};
+
+export function shipmentListSort(value) {
+  return SHIPMENT_LIST_SORTS[String(value || '')] || SHIPMENT_LIST_SORTS['updated-desc'];
+}
+
 /** Lookup by shipmentId or _id without casting SHP-XXXX to ObjectId */
 export function shipmentByIdFilter(businessId, id) {
   const clauses = [{ shipmentId: id }];
@@ -133,6 +152,8 @@ export function formatShipmentRow(doc) {
     baleCount: o.baleCount || 0,
     individualCount: o.individualCount || 0,
     updated: relativeTime(o.updatedAt),
+    updatedAt: o.updatedAt ? new Date(o.updatedAt).toISOString() : null,
+    createdAt: o.createdAt ? new Date(o.createdAt).toISOString() : null,
     rowTint: rowTintForStatus(o.status),
     routeCount: 1
   };

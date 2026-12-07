@@ -12,6 +12,7 @@ import {
   resolveClearingFee,
   resolveShipmentId,
   shipmentByIdFilter,
+  shipmentListSort,
   statusBadgeForStatus
 } from '../utils/shipmentHelpers.js';
 import { getShipmentItems, offloadShipmentItems } from '../utils/inventoryLocationHelpers.js';
@@ -73,23 +74,46 @@ async function findShipment(businessId, id) {
   return doc;
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sortedLabels(values) {
+  return [...new Set(values.map((value) => String(value || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
 export const listShipments = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePagination(req.query);
   const filter = { business: req.businessId };
-  if (req.query.mode) filter.mode = req.query.mode;
+  const scope = { business: req.businessId };
+  if (req.query.mode) {
+    filter.mode = req.query.mode;
+    scope.mode = req.query.mode;
+  }
   if (req.query.status) filter.status = req.query.status;
-  if (req.query.carrier) filter.carrier = new RegExp(req.query.carrier, 'i');
-  Object.assign(filter, buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest']));
+  if (req.query.carrier) filter.carrier = new RegExp(escapeRegExp(req.query.carrier), 'i');
+  if (req.query.dest) filter.dest = String(req.query.dest);
+  if (/^\d{4}$/.test(String(req.query.year || ''))) {
+    filter.shipmentId = new RegExp(String(req.query.year));
+  }
+  Object.assign(filter, buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest', 'container']));
 
-  const [docs, total] = await Promise.all([
-    Shipment.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit),
-    Shipment.countDocuments(filter)
+  const [docs, total, carriers, destinations] = await Promise.all([
+    Shipment.find(filter).sort(shipmentListSort(req.query.sort)).skip(skip).limit(limit),
+    Shipment.countDocuments(filter),
+    Shipment.distinct('carrier', scope),
+    Shipment.distinct('dest', scope)
   ]);
 
   res.json({
     ok: true,
     shipments: docs.map(formatShipmentRow),
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
+    facets: {
+      carriers: sortedLabels(carriers),
+      destinations: sortedLabels(destinations)
+    }
   });
 });
 

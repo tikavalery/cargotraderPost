@@ -282,7 +282,7 @@ describe('Active Shipments page (integration)', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'All' }));
-    await user.selectOptions(screen.getByDisplayValue('By Status'), 'At Customs');
+    await user.selectOptions(screen.getByDisplayValue('All statuses'), 'At Customs');
 
     await waitFor(() => {
       expect(screen.getByText('SHP-300')).toBeInTheDocument();
@@ -388,7 +388,7 @@ describe('Active Shipments page (integration)', () => {
     renderActiveShipments();
 
     await screen.findByText('SHP-100');
-    await user.selectOptions(screen.getByDisplayValue('By Carrier'), 'MSC');
+    await user.selectOptions(screen.getByDisplayValue('All carriers'), 'MSC');
 
     await waitFor(() => {
       expect(screen.getByText('SHP-300')).toBeInTheDocument();
