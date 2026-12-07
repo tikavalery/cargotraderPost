@@ -86,11 +86,8 @@ export default function ShipmentDetailModal({
         if (!completed) onShipmentUpdated?.(next);
       }
     };
-    const request = completed
-      ? shippingApi.getTracking(shipmentId)
-      : shippingApi.refreshTracking(shipmentId, { advanceMock: false });
+    const request = shippingApi.refreshTracking(shipmentId, { advanceMock: false });
     request.then((res) => apply(res.data)).catch(() => {
-      if (completed) return;
       shippingApi.getTracking(shipmentId).then((res) => apply(res.data)).catch(() => {});
     });
     return () => {
@@ -428,12 +425,16 @@ export default function ShipmentDetailModal({
                 <i className="fas fa-route" aria-hidden />
                 <span>{t('Tracking updates')}</span>
                 <span className="ship-track-demo-chip">
-                  {displayShipment.trackingDemo === false ? t('Live carrier') : t('Demo carrier')}
+                  {displayShipment.trackingMode === 'live'
+                    ? t('Live carrier')
+                    : displayShipment.trackingMode === 'test'
+                      ? t('Test carrier')
+                      : t('Demo carrier')}
                 </span>
               </div>
               {trackingEvents.length === 0 ? (
                 <p className="ship-track-timeline-empty">
-                  {t('No tracking events yet. Run the tracking demo on Active Shipments.')}
+                  {t('No tracking events yet. Check tracking after the container number is saved.')}
                 </p>
               ) : (
                 <ol className="ship-track-timeline-list">

@@ -4,6 +4,7 @@ import Notification from '../../models/Notification.js';
 import Business from '../../models/Business.js';
 import prisma from '../../db/prisma.js';
 import { trackShipment } from './carrierFactory.js';
+import { resolveTrackingAccount } from './trackingEnv.js';
 import { STATUS_BADGE, TRACKING_STAGES } from './carrierTypes.js';
 import { shipmentByIdFilter } from '../../utils/shipmentHelpers.js';
 import { applyEventLocation, formatLocationLabel } from './locationHelpers.js';
@@ -98,7 +99,10 @@ export async function registerShipmentTracking(businessId, shipment, { forceRefr
   await shipment.save();
 
   if (!forceRefresh) return { ok: true, registered: true };
-  return refreshShipmentTracking(businessId, shipment.shipmentId, { advanceMock: true });
+  const account = resolveTrackingAccount();
+  return refreshShipmentTracking(businessId, shipment.shipmentId, {
+    advanceMock: account.mode === 'demo'
+  });
 }
 
 /** Fire-and-forget register used from create/update handlers. */
@@ -188,9 +192,12 @@ export async function refreshShipmentTracking(
     ...(shipment.tracking?.toObject?.() || shipment.tracking || {}),
     autoTrack: shipment.tracking?.autoTrack !== false,
     provider: result.provider,
+    mode: result.mode || (result.provider === 'mock' ? 'demo' : ''),
     carrierCode: result.carrierCode || shipment.tracking?.carrierCode || '',
     lastPolledAt: new Date().toISOString(),
     mockStage,
+    vesselName: result.vesselName || shipment.tracking?.vesselName || '',
+    voyage: result.voyage || shipment.tracking?.voyage || '',
     lastError: result.ok ? '' : result.error || 'Tracking failed'
   };
 

@@ -1,4 +1,5 @@
 import { pollActiveShipments } from './trackingService.js';
+import { resolveTrackingAccount } from './trackingEnv.js';
 
 let timer = null;
 let running = false;
@@ -9,6 +10,11 @@ let running = false;
  */
 export function startTrackingPoller() {
   if (timer) return;
+  const account = resolveTrackingAccount();
+  if (account.provider === 'panvaya') {
+    console.log('[tracking] Panvaya ocean tracking runs when a shipment page checks tracking, so container lookups are not repeated on a short timer.');
+    return;
+  }
   const ms = Number(process.env.TRACKING_POLL_MS) || 2 * 60 * 1000;
 
   const tick = async () => {
@@ -31,7 +37,9 @@ export function startTrackingPoller() {
   // First run shortly after boot, then on interval
   setTimeout(tick, 15_000);
   timer = setInterval(tick, ms);
-  console.log(`[tracking] poller started (every ${Math.round(ms / 1000)}s)`);
+  console.log(
+    `[tracking] poller started (every ${Math.round(ms / 1000)}s, ${account.mode}${account.label ? `: ${account.label}` : ''})`
+  );
 }
 
 export function stopTrackingPoller() {

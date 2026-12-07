@@ -111,7 +111,13 @@ export function formatShipmentRow(doc) {
     tracking: o.tracking || null,
     trackingProvider: String(o.tracking?.provider || ''),
     trackingNote: String(o.tracking?.lastDescription || ''),
-    trackingDemo: String(o.tracking?.provider || 'mock') === 'mock',
+    vesselName: String(o.tracking?.vesselName || ''),
+    voyage: String(o.tracking?.voyage || ''),
+    trackingMode: String(
+      o.tracking?.mode || (String(o.tracking?.provider || 'mock') === 'mock' ? 'demo' : '')
+    ),
+    trackingDemo: String(o.tracking?.mode || o.tracking?.provider || 'mock') === 'mock'
+      || String(o.tracking?.mode || '') === 'demo',
     currentCity: o.currentCity || '',
     currentCountry: o.currentCountry || '',
     lastLocationUpdate: o.lastLocationUpdate || null,

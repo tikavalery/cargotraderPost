@@ -1,42 +1,69 @@
 import { trackWithMock } from './mockCarrier.js';
-import { trackWithShippo, shippoSupports } from './shippoCarrier.js';
-import { trackWithEasyPost, easypostSupports } from './easypostCarrier.js';
+import { trackWithShippo } from './shippoCarrier.js';
+import { trackWithEasyPost } from './easypostCarrier.js';
+import { trackWithPanvaya } from './panvayaCarrier.js';
+import { resolveTrackingAccount } from './trackingEnv.js';
+
+const RUNNERS = {
+  shippo: trackWithShippo,
+  easypost: trackWithEasyPost,
+  panvaya: trackWithPanvaya
+};
 
 /**
  * What the Active Shipments page should tell the user.
- * Demo mode is the built-in carrier journey. A live key swaps in Shippo or EasyPost.
+ * demo = built-in journey, test = provider sandbox, live = production key.
  */
 export function trackingConnection() {
-  const preferred = String(process.env.TRACKING_PROVIDER || 'mock').toLowerCase();
-  if (preferred === 'shippo' && process.env.SHIPPO_API_KEY) {
-    return { mode: 'live', provider: 'shippo', label: 'Shippo' };
-  }
-  if (preferred === 'easypost' && process.env.EASYPOST_API_KEY) {
-    return { mode: 'live', provider: 'easypost', label: 'EasyPost' };
-  }
-  return { mode: 'demo', provider: 'demo', label: 'Demo carrier' };
+  const account = resolveTrackingAccount();
+  return {
+    mode: account.mode,
+    provider: account.provider,
+    kind: account.kind || 'demo',
+    label: account.label,
+    testNumbers: account.testNumbers || [],
+    notice: account.notice || '',
+    message: account.error || ''
+  };
 }
 
 /**
- * Resolve carrier provider from TRACKING_PROVIDER env.
- * Falls back to mock when live providers fail or are unconfigured.
+ * Resolve carrier provider from TRACKING_PROVIDER and the key prefix.
+ * A test key calls the provider sandbox. A live key is used only in production.
+ * Demo mode is the built-in journey when no provider key is configured.
  */
 export async function trackShipment(req) {
-  const preferred = String(process.env.TRACKING_PROVIDER || 'mock').toLowerCase();
+  const account = resolveTrackingAccount();
 
-  if (preferred === 'shippo' && shippoSupports()) {
-    const result = await trackWithShippo(req);
-    if (result.ok) return result;
-    console.warn('[tracking] Shippo failed, falling back to mock:', result.error);
-    return trackWithMock(req);
+  if (account.blocked) {
+    return {
+      ok: false,
+      provider: account.provider,
+      mode: 'blocked',
+      trackingNumber: req.trackingNumber,
+      events: [],
+      error: account.error,
+      errorCode: 'LIVE_KEY_BLOCKED'
+    };
   }
 
-  if (preferred === 'easypost' && easypostSupports()) {
-    const result = await trackWithEasyPost(req);
-    if (result.ok) return result;
-    console.warn('[tracking] EasyPost failed, falling back to mock:', result.error);
-    return trackWithMock(req);
+  if (account.mode === 'demo') {
+    const result = await trackWithMock(req);
+    return { ...result, mode: 'demo' };
   }
 
-  return trackWithMock(req);
+  const runner = RUNNERS[account.provider];
+  if (!runner) {
+    return {
+      ok: false,
+      provider: account.provider,
+      mode: account.mode,
+      trackingNumber: req.trackingNumber,
+      events: [],
+      error: 'No tracking provider is configured',
+      errorCode: 'CONFIG'
+    };
+  }
+  const result = await runner({ ...req, keyMode: account.keyMode });
+  return { ...result, mode: account.mode, provider: account.provider };
 }

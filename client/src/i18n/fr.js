@@ -933,6 +933,20 @@ const fr = {
   'Active tracking across {count} routes': 'Suivi actif sur {count} itinéraires',
   'Demo tracking is connected.': 'Le suivi de démonstration est connecté.',
   'Live carrier tracking is connected.': 'Le suivi transporteur en direct est connecté.',
+  'Test tracking is connected ({provider}).': 'Le suivi de test est connecté ({provider}).',
+  'Test ocean tracking is connected ({provider}).': 'Le suivi maritime de test est connecté ({provider}).',
+  'Live ocean tracking is connected ({provider}).': 'Le suivi maritime en direct est connecté ({provider}).',
+  'A pv_test_ key checks real container numbers on the Panvaya sandbox. Each successful check uses credits. Put pv_live_ only on the deployed server.':
+    'Une clé pv_test_ vérifie de vrais numéros de conteneur sur le bac à sable Panvaya. Chaque vérification réussie utilise des crédits. Mettez pv_live_ uniquement sur le serveur déployé.',
+  'Container numbers are checked with the ocean carrier. Status, port, and vessel update from that result.':
+    'Les numéros de conteneur sont vérifiés auprès de la compagnie maritime. Le statut, le port et le navire sont mis à jour à partir de ce résultat.',
+  'Live tracking key is not used on this server.': 'La clé de suivi en direct n’est pas utilisée sur ce serveur.',
+  'Use a test tracking number, then check tracking. Real container numbers work only after you deploy with the live key. Test numbers: {numbers}':
+    'Utilisez un numéro de suivi de test, puis vérifiez le suivi. Les vrais numéros de conteneur ne fonctionnent qu’après le déploiement avec la clé en direct. Numéros de test : {numbers}',
+  'Use the test key on this server. Put the live key only on the deployed server.':
+    'Utilisez la clé de test sur ce serveur. Mettez la clé en direct uniquement sur le serveur déployé.',
+  'Check test tracking': 'Vérifier le suivi de test',
+  'Test carrier': 'Transporteur de test',
   'A container or tracking number is sent to the demo carrier. Run a demo step to move status and location one stage, the same way a live carrier API would.':
     'Un numéro de conteneur ou de suivi est envoyé au transporteur de démonstration. Lancez une étape de démo pour faire avancer le statut et le lieu, comme le ferait une API transporteur.',
   'Container and tracking numbers are checked with the carrier, and status and location update from that result.':
@@ -943,6 +957,8 @@ const fr = {
   'Tracking updates': 'Mises à jour du suivi',
   'Demo carrier': 'Transporteur de démo',
   'Live carrier': 'Transporteur en direct',
+  'No tracking events yet. Check tracking after the container number is saved.':
+    'Pas encore d’événements de suivi. Vérifiez le suivi une fois le numéro de conteneur enregistré.',
   'No tracking events yet. Run the tracking demo on Active Shipments.':
     'Pas encore d’événements de suivi. Lancez la démo de suivi dans les expéditions actives.',
   'Print Docs': 'Imprimer les docs',

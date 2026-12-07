@@ -35,12 +35,21 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
           {label ? (
             <>
               <span className="ship-location-place">{label}</span>
+              {s.vesselName && !(s.trackingNote || '').includes(s.vesselName) ? (
+                <span className="ship-location-updated">
+                  {s.vesselName}{s.voyage ? ` · ${s.voyage}` : ''}
+                </span>
+              ) : null}
               {s.trackingNote ? (
                 <span className="ship-location-updated">{s.trackingNote}</span>
               ) : updated ? (
                 <span className="ship-location-updated">Updated {updated}</span>
               ) : null}
-              {s.trackingDemo && (s.trackingProvider === 'mock' || s.trackingNote) ? (
+              {s.trackingMode === 'test' ? (
+                <span className="ship-track-demo-chip is-test">Test</span>
+              ) : s.trackingMode === 'live' ? (
+                <span className="ship-track-demo-chip">Live</span>
+              ) : s.trackingDemo && (s.trackingProvider === 'mock' || s.trackingNote) ? (
                 <span className="ship-track-demo-chip">Demo</span>
               ) : null}
             </>
@@ -64,7 +73,7 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
             onRefreshLocation(s);
           }}
           disabled={refreshing}
-          title="Refresh location from carrier (mock or live API)"
+          title="Refresh location from the ocean carrier"
           aria-label="Refresh cargo location"
         >
           <i className={`fas ${refreshing ? 'fa-spinner fa-spin' : 'fa-sync-alt'}`} aria-hidden />

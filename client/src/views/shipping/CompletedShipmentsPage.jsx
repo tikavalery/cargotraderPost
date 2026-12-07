@@ -15,6 +15,7 @@ import { shippingApi } from '../../services/shippingApi';
 import NewShipmentModal from '../../components/shipping/NewShipmentModal';
 import ShipmentDetailModal from '../../components/shipping/ShipmentDetailModal';
 import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentExport';
+import TrackingConnectBar, { checkListedShipments, listTrackingTargets } from '../../components/shipping/TrackingConnectBar';
 
 export default function CompletedShipmentsPage() {
   const { user } = useAuth();
@@ -35,6 +36,7 @@ export default function CompletedShipmentsPage() {
   const [editShipment, setEditShipment] = useState(null);
   const [detail, setDetail] = useState(null);
   const [refreshingLocationId, setRefreshingLocationId] = useState('');
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     setPage(1);
@@ -132,7 +134,7 @@ export default function CompletedShipmentsPage() {
     if (!id) return;
     setRefreshingLocationId(id);
     try {
-      const res = await shippingApi.refreshTracking(id);
+      const res = await shippingApi.refreshTracking(id, { advanceMock: false });
       const data = res.data || {};
       if (!data.ok) {
         showToast(data.error || 'Could not refresh location from carrier');
@@ -147,6 +149,32 @@ export default function CompletedShipmentsPage() {
       showToast(e.response?.data?.message || e.response?.data?.error || 'Location refresh failed');
     } finally {
       setRefreshingLocationId('');
+    }
+  };
+
+  const handleCheckTracking = async (link) => {
+    const mode = link?.mode || 'demo';
+    const targets = listTrackingTargets(shipments, { includeFinished: true });
+    if (!targets.length) {
+      showToast('Add the container number on the shipment, then check tracking');
+      return;
+    }
+    setChecking(true);
+    try {
+      const { moved, lastPlace, lastStatus, firstError } = await checkListedShipments(targets, {
+        advanceMock: mode === 'demo'
+      });
+      await refetch({ soft: true });
+      if (!moved) {
+        showToast(firstError || 'The tracking service did not update these shipments');
+        return;
+      }
+      const where = lastPlace ? ` Latest location: ${lastPlace}` : '';
+      const statusBit = lastStatus ? ` (${lastStatus})` : '';
+      const noun = moved === 1 ? 'shipment' : 'shipments';
+      showToast(`Ocean tracking checked ${moved} ${noun}.${where}${statusBit}`, 'success');
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -215,6 +243,12 @@ export default function CompletedShipmentsPage() {
               <ShipmentFilterChips variant="completed" value={chip} onChange={setChip} />
             </div>
           </div>
+
+          <TrackingConnectBar
+            canManage={canManageShipments}
+            busy={checking}
+            onCheck={handleCheckTracking}
+          />
 
           <ShipmentsTable
             shipments={selectableShipments}

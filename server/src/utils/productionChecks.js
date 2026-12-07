@@ -1,6 +1,7 @@
 import { isSmtpConfigured } from '../services/emailService.js';
 import { isStripeConfigured } from '../services/stripeService.js';
 import { isCloudinaryConfigured } from '../config/cloudinary.js';
+import { resolveTrackingAccount } from '../services/tracking/trackingEnv.js';
 
 const PLACEHOLDER_SECRETS = [
   'change-this-to-a-long-random-secret-in-production',
@@ -112,6 +113,18 @@ export function logProductionReadiness() {
     if (String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test') && isProd) {
       warnings.push('STRIPE_SECRET_KEY is a test key — live customers cannot be charged');
     }
+  }
+
+  const tracking = resolveTrackingAccount();
+  if (isProd && tracking.mode === 'test') {
+    warnings.push(
+      tracking.kind === 'ocean'
+        ? `${tracking.label} is using a pv_test_ sandbox key. Real containers can be checked, and each check uses credits. Set pv_live_ when this server should use the live key.`
+        : `${tracking.label} tracking is using a test key — real container numbers will not update until the live key is set`
+    );
+  }
+  if (!isProd && tracking.mode === 'blocked') {
+    warnings.push(tracking.error);
   }
 
   if (!isCloudinaryConfigured()) {

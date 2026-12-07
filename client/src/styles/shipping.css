@@ -44,10 +44,30 @@
   border-left: 4px solid var(--success);
   border-radius: var(--radius);
 }
+.ship-track-connect.is-test {
+  background: #FFF8ED;
+  border-color: rgba(245, 166, 35, 0.45);
+  border-left-color: var(--accent, #F5A623);
+}
+.ship-track-connect.is-blocked {
+  background: #FFF5F5;
+  border-color: rgba(231, 76, 60, 0.35);
+  border-left-color: var(--danger, #E74C3C);
+}
+.ship-track-connect.is-test .ship-track-connect-icon {
+  color: #D4880F;
+}
+.ship-track-connect.is-blocked .ship-track-connect-icon {
+  color: var(--danger, #E74C3C);
+}
 .ship-track-connect-icon {
   color: var(--success);
   font-size: 18px;
   flex-shrink: 0;
+}
+.ship-track-demo-chip.is-test {
+  background: #FFF4E0;
+  color: #9A6700;
 }
 .ship-track-connect-copy {
   flex: 1;

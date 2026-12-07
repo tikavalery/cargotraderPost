@@ -1,6 +1,9 @@
+import { isShippoTestNumber, SHIPPO_TEST_NUMBERS } from './trackingEnv.js';
+
 /**
  * Shippo adapter — ready when SHIPPO_API_KEY is set.
- * Docs: https://docs.goshippo.com/docs/tracking/tracking/
+ * Test keys (shippo_test_) only accept Shippo's sample tracking numbers.
+ * Docs: https://docs.goshippo.com/tracking/tracking
  */
 const STATUS_MAP = {
   UNKNOWN: 'Pending',
@@ -16,12 +19,13 @@ export function shippoSupports() {
   return Boolean(process.env.SHIPPO_API_KEY);
 }
 
-export async function trackWithShippo({ trackingNumber, carrier }) {
+export async function trackWithShippo({ trackingNumber, carrier, keyMode = 'live' }) {
   const apiKey = process.env.SHIPPO_API_KEY;
   if (!apiKey) {
     return {
       ok: false,
       provider: 'shippo',
+      mode: 'test',
       trackingNumber,
       events: [],
       error: 'SHIPPO_API_KEY not configured',
@@ -29,9 +33,23 @@ export async function trackWithShippo({ trackingNumber, carrier }) {
     };
   }
 
+  const rawNumber = String(trackingNumber || '').trim();
+  const testMode = keyMode === 'test';
+  if (testMode && !isShippoTestNumber(rawNumber)) {
+    return {
+      ok: false,
+      provider: 'shippo',
+      mode: 'test',
+      trackingNumber: rawNumber,
+      events: [],
+      error: `Shippo test mode accepts only ${SHIPPO_TEST_NUMBERS.join(', ')}. Real container numbers need the live key on the deployed server.`,
+      errorCode: 'TEST_NUMBER'
+    };
+  }
+
   try {
-    const carrierSlug = encodeURIComponent(carrier || 'shippo');
-    const tn = encodeURIComponent(trackingNumber);
+    const carrierSlug = encodeURIComponent(testMode ? 'shippo' : carrier || 'shippo');
+    const tn = encodeURIComponent(rawNumber);
     const res = await fetch(`https://api.goshippo.com/tracks/${carrierSlug}/${tn}/`, {
       headers: {
         Authorization: `ShippoToken ${apiKey}`,
@@ -43,7 +61,8 @@ export async function trackWithShippo({ trackingNumber, carrier }) {
       return {
         ok: false,
         provider: 'shippo',
-        trackingNumber,
+        mode: testMode ? 'test' : 'live',
+        trackingNumber: rawNumber,
         events: [],
         error: `Shippo API error (${res.status})`,
         errorCode: res.status === 404 ? 'NOT_FOUND' : 'API_DOWN'
@@ -69,15 +88,17 @@ export async function trackWithShippo({ trackingNumber, carrier }) {
     return {
       ok: true,
       provider: 'shippo',
-      trackingNumber,
-      carrierCode: data.carrier || '',
+      mode: testMode ? 'test' : 'live',
+      trackingNumber: rawNumber,
+      carrierCode: data.carrier || (testMode ? 'shippo' : ''),
       events
     };
   } catch (err) {
     return {
       ok: false,
       provider: 'shippo',
-      trackingNumber,
+      mode: testMode ? 'test' : 'live',
+      trackingNumber: rawNumber,
       events: [],
       error: err.message || 'Shippo request failed',
       errorCode: 'API_DOWN'

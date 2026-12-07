@@ -1,5 +1,8 @@
+import { EASYPOST_TEST_NUMBERS, isEasypostTestNumber } from './trackingEnv.js';
+
 /**
  * EasyPost adapter — ready when EASYPOST_API_KEY is set.
+ * Test keys (EZTK) only accept EasyPost sample tracking codes.
  * Docs: https://docs.easypost.com/docs/trackers
  */
 const STATUS_MAP = {
@@ -19,12 +22,13 @@ export function easypostSupports() {
   return Boolean(process.env.EASYPOST_API_KEY);
 }
 
-export async function trackWithEasyPost({ trackingNumber, carrier }) {
+export async function trackWithEasyPost({ trackingNumber, carrier, keyMode = 'live' }) {
   const apiKey = process.env.EASYPOST_API_KEY;
   if (!apiKey) {
     return {
       ok: false,
       provider: 'easypost',
+      mode: 'test',
       trackingNumber,
       events: [],
       error: 'EASYPOST_API_KEY not configured',
@@ -32,29 +36,48 @@ export async function trackWithEasyPost({ trackingNumber, carrier }) {
     };
   }
 
+  const rawNumber = String(trackingNumber || '').trim();
+  const testMode = keyMode === 'test';
+  if (testMode && !isEasypostTestNumber(rawNumber)) {
+    return {
+      ok: false,
+      provider: 'easypost',
+      mode: 'test',
+      trackingNumber: rawNumber,
+      events: [],
+      error: `EasyPost test mode accepts only ${EASYPOST_TEST_NUMBERS.join(', ')}. Real container numbers need the live key on the deployed server.`,
+      errorCode: 'TEST_NUMBER'
+    };
+  }
+
   try {
     const auth = Buffer.from(`${apiKey}:`).toString('base64');
+    const tracker = { tracking_code: rawNumber };
+    if (!testMode && carrier) tracker.carrier = carrier;
     const res = await fetch('https://api.easypost.com/v2/trackers', {
       method: 'POST',
       headers: {
         Authorization: `Basic ${auth}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({
-        tracker: {
-          tracking_code: trackingNumber,
-          carrier: carrier || undefined
-        }
-      })
+      body: JSON.stringify({ tracker })
     });
 
     if (!res.ok) {
+      let message = `EasyPost API error (${res.status})`;
+      try {
+        const body = await res.json();
+        message = body?.error?.message || body?.message || message;
+      } catch {
+        /* keep the status message */
+      }
       return {
         ok: false,
         provider: 'easypost',
-        trackingNumber,
+        mode: testMode ? 'test' : 'live',
+        trackingNumber: rawNumber,
         events: [],
-        error: `EasyPost API error (${res.status})`,
+        error: message,
         errorCode: res.status === 404 ? 'NOT_FOUND' : 'API_DOWN'
       };
     }
@@ -78,7 +101,8 @@ export async function trackWithEasyPost({ trackingNumber, carrier }) {
     return {
       ok: true,
       provider: 'easypost',
-      trackingNumber,
+      mode: testMode ? 'test' : 'live',
+      trackingNumber: rawNumber,
       carrierCode: data.carrier || '',
       events
     };
@@ -86,7 +110,8 @@ export async function trackWithEasyPost({ trackingNumber, carrier }) {
     return {
       ok: false,
       provider: 'easypost',
-      trackingNumber,
+      mode: testMode ? 'test' : 'live',
+      trackingNumber: rawNumber,
       events: [],
       error: err.message || 'EasyPost request failed',
       errorCode: 'API_DOWN'
