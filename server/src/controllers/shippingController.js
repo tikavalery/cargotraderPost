@@ -12,7 +12,6 @@ import {
   formatShipmentRow,
   nextShipmentId,
   resolveClearingFee,
-  resolveShipmentId,
   shipmentByIdFilter,
   shipmentCanCancel,
   shipmentCanDelete,
@@ -189,7 +188,7 @@ export const listShipmentItems = asyncHandler(async (req, res) => {
 });
 
 export const createShipment = asyncHandler(async (req, res) => {
-  let shipmentId = await resolveShipmentId(req.businessId, Shipment, req.body.shipmentId);
+  let shipmentId = await nextShipmentId(req.businessId, Shipment);
   const status = req.body.status || 'In Transit';
   const isDraft = status === 'Draft';
   const goodsUsd = Number(req.body.goodsCostUsd ?? req.body.goodsValue ?? 0);

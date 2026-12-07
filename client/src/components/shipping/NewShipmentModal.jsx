@@ -200,7 +200,6 @@ export default function NewShipmentModal({
   };
 
   const buildPayload = (status = form.status) => ({
-    shipmentId: form.shipmentId || undefined,
     origin: form.origin,
     originFlag: FLAG_MAP[form.originCountry] || '🇨🇳',
     originCountry: form.originCountry,
@@ -303,7 +302,17 @@ export default function NewShipmentModal({
           <form className="ship-modal-form" onSubmit={(event) => handleSubmit(event, isDraftRecord ? 'draft' : 'save')}>
             <div className="ship-modal-body">
               <label className="form-label" htmlFor="ship-form-id">Shipment ID</label>
-              <input id="ship-form-id" className="form-input" value={form.shipmentId} readOnly />
+              <input
+                id="ship-form-id"
+                className="form-input ship-id-input"
+                value={form.shipmentId}
+                placeholder="Assigned automatically"
+                readOnly
+                disabled
+              />
+              <p className="form-hint" style={{ marginTop: 0, marginBottom: 12, fontSize: 11, color: 'var(--text-light)' }}>
+                Shipment ID is assigned automatically and cannot be changed.
+              </p>
 
               <div className="form-grid-2">
                 <div>

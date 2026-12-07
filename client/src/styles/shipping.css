@@ -1559,6 +1559,13 @@
   box-sizing: border-box;
 }
 
+.ship-modal-body .ship-id-input {
+  margin-bottom: 6px;
+  background: #f4f6f8;
+  color: var(--text-mid);
+  cursor: not-allowed;
+}
+
 .ship-modal-footer {
   padding: 14px 20px;
   border-top: 1px solid var(--border);

@@ -258,13 +258,6 @@ export async function nextShipmentId(businessId, Shipment) {
   throw new ApiError(500, 'Unable to generate a unique shipment ID');
 }
 
-/** Use client-provided ID only when unused; otherwise allocate the next free ID. */
-export async function resolveShipmentId(businessId, Shipment, requestedId) {
-  const trimmed = String(requestedId || '').trim();
-  if (trimmed && !(await isShipmentIdTaken(Shipment, businessId, trimmed))) return trimmed;
-  return nextShipmentId(businessId, Shipment);
-}
-
 export function buildStatsFromCounts(active = {}, completed = {}) {
   const inTransit = active.inTransit || 0;
   const customs = active.atCustoms || 0;
