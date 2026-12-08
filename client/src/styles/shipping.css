@@ -2050,19 +2050,47 @@
 /* ?? Shipment landed cost worksheet tab ?? */
 .ship-docs-embedded {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  min-height: 100%;
 }
 .ship-docs-embedded .ship-docs-header {
   margin: 0;
   gap: 10px;
+}
+.ship-docs-page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 .ship-docs-embedded .ship-card {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #fff;
   overflow: hidden;
+}
+.ship-documents-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.ship-docs-page .ship-card,
+.ship-docs-embedded .ship-card {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.ship-docs-page .tbl-pagination,
+.ship-docs-embedded .tbl-pagination {
+  margin-top: auto;
+}
+.ship-fw-modal .fw-modal-body {
+  display: flex;
+  flex-direction: column;
 }
 .ship-docs-embedded .doc-filters-row {
   align-items: center;

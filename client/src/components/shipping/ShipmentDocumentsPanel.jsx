@@ -240,7 +240,7 @@ export default function ShipmentDocumentsPanel({
   };
 
   return (
-    <div className={embedded ? 'ship-docs-embedded' : undefined}>
+    <div className={embedded ? 'ship-docs-embedded' : 'ship-docs-page'}>
       <div className="page-header ship-docs-header">
         {!embedded && (
           <div className="ship-list-title-block">
