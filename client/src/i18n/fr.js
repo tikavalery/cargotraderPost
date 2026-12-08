@@ -1006,7 +1006,7 @@ const fr = {
   'No tracking events yet. Run the tracking demo on Active Shipments.':
     'Pas encore d’événements de suivi. Lancez la démo de suivi dans les expéditions actives.',
   'Print Docs': 'Imprimer les docs',
-  'Export All Shipments': 'Exporter toutes les expéditions',
+  'Export Shipments': 'Exporter les expéditions',
   'Shipments this year': 'Expéditions cette année',
   '{count} shipments are delayed': '{count} expéditions sont en retard',
   '{count} shipment is delayed': '{count} expédition est en retard',

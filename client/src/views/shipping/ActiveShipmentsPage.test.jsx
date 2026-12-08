@@ -353,7 +353,7 @@ describe('ActiveShipmentsPage (unit)', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Export All Shipments/i }));
+    await user.click(screen.getByRole('button', { name: /Export Shipments/i }));
 
     expect(exportShipmentsCsv).toHaveBeenCalledWith(
       expect.arrayContaining([

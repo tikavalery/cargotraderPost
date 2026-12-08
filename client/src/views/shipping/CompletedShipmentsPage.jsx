@@ -255,11 +255,11 @@ export default function CompletedShipmentsPage() {
                 type="button"
                 className="btn-ghost"
                 onClick={handleExportAll}
-                title="Export All Shipments"
-                aria-label="Export All Shipments"
+                title="Export Shipments"
+                aria-label="Export Shipments"
               >
                 <i className="fas fa-file-excel" />
-                <span className="ship-chrome-label">Export All Shipments</span>
+                <span className="ship-chrome-label">Export Shipments</span>
               </button>
             </div>
           </div>

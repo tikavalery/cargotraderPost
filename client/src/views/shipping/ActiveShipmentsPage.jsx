@@ -577,11 +577,11 @@ export default function ActiveShipmentsPage() {
                 type="button"
                 className="btn-ghost"
                 onClick={handleExportAll}
-                title={t('Export All Shipments')}
-                aria-label={t('Export All Shipments')}
+                title={t('Export Shipments')}
+                aria-label={t('Export Shipments')}
               >
                 <i className="fas fa-file-excel" />
-                <span className="ship-chrome-label">{t('Export All Shipments')}</span>
+                <span className="ship-chrome-label">{t('Export Shipments')}</span>
               </button>
             </div>
           </div>
