@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { subscribeDocumentsChanged } from '../utils/documentEvents';
 import { shippingApi } from '../services/shippingApi';
 
 export function useShipments(options = {}) {
@@ -173,6 +174,10 @@ export function useShipmentDocuments(options = {}) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => subscribeDocumentsChanged(() => {
+    load();
+  }), [load]);
 
   return { documents, pagination, loading, error, reload: load };
 }

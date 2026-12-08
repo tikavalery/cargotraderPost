@@ -21,6 +21,7 @@ import TransferModal from '../warehouses/TransferModal';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { exportShipmentItemsCsv, printPackingList } from '../../utils/shipmentExport';
 import ShipmentLandedCostTab from './ShipmentLandedCostTab';
+import ShipmentDocumentsPanel from './ShipmentDocumentsPanel';
 
 export default function ShipmentDetailModal({
   open,
@@ -351,6 +352,14 @@ export default function ShipmentDetailModal({
                   <i className="fas fa-calculator" /> Landed Cost
                 </button>
               )}
+              <button
+                type="button"
+                className={`fw-tab-btn${activeTab === 'documents' ? ' active' : ''}`}
+                aria-current={activeTab === 'documents' ? 'page' : undefined}
+                onClick={() => setActiveTab('documents')}
+              >
+                <i className="fas fa-file-alt" /> Documents
+              </button>
             </div>
             {activeTab === 'items' && (
             <div className="fw-modal-tabs-right">
@@ -425,7 +434,7 @@ export default function ShipmentDetailModal({
         </div>
 
         <div className="fw-modal-body">
-          {(trackingEvents.length > 0 || displayShipment.trackingNumber || displayShipment.container) && (
+          {activeTab !== 'documents' && (trackingEvents.length > 0 || displayShipment.trackingNumber || displayShipment.container) && (
             <div className="ship-track-timeline" aria-label={t('Tracking updates')}>
               <div className="ship-track-timeline-title">
                 <i className="fas fa-route" aria-hidden />
@@ -455,7 +464,17 @@ export default function ShipmentDetailModal({
               )}
             </div>
           )}
-          {activeTab === 'landed' ? (
+          {activeTab === 'documents' ? (
+            <ShipmentDocumentsPanel
+              shipmentId={shipmentId}
+              lockShipment
+              shipment={displayShipment}
+              embedded
+              readOnly={readOnly}
+              showToast={showToast}
+              showUploadButton
+            />
+          ) : activeTab === 'landed' ? (
             <ShipmentLandedCostTab
               shipmentId={shipmentId}
               open={open && activeTab === 'landed'}

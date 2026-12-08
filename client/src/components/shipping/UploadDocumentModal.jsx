@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import ModalPortal from '../common/ModalPortal';
 import { shippingApi } from '../../services/shippingApi';
 import { resolveDocumentForSave } from '../../utils/cloudinaryUpload';
 
@@ -39,7 +40,9 @@ export default function UploadDocumentModal({
   shipments,
   onSaved,
   showToast,
-  document: editDoc = null
+  document: editDoc = null,
+  defaultShipmentId = '',
+  lockShipment = false
 }) {
   const isEdit = Boolean(editDoc);
   const [form, setForm] = useState(EMPTY);
@@ -60,11 +63,18 @@ export default function UploadDocumentModal({
       setFileMeta(editDoc.fileUrl ? { name: editDoc.fileName, size: editDoc.fileSize, url: editDoc.fileUrl } : null);
       setFileDataUrl('');
     } else {
-      setForm(EMPTY);
+      setForm({ ...EMPTY, shipmentId: defaultShipmentId || '' });
       setFileMeta(null);
       setFileDataUrl('');
     }
-  }, [open, editDoc]);
+  }, [open, editDoc, defaultShipmentId]);
+
+  const shipmentOptions = useMemo(() => {
+    const list = Array.isArray(shipments) ? shipments : [];
+    const id = form.shipmentId || defaultShipmentId;
+    if (!id || list.some((s) => s.shipmentId === id)) return list;
+    return [{ shipmentId: id, origin: '', dest: '', originFlag: '', destFlag: '' }, ...list];
+  }, [shipments, form.shipmentId, defaultShipmentId]);
 
   if (!open) return null;
 
@@ -99,7 +109,7 @@ export default function UploadDocumentModal({
     }
     setSaving(true);
     try {
-      const ship = shipments.find((s) => s.shipmentId === form.shipmentId);
+      const ship = shipmentOptions.find((s) => s.shipmentId === form.shipmentId);
       const typeLabel = DOC_TYPES.find((d) => d.value === form.type)?.label;
       const payload = {
         shipmentId: form.shipmentId,
@@ -158,6 +168,7 @@ export default function UploadDocumentModal({
   };
 
   return (
+    <ModalPortal>
     <div className="ship-modal-overlay" onClick={onClose} role="presentation">
       <div className="ship-modal" onClick={(e) => e.stopPropagation()} role="dialog">
         <div className="ship-modal-header">
@@ -169,9 +180,15 @@ export default function UploadDocumentModal({
         <form onSubmit={handleSubmit}>
           <div className="ship-modal-body">
             <label className="form-label">Shipment</label>
-            <select className="form-select" value={form.shipmentId} onChange={set('shipmentId')} required>
+            <select
+              className="form-select"
+              value={form.shipmentId}
+              onChange={set('shipmentId')}
+              required
+              disabled={lockShipment}
+            >
               <option value="">Select shipment…</option>
-              {shipments.map((s) => (
+              {shipmentOptions.map((s) => (
                 <option key={s.shipmentId} value={s.shipmentId}>
                   {s.shipmentId}
                 </option>
@@ -247,5 +264,6 @@ export default function UploadDocumentModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }
