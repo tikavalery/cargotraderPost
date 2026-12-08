@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ModalPortal from '../common/ModalPortal';
 import { shippingApi } from '../../services/shippingApi';
 import { useWarehouses } from '../../hooks/useWarehouses';
-import { formatXaf } from '../../utils/format';
-import { XAF_PER_USD } from '../../utils/formatUsd';
 
 const METHODS = [
   { id: 'ocean', label: 'Ocean Freight', icon: 'fa-ship' }
@@ -33,8 +31,6 @@ const EMPTY_FORM = {
   container: '',
   eta: '',
   weight: '',
-  goodsValue: 0,
-  freight: 0,
   status: 'Draft',
   warehouseId: '',
   warehouseName: ''
@@ -49,10 +45,6 @@ function toDateInput(eta) {
 
 function shipmentToForm(shipment) {
   if (!shipment) return { ...EMPTY_FORM };
-  const goodsValue = shipment.goodsCost
-    ? Math.round(shipment.goodsCost / 600)
-    : Math.round((shipment.landedCostUsd || 0) * 0.6);
-  const freight = shipment.shippingCost ? Math.round(shipment.shippingCost / 600) : 0;
   return {
     shipmentId: shipment.shipmentId || shipment.id || '',
     origin: shipment.origin || '',
@@ -64,19 +56,10 @@ function shipmentToForm(shipment) {
     container: shipment.container || shipment.trackingNumber || '',
     eta: toDateInput(shipment.etaRaw || shipment.eta),
     weight: shipment.weight === '—' ? '' : shipment.weight || '',
-    goodsValue,
-    freight,
     status: shipment.status || 'In Transit',
     warehouseId: shipment.warehouseId || '',
     warehouseName: shipment.warehouseName || ''
   };
-}
-
-function sumItemsGoodsCostXaf(list = []) {
-  return list.reduce(
-    (sum, row) => sum + (Number(row.qty) || 0) * (Number(row.purchasePrice) || 0),
-    0
-  );
 }
 
 export default function NewShipmentModal({
@@ -91,56 +74,18 @@ export default function NewShipmentModal({
   const { warehouses } = useWarehouses();
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [inventoryGoodsCostXaf, setInventoryGoodsCostXaf] = useState(0);
-  const [goodsCostLoading, setGoodsCostLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     if (isEdit) {
       setForm(shipmentToForm(shipment));
-      setInventoryGoodsCostXaf(0);
     } else {
       setForm({ ...EMPTY_FORM });
-      setInventoryGoodsCostXaf(0);
       shippingApi.nextId().then((res) => {
         setForm((f) => ({ ...f, shipmentId: res.data?.shipmentId || '' }));
       }).catch(() => {});
     }
     // Only re-init when opening or switching which shipment is edited — not on parent re-renders.
-  }, [open, isEdit, shipment?.shipmentId, shipment?.id]);
-
-  // When editing, show Cost of Goods from items on the shipment (qty × purchase price)
-  useEffect(() => {
-    if (!open || !isEdit || !shipment) return undefined;
-    const id = shipment.shipmentId || shipment.id;
-    let cancelled = false;
-    setGoodsCostLoading(true);
-    shippingApi
-      .getItems(id, { page: 1, limit: 100 })
-      .then((res) => {
-        if (cancelled) return;
-        const list = res.data?.data || [];
-        const fromTotals = res.data?.totals?.goodsCostXaf;
-        const xaf =
-          fromTotals != null && fromTotals !== ''
-            ? Number(fromTotals) || 0
-            : sumItemsGoodsCostXaf(list);
-        setInventoryGoodsCostXaf(xaf);
-        const goodsUsd = Math.round((xaf / XAF_PER_USD) * 100) / 100;
-        setForm((f) => ({
-          ...f,
-          goodsValue: goodsUsd
-        }));
-      })
-      .catch(() => {
-        if (!cancelled) setInventoryGoodsCostXaf(0);
-      })
-      .finally(() => {
-        if (!cancelled) setGoodsCostLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
   }, [open, isEdit, shipment?.shipmentId, shipment?.id]);
 
   useEffect(() => {
@@ -158,17 +103,6 @@ export default function NewShipmentModal({
       document.body.style.overflow = prev;
     };
   }, [open]);
-
-  const preview = useMemo(() => {
-    const goods = Number(form.goodsValue) || 0;
-    const freight = Number(form.freight) || 0;
-    const insurance = goods * 0.02;
-    const duty = (goods + freight) * 0.18;
-    const vat = (goods + freight + insurance + duty) * 0.1925;
-    // Clearing estimate only when there is cargo value (empty shipments stay $0)
-    const clearing = goods + freight > 0 ? 350 : 0;
-    return Math.round(goods + freight + insurance + duty + vat + clearing);
-  }, [form.goodsValue, form.freight]);
 
   const isCompletedStatus = ['Delivered', 'Closed', 'Offloaded'].includes(form.status);
 
@@ -207,9 +141,6 @@ export default function NewShipmentModal({
     trackingNumber: form.container,
     eta: form.eta,
     weight: String(form.weight || '').trim(),
-    goodsCostUsd: Number(form.goodsValue),
-    freightCostUsd: Number(form.freight),
-    landedCostUsd: preview,
     status,
     statusNote: status === 'In Transit' && (shipment?.status === 'Draft' || !isEdit) ? 'Shipment started' : undefined,
     warehouseId: form.warehouseId,
@@ -410,43 +341,6 @@ export default function NewShipmentModal({
                 </div>
               )}
 
-              <div className="form-grid-2">
-                <div>
-                  {isEdit ? (
-                    <>
-                      <label className="form-label" htmlFor="ship-form-goods-cost">Cost of Goods</label>
-                      <input
-                        id="ship-form-goods-cost"
-                        className="form-input"
-                        value={goodsCostLoading ? 'Loading…' : formatXaf(inventoryGoodsCostXaf)}
-                        readOnly
-                      />
-                      <p className="form-hint" style={{ marginTop: 4 }}>
-                        From items on this shipment (qty × purchase price). Used for landed cost.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <label className="form-label" htmlFor="ship-form-goods">Goods Value (USD)</label>
-                      <input
-                        id="ship-form-goods"
-                        type="number"
-                        className="form-input"
-                        value={form.goodsValue}
-                        onChange={set('goodsValue')}
-                      />
-                    </>
-                  )}
-                </div>
-                <div>
-                  <label className="form-label" htmlFor="ship-form-freight">Freight (USD)</label>
-                  <input id="ship-form-freight" type="number" className="form-input" value={form.freight} onChange={set('freight')} />
-                </div>
-              </div>
-              <div className="calc-result-box">
-                <div className="calc-result-label">Estimated Landed Cost</div>
-                <div className="calc-result-value">${Number(preview).toLocaleString('en-US')}</div>
-              </div>
             </div>
             <div className="ship-modal-footer">
               <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
