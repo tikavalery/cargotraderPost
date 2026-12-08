@@ -11,9 +11,8 @@ import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { shippingApi } from '../../services/shippingApi';
 import { filterShipments, sortShipments } from '../../utils/shipmentStatusBadge';
-import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions, statusFromShipmentChip } from '../../constants/shipmentFilters';
+import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions } from '../../constants/shipmentFilters';
 import ShippingNavbarExtras from '../../components/shipping/ShippingNavbarExtras';
-import ShipmentFilterChips from '../../components/shipping/ShipmentFilterChips';
 import ShipmentFilterBar from '../../components/shipping/ShipmentFilterBar';
 import ShipmentsTable from '../../components/shipping/ShipmentsTable';
 import ShipmentPagination from '../../components/shipping/ShipmentPagination';
@@ -35,7 +34,6 @@ export default function ActiveShipmentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [chip, setChip] = useState('All');
   const [statusFilter, setStatusFilter] = useState('');
   const [carrierFilter, setCarrierFilter] = useState('');
   const [destFilter, setDestFilter] = useState('');
@@ -45,7 +43,7 @@ export default function ActiveShipmentsPage() {
     page,
     limit: pageSize,
     search,
-    status: statusFilter || statusFromShipmentChip(chip),
+    status: statusFilter,
     carrier: carrierFilter,
     dest: destFilter,
     sort
@@ -66,10 +64,10 @@ export default function ActiveShipmentsPage() {
 
   const filtered = useMemo(
     () => sortShipments(
-      filterShipments(shipments, { search, statusChip: chip, statusFilter, carrierFilter, destFilter }),
+      filterShipments(shipments, { search, statusFilter, carrierFilter, destFilter }),
       sort
     ),
-    [shipments, search, chip, statusFilter, carrierFilter, destFilter, sort]
+    [shipments, search, statusFilter, carrierFilter, destFilter, sort]
   );
   const carrierOptions = useMemo(
     () => shipmentCarrierOptions(shipments, facets?.carriers),
@@ -84,7 +82,6 @@ export default function ActiveShipmentsPage() {
     || statusFilter
     || carrierFilter
     || destFilter
-    || (chip && chip !== 'All')
     || sort !== DEFAULT_SHIPMENT_SORT
   );
 
@@ -97,11 +94,11 @@ export default function ActiveShipmentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]);
+  }, [statusFilter, carrierFilter, destFilter, sort, search]);
 
   useEffect(() => {
     selection.clearSelection();
-  }, [chip, statusFilter, carrierFilter, destFilter, sort, search, page, pageSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [statusFilter, carrierFilter, destFilter, sort, search, page, pageSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Fill empty Location cells once in demo mode. Ocean lookups wait for Check tracking so sandbox credits are not spent on page load. */
   useEffect(() => {
@@ -593,7 +590,6 @@ export default function ActiveShipmentsPage() {
                 <i className="fas fa-file-excel" />
                 <span className="ship-chrome-label">{t('Export All Shipments')}</span>
               </button>
-              <ShipmentFilterChips value={chip} onChange={setChip} />
             </div>
           </div>
 
@@ -624,7 +620,7 @@ export default function ActiveShipmentsPage() {
                 </strong>
                 {' '}{t('— review ETA and customs status.')}
               </span>
-              <button type="button" className="alert-banner-link" onClick={() => setChip('Delayed')}>{t('Review →')}</button>
+              <button type="button" className="alert-banner-link" onClick={() => setStatusFilter('Delayed')}>{t('Review →')}</button>
               <button type="button" className="alert-dismiss" onClick={() => setAlertDismissed(true)}><i className="fas fa-times" /></button>
             </div>
           )}
@@ -637,13 +633,11 @@ export default function ActiveShipmentsPage() {
             sort={sort}
             carriers={carrierOptions}
             destinations={destinationOptions}
-            chipActive={chip !== 'All'}
             onStatus={setStatusFilter}
             onCarrier={setCarrierFilter}
             onDestination={setDestFilter}
             onSort={setSort}
             onClear={() => {
-              setChip('All');
               setStatusFilter('');
               setCarrierFilter('');
               setDestFilter('');
