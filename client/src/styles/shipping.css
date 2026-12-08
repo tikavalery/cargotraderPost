@@ -2082,7 +2082,14 @@
   flex-wrap: wrap;
 }
 .ship-lc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
+}
+.ship-lc-btn i {
+  margin: 0;
+  line-height: 1;
 }
 .ship-lc-rates {
   display: flex;
