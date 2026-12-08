@@ -357,60 +357,12 @@ export async function attachWarehousesFromLocations(businessId) {
   }
 }
 
-/** Link in-transit items to active shipments up to each shipment's item capacity. */
-export async function reconcileShipmentLinks(businessId) {
-  const activeShipments = await Shipment.find({
-    business: businessId,
-    mode: 'active',
-    status: { $in: ACTIVE_SHIPMENT_STATUSES }
-  })
-    .sort({ createdAt: 1 })
-    .lean();
-
-  if (!activeShipments.length) return;
-
-  const unlinked = await Item.find({
-    business: businessId,
-    qty: { $gt: 0 },
-    status: { $in: ['On Ship', 'In Transit'] },
-    $and: [
-      { $or: [{ shipment: { $exists: false } }, { shipment: null }] },
-      {
-        $or: [
-          { location: { $in: [...TRANSIT_LOCATIONS] } },
-          { location: { $regex: /transit/i } }
-        ]
-      }
-    ]
-  })
-    .sort({ createdAt: 1 })
-    .lean();
-
-  if (!unlinked.length) return;
-
-  let itemIdx = 0;
-  for (const shipment of activeShipments) {
-    const cap = Math.max(Number(shipment.items) || 0, 0);
-    if (!cap) continue;
-
-    let linked = await Item.countDocuments({ business: businessId, shipment: shipment._id });
-    while (linked < cap && itemIdx < unlinked.length) {
-      const item = unlinked[itemIdx];
-      itemIdx += 1;
-      await Item.updateOne(
-        { _id: item._id },
-        {
-          $set: {
-            shipment: shipment._id,
-            status: 'On Ship',
-            location: formatTransitLocationLabel(shipment)
-          },
-          $unset: { warehouse: '', storeId: '' }
-        }
-      );
-      linked += 1;
-    }
-  }
+/**
+ * Goods are placed on a shipment only by an explicit transfer.
+ * The number typed on the shipment form is not a quota and must not pull in other stock.
+ */
+export async function reconcileShipmentLinks() {
+  return;
 }
 
 export async function reconcileInventoryLocations(businessId) {
@@ -430,21 +382,43 @@ export async function resolveShipmentForTransitItem(businessId) {
   return shipment?._id || null;
 }
 
-export async function syncShipmentItemCount(businessId, shipmentId, { session } = {}) {
-  // Postgres shim ignores Mongo sessions; keep the arg for call-site compatibility.
-  void session;
-  const count = await Item.countDocuments({
+/** Number of inventory rows currently on the shipment (not the figure typed on the form). */
+export async function countLinkedShipmentItems(businessId, shipmentId) {
+  if (!businessId || !shipmentId) return 0;
+  return Item.countDocuments({
     business: businessId,
     shipment: shipmentId,
     qty: { $gt: 0 },
     status: { $nin: ['Sold', 'Returned'] }
   });
+}
 
+export async function syncShipmentItemCount(businessId, shipmentId, { session } = {}) {
+  // Postgres shim ignores Mongo sessions; keep the arg for call-site compatibility.
+  void session;
+  const count = await countLinkedShipmentItems(businessId, shipmentId);
   await Shipment.updateOne(
     { business: businessId, _id: shipmentId },
     { $set: { items: count } }
   );
   return count;
+}
+
+/** Replace each shipment's stored item count with the products actually linked to it. */
+export async function applyLiveItemCounts(businessId, docs = []) {
+  await Promise.all(docs.map(async (doc) => {
+    const id = doc?._id || doc?.id;
+    if (!id) return;
+    const count = await countLinkedShipmentItems(businessId, id);
+    if (Number(doc.items) !== count) {
+      await Shipment.updateOne(
+        { business: businessId, _id: id },
+        { $set: { items: count } }
+      );
+    }
+    doc.items = count;
+  }));
+  return docs;
 }
 
 export async function getShipmentItems(businessId, shipment) {

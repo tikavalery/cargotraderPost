@@ -32,7 +32,6 @@ const EMPTY_FORM = {
   carrier: '',
   container: '',
   eta: '',
-  items: 0,
   weight: '',
   goodsValue: 0,
   freight: 0,
@@ -64,7 +63,6 @@ function shipmentToForm(shipment) {
     carrier: shipment.carrier || '',
     container: shipment.container || shipment.trackingNumber || '',
     eta: toDateInput(shipment.etaRaw || shipment.eta),
-    items: shipment.items ?? 0,
     weight: shipment.weight === '—' ? '' : shipment.weight || '',
     goodsValue,
     freight,
@@ -131,8 +129,7 @@ export default function NewShipmentModal({
         const goodsUsd = Math.round((xaf / XAF_PER_USD) * 100) / 100;
         setForm((f) => ({
           ...f,
-          goodsValue: goodsUsd,
-          items: Number(res.data?.pagination?.total) || list.length || f.items
+          goodsValue: goodsUsd
         }));
       })
       .catch(() => {
@@ -209,7 +206,6 @@ export default function NewShipmentModal({
     container: form.container,
     trackingNumber: form.container,
     eta: form.eta,
-    items: Number(form.items) || 0,
     weight: String(form.weight || '').trim(),
     goodsCostUsd: Number(form.goodsValue),
     freightCostUsd: Number(form.freight),
@@ -380,22 +376,11 @@ export default function NewShipmentModal({
                   <input id="ship-form-tracking" className="form-input" value={form.container} onChange={set('container')} />
                 </div>
               </div>
-              <div className="form-grid-2">
-                <div>
-                  <label className="form-label" htmlFor="ship-form-eta">
-                    {isCompletedStatus ? 'Delivered / Arrival Date' : 'Expected ETA'}
-                  </label>
-                  <input id="ship-form-eta" type="date" className="form-input" value={form.eta} onChange={set('eta')} />
-                </div>
-                <div>
-                  <label className="form-label" htmlFor="ship-form-items">Item Count</label>
-                  <input id="ship-form-items" type="number" className="form-input" value={form.items} onChange={set('items')} min={0} />
-                  {isEdit && (
-                    <p className="form-hint" style={{ marginTop: 4 }}>
-                      Linked inventory items may override this count automatically.
-                    </p>
-                  )}
-                </div>
+              <div>
+                <label className="form-label" htmlFor="ship-form-eta">
+                  {isCompletedStatus ? 'Delivered / Arrival Date' : 'Expected ETA'}
+                </label>
+                <input id="ship-form-eta" type="date" className="form-input" value={form.eta} onChange={set('eta')} />
               </div>
               <div>
                 <label className="form-label" htmlFor="ship-form-weight">Cargo Weight</label>

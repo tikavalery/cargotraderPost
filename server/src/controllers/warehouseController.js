@@ -652,10 +652,10 @@ export const transferStock = asyncHandler(async (req, res) => {
     }
 
     if (fromShipment) {
-      await syncShipmentItemCount(req.businessId, fromShipment._id, { session });
+      fromShipment.items = await syncShipmentItemCount(req.businessId, fromShipment._id, { session });
     }
     if (toShipment) {
-      await syncShipmentItemCount(req.businessId, toShipment._id, { session });
+      toShipment.items = await syncShipmentItemCount(req.businessId, toShipment._id, { session });
     }
 
     await StockMovement.create(

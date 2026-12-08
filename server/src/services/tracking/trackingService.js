@@ -20,6 +20,14 @@ const STATUS_ORDER = [
   'Closed'
 ];
 
+async function saveShipment(shipment) {
+  await shipment.save();
+  const businessId = shipment.business?._id || shipment.business;
+  if (!businessId || !shipment._id) return;
+  const { syncShipmentItemCount } = await import('../../utils/inventoryLocationHelpers.js');
+  shipment.items = await syncShipmentItemCount(businessId, shipment._id);
+}
+
 function isTraveler(shipment) {
   const tn = String(shipment.trackingNumber || shipment.container || '');
   return /traveler/i.test(tn) || /traveler/i.test(shipment.carrier || '') || shipment.shippingMethod === 'traveler';
@@ -96,7 +104,7 @@ export async function registerShipmentTracking(businessId, shipment, { forceRefr
     lastError: '',
     mockStage: shipment.tracking?.mockStage ?? 0
   };
-  await shipment.save();
+  await saveShipment(shipment);
 
   if (!forceRefresh) return { ok: true, registered: true };
   const account = resolveTrackingAccount();
@@ -215,7 +223,7 @@ export async function refreshShipmentTracking(
   };
 
   if (!result.ok) {
-    await shipment.save();
+    await saveShipment(shipment);
     return {
       ok: false,
       error: result.error,
@@ -321,7 +329,7 @@ export async function refreshShipmentTracking(
     });
   }
 
-  await shipment.save();
+  await saveShipment(shipment);
 
   if (newEvents.length && shipment.status !== previousStatus) {
     const last = newEvents[newEvents.length - 1];

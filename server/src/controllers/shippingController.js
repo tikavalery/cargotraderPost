@@ -14,7 +14,7 @@ import {
   shipmentListSort,
   statusBadgeForStatus
 } from '../utils/shipmentHelpers.js';
-import { getShipmentItems, offloadShipmentItems } from '../utils/inventoryLocationHelpers.js';
+import { applyLiveItemCounts, getShipmentItems, offloadShipmentItems, syncShipmentItemCount } from '../utils/inventoryLocationHelpers.js';
 import {
   applyLandedCostEstimates,
   buildLandedCostWorksheet,
@@ -125,6 +125,8 @@ export const listShipments = asyncHandler(async (req, res) => {
     Shipment.distinct('dest', scope)
   ]);
 
+  await applyLiveItemCounts(req.businessId, docs);
+
   res.json({
     ok: true,
     shipments: docs.map(formatShipmentRow),
@@ -138,6 +140,7 @@ export const listShipments = asyncHandler(async (req, res) => {
 
 export const getShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await applyLiveItemCounts(req.businessId, [doc]);
   res.json({ ok: true, data: formatShipmentRow(doc) });
 });
 
@@ -200,8 +203,7 @@ export const createShipment = asyncHandler(async (req, res) => {
     insurancePct: Number(req.body.insurancePct) || 2,
     dutyPct: Number(req.body.dutyPct) || 18,
     vatPct: Number(req.body.vatPct) || 19.25,
-    clearing: resolveClearingFee(goodsUsd, freightUsd, req.body.clearingCost),
-    items: Number(req.body.items) || 1
+    clearing: resolveClearingFee(goodsUsd, freightUsd, req.body.clearingCost)
   });
 
   const payload = {
@@ -218,7 +220,7 @@ export const createShipment = asyncHandler(async (req, res) => {
     container: req.body.container || req.body.trackingNumber || '',
     trackingNumber: req.body.trackingNumber || req.body.container || '',
     eta: req.body.eta || '',
-    items: Number(req.body.items) || 0,
+    items: 0,
     weight: req.body.weight || '',
     goodsCost: req.body.goodsCost != null ? Number(req.body.goodsCost) : Math.round(goodsUsd * 600),
     shippingCost: req.body.shippingCost != null ? Number(req.body.shippingCost) : Math.round(freightUsd * 600),
@@ -264,6 +266,7 @@ export const createShipment = asyncHandler(async (req, res) => {
     }
   }
 
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
   if (!isDraft) maybeRegisterTracking(req.businessId, doc);
   res.status(201).json({ ok: true, data: formatShipmentRow(doc) });
@@ -273,7 +276,7 @@ export const updateShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const fields = [
     'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
-    'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'items', 'weight',
+    'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
     'goodsCost', 'shippingCost', 'dutiesCost', 'landedCostUsd', 'warehouseId', 'warehouseName',
     'baleCount', 'individualCount', 'mode'
   ];
@@ -310,7 +313,7 @@ export const updateShipment = asyncHandler(async (req, res) => {
         freight,
         req.body.clearingCost ?? doc.clearingCost
       ),
-      items: Number(req.body.items) || doc.items || 1
+      items: Number(doc.items) || 1
     });
     doc.landedCostUsd = Math.round(
       goods === 0 && freight === 0 ? 0 : (req.body.landedCostUsd ?? calc.total)
@@ -357,6 +360,7 @@ export const updateShipment = asyncHandler(async (req, res) => {
   }
 
   await doc.save();
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
   if (doc.status !== 'Draft' && doc.status !== 'Cancelled') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
@@ -424,6 +428,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
     }
   }
   await doc.save();
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
   if (doc.status === 'In Transit') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
@@ -439,6 +444,7 @@ export const completeShipment = asyncHandler(async (req, res) => {
   doc.statusHistory.push({ status: doc.status, note: 'Completed / offloaded', by: req.userDoc._id });
   await doc.save();
   await offloadShipmentItems(req.businessId, doc);
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, data: formatShipmentRow(doc) });
 });
@@ -452,14 +458,14 @@ export const patchCosts = asyncHandler(async (req, res) => {
     dutyPct: Number(req.body.dutyPct) || 18,
     vatPct: Number(req.body.vatPct) || 19.25,
     clearing: Number(req.body.clearing) || 0,
-    items: Number(req.body.items) || doc.items || 1
+    items: Number(doc.items) || 1
   });
   doc.landedCostUsd = Math.round(calc.total);
   doc.goodsCost = Math.round(calc.breakdown[0].value * 600);
   doc.shippingCost = Math.round(calc.breakdown[1].value * 600);
   doc.dutiesCost = Math.round(calc.dutyAmt * 600);
-  doc.items = Number(req.body.items) || doc.items;
   await doc.save();
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, data: formatShipmentRow(doc), calc });
 });
@@ -467,6 +473,7 @@ export const patchCosts = asyncHandler(async (req, res) => {
 /** Landed cost worksheet: per-item editable costs + extra fees (XAF). */
 export const getLandedCostSheet = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await applyLiveItemCounts(req.businessId, [doc]);
   const items = await getShipmentItems(req.businessId, doc);
   const saved = readLandedCostSheet(doc);
   const worksheet = buildLandedCostWorksheet(items, saved);
@@ -548,6 +555,7 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
   doc.vatPct = Number(worksheet.rates.vatPct) || doc.vatPct;
 
   await doc.save();
+  doc.items = await syncShipmentItemCount(req.businessId, doc._id);
   invalidateFinanceSync(req.businessId);
 
   res.json({
@@ -788,6 +796,7 @@ export const trackingStatus = asyncHandler(async (req, res) => {
 export const getTracking = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const data = await getShipmentTracking(req.businessId, doc.shipmentId);
+  await applyLiveItemCounts(req.businessId, [doc]);
   res.json({ ok: true, ...data, shipment: formatShipmentRow(doc) });
 });
 
@@ -800,5 +809,6 @@ export const refreshTracking = asyncHandler(async (req, res) => {
     advanceMock: req.body?.advanceMock !== false
   });
   const fresh = await findShipment(req.businessId, doc.shipmentId);
+  await applyLiveItemCounts(req.businessId, [fresh]);
   res.json({ ok: true, ...data, shipment: formatShipmentRow(fresh) });
 });

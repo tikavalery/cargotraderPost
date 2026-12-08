@@ -52,7 +52,11 @@ export async function recordShipmentLoad(shipment, entry) {
   });
   tracking.loadedFrom = loadedFrom;
   shipment.tracking = tracking;
-  await shipment.save();
+  // Patch tracking only. A full save would write the form's item count back over the transferred count.
+  await Shipment.updateOne(
+    { _id: shipment._id },
+    { $set: { tracking } }
+  );
 }
 
 async function destCtxForOrigin(businessId, line) {
