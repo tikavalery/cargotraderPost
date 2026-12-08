@@ -2101,6 +2101,42 @@
   color: var(--text-mid);
   white-space: nowrap;
 }
+
+.ship-documents-page .ship-table-wrapper,
+.ship-docs-embedded .ship-table-wrapper {
+  overflow-x: hidden;
+}
+
+.ship-documents-page .doc-table,
+.ship-docs-embedded .doc-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+.ship-documents-page .doc-table th:nth-child(1),
+.ship-documents-page .doc-table td:nth-child(1),
+.ship-docs-embedded .doc-table th:nth-child(1),
+.ship-docs-embedded .doc-table td:nth-child(1) {
+  width: 40px;
+}
+
+.ship-documents-page .doc-table th:nth-child(7),
+.ship-documents-page .doc-table td:nth-child(7),
+.ship-docs-embedded .doc-table th:nth-child(7),
+.ship-docs-embedded .doc-table td:nth-child(7) {
+  width: 168px;
+}
+
+.ship-documents-page .doc-table .action-cell,
+.ship-docs-embedded .doc-table .action-cell {
+  display: table-cell;
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+  padding-left: 4px;
+  padding-right: 4px;
+}
 .ship-lc-panel {
   display: flex;
   flex-direction: column;
