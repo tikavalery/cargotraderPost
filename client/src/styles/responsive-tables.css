@@ -197,11 +197,23 @@
     overflow-wrap: normal !important;
   }
 
-  .doc-table.at-responsive-table .doc-table-name,
-  .doc-table.at-responsive-table .doc-route-text {
+  .doc-table.at-responsive-table .doc-table-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .doc-table.at-responsive-table tbody td.doc-route-cell {
+    white-space: normal !important;
+    overflow: visible;
+  }
+
+  .doc-table.at-responsive-table .doc-route-text {
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
     min-width: 0;
     flex: 1 1 auto;
   }

@@ -349,9 +349,14 @@
   text-overflow: clip;
 }
 
+.doc-table tbody td.doc-route-cell {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
 .doc-table-name,
-.doc-table-file,
-.doc-route-text {
+.doc-table-file {
   display: block;
   min-width: 0;
   max-width: 100%;
@@ -363,9 +368,18 @@
 }
 
 .doc-route-cell {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .doc-route-text {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
   font-size: inherit;
+  line-height: 1.35;
 }
