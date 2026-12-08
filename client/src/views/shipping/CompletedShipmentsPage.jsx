@@ -7,9 +7,8 @@ import { useToast } from '../../context/ToastContext';
 import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { filterShipments, sortShipments } from '../../utils/shipmentStatusBadge';
-import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions, statusFromShipmentChip } from '../../constants/shipmentFilters';
+import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions } from '../../constants/shipmentFilters';
 import ShippingNavbarExtras from '../../components/shipping/ShippingNavbarExtras';
-import ShipmentFilterChips from '../../components/shipping/ShipmentFilterChips';
 import ShipmentFilterBar from '../../components/shipping/ShipmentFilterBar';
 import ShipmentsTable from '../../components/shipping/ShipmentsTable';
 import ShipmentPagination from '../../components/shipping/ShipmentPagination';
@@ -26,7 +25,6 @@ export default function CompletedShipmentsPage() {
   const { search } = useSyncedSearch();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [chip, setChip] = useState('All');
   const [statusFilter, setStatusFilter] = useState('');
   const [carrierFilter, setCarrierFilter] = useState('');
   const [destFilter, setDestFilter] = useState('');
@@ -36,11 +34,10 @@ export default function CompletedShipmentsPage() {
     page,
     limit: pageSize,
     search,
-    status: statusFilter || statusFromShipmentChip(chip),
+    status: statusFilter,
     carrier: carrierFilter,
     dest: destFilter,
-    sort,
-    year: chip === '2025' ? '2025' : ''
+    sort
   });
   const [newOpen, setNewOpen] = useState(false);
   const [editShipment, setEditShipment] = useState(null);
@@ -50,16 +47,15 @@ export default function CompletedShipmentsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]);
+  }, [statusFilter, carrierFilter, destFilter, sort, search]);
 
-  const filtered = useMemo(() => {
-    let rows = filterShipments(shipments, { search, statusFilter, carrierFilter, destFilter });
-    if (chip === 'Delivered') rows = rows.filter((s) => s.status === 'Delivered');
-    else if (chip === 'Offloaded') rows = rows.filter((s) => s.status === 'Offloaded');
-    else if (chip === 'Closed') rows = rows.filter((s) => s.status === 'Closed');
-    else if (chip === '2025') rows = rows.filter((s) => (s.shipmentId || '').includes('2025'));
-    return sortShipments(rows, sort);
-  }, [shipments, search, chip, statusFilter, carrierFilter, destFilter, sort]);
+  const filtered = useMemo(
+    () => sortShipments(
+      filterShipments(shipments, { search, statusFilter, carrierFilter, destFilter }),
+      sort
+    ),
+    [shipments, search, statusFilter, carrierFilter, destFilter, sort]
+  );
   const carrierOptions = useMemo(
     () => shipmentCarrierOptions(shipments, facets?.carriers),
     [shipments, facets]
@@ -73,7 +69,6 @@ export default function CompletedShipmentsPage() {
     || statusFilter
     || carrierFilter
     || destFilter
-    || (chip && chip !== 'All')
     || sort !== DEFAULT_SHIPMENT_SORT
   );
 
@@ -86,7 +81,7 @@ export default function CompletedShipmentsPage() {
 
   useEffect(() => {
     selection.clearSelection();
-  }, [chip, statusFilter, carrierFilter, destFilter, sort, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [statusFilter, carrierFilter, destFilter, sort, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const businessName = user?.businessName || 'ThriftShip Cameroon';
 
@@ -266,7 +261,6 @@ export default function CompletedShipmentsPage() {
                 <i className="fas fa-file-excel" />
                 <span className="ship-chrome-label">Export All Shipments</span>
               </button>
-              <ShipmentFilterChips variant="completed" value={chip} onChange={setChip} />
             </div>
           </div>
 
@@ -284,13 +278,11 @@ export default function CompletedShipmentsPage() {
             sort={sort}
             carriers={carrierOptions}
             destinations={destinationOptions}
-            chipActive={chip !== 'All'}
             onStatus={setStatusFilter}
             onCarrier={setCarrierFilter}
             onDestination={setDestFilter}
             onSort={setSort}
             onClear={() => {
-              setChip('All');
               setStatusFilter('');
               setCarrierFilter('');
               setDestFilter('');
