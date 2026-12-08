@@ -47,6 +47,32 @@ export function allocateAmountByWeights(total, weights = []) {
   return out;
 }
 
+/** Item purchase total (qty × unit price), before any edited goods override. */
+export function itemGoodsTotalXaf(rows = []) {
+  return rows.reduce((sum, row) => {
+    const qty = Math.max(0, Number(row.qty) || 0);
+    const unit = Math.max(0, Number(row.unitPurchasePrice) || 0);
+    return sum + Math.round(qty * unit);
+  }, 0);
+}
+
+/**
+ * Spread an edited goods total across lines using each item's own purchase value
+ * as the weight, so a new figure does not compound a previous override.
+ */
+export function scalePurchaseCosts(rows = [], goodsTotalXaf) {
+  const total = Math.max(0, Math.round(Number(goodsTotalXaf) || 0));
+  const weights = rows.map((row) => {
+    const qty = Math.max(0, Number(row.qty) || 0);
+    const unit = Math.max(0, Number(row.unitPurchasePrice) || 0);
+    const fromItem = Math.round(qty * unit);
+    if (fromItem > 0) return fromItem;
+    return Math.max(0, Math.round(Number(row.purchaseCostXaf) || 0));
+  });
+  const allocated = allocateAmountByWeights(total, weights);
+  return rows.map((row, i) => ({ ...row, purchaseCostXaf: allocated[i] || 0 }));
+}
+
 export function applyLandedCostEstimates(rows = [], ratesInput = {}) {
   const rates = { ...DEFAULT_LANDED_RATES, ...ratesInput };
   const insurancePct = Number(rates.insurancePct) || 0;

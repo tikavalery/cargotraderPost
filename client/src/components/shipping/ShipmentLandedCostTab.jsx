@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { shippingApi } from '../../services/shippingApi';
 import { fromXaf, toXaf } from '../../constants/financeConstants';
-import { formatXaf } from '../../utils/format';
 import {
   DEFAULT_LANDED_RATES,
   applyLandedCostEstimates,
   computeWorksheetTotals,
+  itemGoodsTotalXaf,
   lineTotalXaf,
-  newExtraFee
+  newExtraFee,
+  scalePurchaseCosts
 } from '../../utils/landedCostSheet';
 
 function numOrEmpty(v) {
@@ -91,28 +92,13 @@ export default function ShipmentLandedCostTab({
   const [rates, setRates] = useState(DEFAULT_LANDED_RATES);
   const [rows, setRows] = useState([]);
   const [extraFees, setExtraFees] = useState([]);
-  const [dirty, setDirty] = useState(false);
-
-  // Item lines stay in the background; rates drive freight / tax allocation
-  const workingRows = useMemo(() => {
-    if (!rows.length) return [];
-    return applyLandedCostEstimates(rows, rates).rows;
-  }, [rows, rates]);
-
-  const totals = useMemo(
-    () => computeWorksheetTotals(workingRows, rates, extraFees),
-    [workingRows, rates, extraFees]
-  );
+  const [snapshot, setSnapshot] = useState(null);
 
   const itemCount = rows.length;
   const unitCount = useMemo(
     () => rows.reduce((s, r) => s + (Number(r.qty) || 0), 0),
     [rows]
   );
-
-  useEffect(() => {
-    onTotalsChange?.(totals);
-  }, [totals, onTotalsChange]);
 
   const load = () => {
     if (!shipmentId) return;
@@ -121,20 +107,30 @@ export default function ShipmentLandedCostTab({
       .getLandedCost(shipmentId)
       .then((res) => {
         const data = res.data?.data || {};
-        setRates({ ...DEFAULT_LANDED_RATES, ...(data.rates || {}) });
-        setRows(
-          (data.rows || []).map((r) => ({
-            ...r,
-            lineTotalXaf: lineTotalXaf(r)
-          }))
-        );
+        const loadedRows = (data.rows || []).map((r) => ({
+          ...r,
+          lineTotalXaf: lineTotalXaf(r)
+        }));
+        const fromItems = itemGoodsTotalXaf(loadedRows);
+        const savedGoods = data.rates?.goodsTotalXaf;
+        const goodsTotalXaf = savedGoods != null && savedGoods !== ''
+          ? Math.round(Number(savedGoods) || 0)
+          : (Number(data.totals?.goodsCostXaf) || fromItems);
+        setRates({
+          ...DEFAULT_LANDED_RATES,
+          ...(data.rates || {}),
+          goodsTotalXaf
+        });
+        setRows(loadedRows);
         setExtraFees(data.extraFees || []);
-        setDirty(false);
+        setSnapshot(null);
+        if (data.totals) onTotalsChange?.(data.totals);
       })
       .catch((err) => {
         showToast?.(err.response?.data?.message || 'Could not load landed cost worksheet');
         setRows([]);
         setExtraFees([]);
+        setSnapshot(null);
       })
       .finally(() => setLoading(false));
   };
@@ -146,22 +142,40 @@ export default function ShipmentLandedCostTab({
 
   const updateRate = (key, value) => {
     setRates((r) => ({ ...r, [key]: value === '' ? '' : Number(value) }));
-    setDirty(true);
+    setSnapshot(null);
+  };
+
+  const handleCalculate = () => {
+    if (readOnly || !rows.length) return;
+    const goodsTotalXaf = Math.max(0, Math.round(Number(rates.goodsTotalXaf) || 0));
+    const scaled = scalePurchaseCosts(rows, goodsTotalXaf);
+    const estimated = applyLandedCostEstimates(scaled, rates);
+    const nextRates = { ...estimated.rates, goodsTotalXaf };
+    const fees = extraFees.map((f) => ({ ...f }));
+    const totals = computeWorksheetTotals(estimated.rows, nextRates, fees);
+    setSnapshot({
+      rates: nextRates,
+      rows: estimated.rows,
+      extraFees: fees,
+      totals
+    });
+    onTotalsChange?.(totals);
   };
 
   const handleSave = async () => {
-    if (readOnly) return;
+    if (readOnly || !snapshot) return;
     setSaving(true);
     try {
       const payload = {
         rates: {
-          insurancePct: Number(rates.insurancePct) || 0,
-          dutyPct: Number(rates.dutyPct) || 0,
-          vatPct: Number(rates.vatPct) || 0,
-          freightTotalXaf: Math.round(Number(rates.freightTotalXaf) || 0),
-          clearingXaf: Math.round(Number(rates.clearingXaf) || 0)
+          insurancePct: Number(snapshot.rates.insurancePct) || 0,
+          dutyPct: Number(snapshot.rates.dutyPct) || 0,
+          vatPct: Number(snapshot.rates.vatPct) || 0,
+          freightTotalXaf: Math.round(Number(snapshot.rates.freightTotalXaf) || 0),
+          clearingXaf: Math.round(Number(snapshot.rates.clearingXaf) || 0),
+          goodsTotalXaf: Math.round(Number(snapshot.rates.goodsTotalXaf) || 0)
         },
-        rows: workingRows.map((r) => ({
+        rows: snapshot.rows.map((r) => ({
           itemKey: r.itemKey,
           purchaseCostXaf: Math.round(Number(r.purchaseCostXaf) || 0),
           freightXaf: Math.round(Number(r.freightXaf) || 0),
@@ -170,7 +184,7 @@ export default function ShipmentLandedCostTab({
           vatXaf: Math.round(Number(r.vatXaf) || 0),
           otherXaf: Math.round(Number(r.otherXaf) || 0)
         })),
-        extraFees: extraFees.map((f) => ({
+        extraFees: snapshot.extraFees.map((f) => ({
           id: f.id,
           label: f.label,
           amountXaf: Math.round(Number(f.amountXaf) || 0)
@@ -178,10 +192,19 @@ export default function ShipmentLandedCostTab({
       };
       const res = await shippingApi.saveLandedCost(shipmentId, payload);
       const data = res.data?.data || {};
-      setRates({ ...DEFAULT_LANDED_RATES, ...(data.rates || {}) });
-      setRows((data.rows || []).map((r) => ({ ...r, lineTotalXaf: lineTotalXaf(r) })));
+      const savedRows = (data.rows || []).map((r) => ({ ...r, lineTotalXaf: lineTotalXaf(r) }));
+      const savedGoods = data.rates?.goodsTotalXaf;
+      setRates({
+        ...DEFAULT_LANDED_RATES,
+        ...(data.rates || {}),
+        goodsTotalXaf: savedGoods != null && savedGoods !== ''
+          ? Math.round(Number(savedGoods) || 0)
+          : (Number(data.totals?.goodsCostXaf) || itemGoodsTotalXaf(savedRows))
+      });
+      setRows(savedRows);
       setExtraFees(data.extraFees || []);
-      setDirty(false);
+      setSnapshot(null);
+      if (data.totals) onTotalsChange?.(data.totals);
       showToast?.(res.data?.message || 'Landed cost saved', 'success');
       onShipmentUpdated?.(res.data?.shipment);
     } catch (err) {
@@ -193,19 +216,19 @@ export default function ShipmentLandedCostTab({
 
   const addFee = () => {
     setExtraFees((prev) => [...prev, newExtraFee()]);
-    setDirty(true);
+    setSnapshot(null);
   };
 
   const updateFee = (id, key, value) => {
     setExtraFees((prev) =>
       prev.map((f) => (f.id === id ? { ...f, [key]: key === 'amountXaf' ? numOrEmpty(value) : value } : f))
     );
-    setDirty(true);
+    setSnapshot(null);
   };
 
   const removeFee = (id) => {
     setExtraFees((prev) => prev.filter((f) => f.id !== id));
-    setDirty(true);
+    setSnapshot(null);
   };
 
   if (!canViewCost) {
@@ -231,43 +254,56 @@ export default function ShipmentLandedCostTab({
         <div className="ship-lc-toolbar-text">
           <h3 className="ship-lc-title">Landed cost worksheet</h3>
           <p className="ship-lc-sub">
-            Set rates and fees here. Item costs are calculated in the background from Individual Items
+            Goods start from Individual Items
             ({itemCount} line{itemCount === 1 ? '' : 's'} · {unitCount} unit{unitCount === 1 ? '' : 's'}).
+            Calculate updates the totals below. Save stores those figures.
           </p>
         </div>
         {!readOnly && (
           <div className="ship-lc-toolbar-actions">
             <button
               type="button"
+              className="btn-secondary ship-lc-btn"
+              disabled={!itemCount}
+              onClick={handleCalculate}
+            >
+              <i className="fas fa-calculator" />
+              Calculate
+            </button>
+            <button
+              type="button"
               className="btn-save-changes ship-lc-btn"
-              disabled={saving || !dirty}
+              disabled={saving || !snapshot}
               onClick={handleSave}
             >
               <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-save'}`} />
-              {saving ? 'Saving…' : dirty ? 'Save worksheet' : 'Saved'}
+              {saving ? 'Saving…' : 'Save calculations'}
             </button>
           </div>
         )}
       </div>
 
-      {!itemCount ? (
+      {!itemCount && (
         <div className="ship-lc-empty">
           <i className="fas fa-box-open" />
           <p>No items on this shipment yet. Transfer stock under Individual Items first.</p>
         </div>
-      ) : (
-        <div className="ship-lc-goods-banner">
-          <div>
-            <span className="ship-lc-goods-label">Goods (from items)</span>
-            <strong className="ship-lc-goods-val">{formatXaf(totals.goodsCostXaf)}</strong>
-          </div>
-          <p className="ship-lc-sub" style={{ margin: 0 }}>
-            Purchase totals stay linked to stock on this shipment; freight, tax, and extra fees are set below.
-          </p>
-        </div>
       )}
 
       <div className="ship-lc-rates">
+        <div className="ship-lc-rate">
+          <label htmlFor="lc-goods">
+            Cost of goods (USD)
+            <span className="ship-lc-rate-hint">From items on this shipment. You can change it before calculating.</span>
+          </label>
+          <UsdInput
+            id="lc-goods"
+            valueXaf={rates.goodsTotalXaf}
+            disabled={readOnly || !itemCount}
+            ariaLabel="Cost of goods in US dollars"
+            onChangeXaf={(v) => updateRate('goodsTotalXaf', v)}
+          />
+        </div>
         <div className="ship-lc-rate">
           <label htmlFor="lc-ins">Insurance %</label>
           <input
