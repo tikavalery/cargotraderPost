@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { shippingApi } from '../../services/shippingApi';
-import { fromXaf, toXaf } from '../../constants/financeConstants';
+import { fmtCurrency, fromXaf, toXaf } from '../../constants/financeConstants';
 import {
   DEFAULT_LANDED_RATES,
   applyLandedCostEstimates,
@@ -59,25 +59,6 @@ function UsdInput({ id, valueXaf, onChangeXaf, disabled, ariaLabel }) {
   );
 }
 
-function MoneyInput({ value, onChange, disabled, ariaLabel }) {
-  return (
-    <input
-      type="number"
-      min="0"
-      step="1"
-      className="ship-lc-input"
-      value={value === '' || value == null ? '' : value}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      onChange={(e) => {
-        const raw = e.target.value;
-        if (raw === '') onChange('');
-        else onChange(Math.max(0, Math.round(Number(raw) || 0)));
-      }}
-    />
-  );
-}
-
 export default function ShipmentLandedCostTab({
   shipmentId,
   open,
@@ -99,6 +80,7 @@ export default function ShipmentLandedCostTab({
     () => rows.reduce((s, r) => s + (Number(r.qty) || 0), 0),
     [rows]
   );
+  const originalGoodsXaf = useMemo(() => itemGoodsTotalXaf(rows), [rows]);
 
   const load = () => {
     if (!shipmentId) return;
@@ -294,7 +276,11 @@ export default function ShipmentLandedCostTab({
         <div className="ship-lc-rate">
           <label htmlFor="lc-goods">
             Cost of goods (USD)
-            <span className="ship-lc-rate-hint">From items on this shipment. You can change it before calculating.</span>
+            <span className="ship-lc-rate-hint">
+              Original from individual items:{' '}
+              <strong className="ship-lc-origin-goods">{fmtCurrency('USD', originalGoodsXaf)}</strong>
+              . You can change the figure before calculating.
+            </span>
           </label>
           <UsdInput
             id="lc-goods"
@@ -375,7 +361,7 @@ export default function ShipmentLandedCostTab({
           )}
         </div>
         <p className="ship-lc-sub">
-          Port storage, agent fees, demurrage, or anything else not covered above.
+          Port storage, agent fees, demurrage, or anything else not covered above. Amounts are in US dollars.
         </p>
         {!extraFees.length ? (
           <p className="ship-lc-extras-empty">No extra fees yet.</p>
@@ -390,11 +376,11 @@ export default function ShipmentLandedCostTab({
                   disabled={readOnly}
                   onChange={(e) => updateFee(fee.id, 'label', e.target.value)}
                 />
-                <MoneyInput
-                  value={fee.amountXaf}
+                <UsdInput
+                  valueXaf={fee.amountXaf}
                   disabled={readOnly}
-                  ariaLabel={`${fee.label || 'Fee'} amount`}
-                  onChange={(v) => updateFee(fee.id, 'amountXaf', v)}
+                  ariaLabel={`${fee.label || 'Fee'} amount in US dollars`}
+                  onChangeXaf={(v) => updateFee(fee.id, 'amountXaf', v)}
                 />
                 {!readOnly && (
                   <button

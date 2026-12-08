@@ -2132,6 +2132,10 @@
   color: var(--text-light);
   line-height: 1.35;
 }
+.ship-lc-origin-goods {
+  font-weight: 700;
+  color: var(--text-dark);
+}
 .ship-lc-toolbar-actions .ship-lc-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -2258,9 +2262,12 @@
 }
 .ship-lc-fee-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px 36px;
+  grid-template-columns: minmax(0, 1fr) 150px 36px;
   gap: 8px;
   align-items: center;
+}
+.ship-lc-fee-row .ship-lc-usd {
+  width: 100%;
 }
 .ship-lc-fee-label {
   height: 34px;
@@ -2357,7 +2364,7 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
   .ship-lc-fee-row {
-    grid-template-columns: 1fr 110px 34px;
+    grid-template-columns: 1fr 120px 34px;
   }
 }
 
