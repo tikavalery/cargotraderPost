@@ -292,17 +292,3 @@ export async function exportDocumentsZip(rows = [], { filename } = {}) {
   downloadBlob(filename || `shipment-documents-${stamp()}.zip`, zipBlob);
   return true;
 }
-
-/** Open document in a new tab via authenticated blob URL (PDF/images). */
-export async function openDocumentInNewTab(doc) {
-  const fetched = await fetchDocBlob(doc);
-  if (!fetched?.blob) return false;
-  const url = URL.createObjectURL(fetched.blob);
-  const win = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!win) {
-    URL.revokeObjectURL(url);
-    return false;
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 120_000);
-  return true;
-}

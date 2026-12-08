@@ -14,7 +14,6 @@ import {
   downloadDocumentFile,
   exportDocumentsCsv,
   exportDocumentsZip,
-  openDocumentInNewTab,
   printDocumentsReport
 } from '../../utils/documentExport';
 
@@ -171,15 +170,6 @@ export default function ShipmentDocumentsPanel({
       else showToast?.('No file attached — downloaded a summary instead');
     } catch {
       showToast?.('Download failed');
-    }
-  };
-
-  const handleOpenFile = async (doc) => {
-    try {
-      const ok = await openDocumentInNewTab(doc);
-      if (!ok) showToast?.('Could not open file — try Download instead');
-    } catch {
-      showToast?.('Could not open file');
     }
   };
 
@@ -455,9 +445,6 @@ export default function ShipmentDocumentsPanel({
                       <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-view" onClick={() => setViewDoc(d)} aria-label="View document" title="View">
                         <i className="fas fa-eye" aria-hidden />
                       </button>
-                      <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-docs" onClick={() => handleOpenFile(d)} aria-label="Open file" title="Open file" disabled={!d.fileUrl}>
-                        <i className="fas fa-external-link-alt" aria-hidden />
-                      </button>
                       <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-docs" onClick={() => handleDownloadOne(d)} aria-label="Download document" title="Download" disabled={!d.fileUrl}>
                         <i className="fas fa-download" aria-hidden />
                       </button>
@@ -527,15 +514,6 @@ export default function ShipmentDocumentsPanel({
                 <p><strong>Route:</strong> {viewDoc.route}</p>
                 <p><strong>Uploaded:</strong> {viewDoc.uploaded}</p>
                 {viewDoc.notes ? <p><strong>Notes:</strong> {viewDoc.notes}</p> : null}
-                {viewDoc.fileUrl ? (
-                  <p style={{ marginTop: 12 }}>
-                    <button type="button" className="link-btn" onClick={() => handleOpenFile(viewDoc)}>
-                      <i className="fas fa-external-link-alt" /> Open file in new tab
-                    </button>
-                  </p>
-                ) : (
-                  <p style={{ marginTop: 12, color: 'var(--text-light)' }}>No file attached to this record.</p>
-                )}
               </div>
               <div className="ship-modal-footer">
                 <button type="button" className="btn-ghost" onClick={() => setViewDoc(null)}>Close</button>
