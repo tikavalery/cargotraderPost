@@ -1,8 +1,5 @@
 import Shipment from '../models/Shipment.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
-import Item from '../models/Item.js';
-import Bale from '../models/Bale.js';
-import TrackingEvent from '../models/TrackingEvent.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
 import {
@@ -14,7 +11,6 @@ import {
   resolveClearingFee,
   shipmentByIdFilter,
   shipmentCanCancel,
-  shipmentCanDelete,
   shipmentListSort,
   statusBadgeForStatus
 } from '../utils/shipmentHelpers.js';
@@ -26,6 +22,11 @@ import {
   sheetPayloadFromWorksheet
 } from '../utils/landedCostSheet.js';
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
+import {
+  eraseShipmentRecord,
+  removeShipmentFinancials,
+  reverseShipmentStock
+} from '../utils/shipmentReversal.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import {
@@ -363,31 +364,15 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
 export const deleteShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  if (!shipmentCanDelete(doc.status)) {
-    throw new ApiError(400, 'Active shipments cannot be deleted.');
-  }
-  const [linkedItems, linkedBales] = await Promise.all([
-    Item.countDocuments({ business: req.businessId, shipment: doc._id }),
-    Bale.countDocuments({ business: req.businessId, shipment: doc._id })
-  ]);
-  if (linkedItems > 0 || linkedBales > 0) {
-    throw new ApiError(400, 'This draft has inventory linked to it, so it cannot be deleted.');
-  }
-  doc.mode = 'deleted';
-  doc.tracking = {
-    ...(doc.tracking?.toObject?.() || doc.tracking || {}),
-    autoTrack: false,
-    deletedAt: new Date().toISOString()
-  };
-  doc.statusHistory = doc.statusHistory || [];
-  doc.statusHistory.push({
-    status: doc.status,
-    note: 'Draft removed from the list',
-    by: req.userDoc._id
-  });
-  await doc.save();
+  const userName = req.userDoc?.name || req.userDoc?.email || 'System';
+  await reverseShipmentStock(req.businessId, doc, { userName });
+  await removeShipmentFinancials(req.businessId, doc);
+  await eraseShipmentRecord(req.businessId, doc);
   invalidateFinanceSync(req.businessId);
-  res.json({ ok: true, message: 'Draft removed' });
+  res.json({
+    ok: true,
+    message: 'Shipment deleted. Goods were returned and shipment expenses were removed.'
+  });
 });
 
 export const updateStatus = asyncHandler(async (req, res) => {

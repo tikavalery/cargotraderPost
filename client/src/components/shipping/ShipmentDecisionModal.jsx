@@ -28,14 +28,16 @@ export default function ShipmentDecisionModal({
     ? t('Cancel this shipment?')
     : isStart
       ? t('Start this shipment?')
-      : t('Delete this draft?');
+      : count > 1
+        ? t('Delete these shipments?')
+        : t('Delete this shipment?');
   const body = isCancel
-    ? t('The shipment will be cancelled and kept in the system. Tracking stops. It stays visible under Cancelled and All.')
+    ? t('The shipment will be cancelled and kept. Tracking stops. Goods and expenses stay as they are. Use the Cancelled status filter to find it.')
     : isStart
       ? t('The shipment will become active and tracking can begin.')
       : count > 1
-        ? t('{count} draft shipments will be removed from the list. The records are kept.', { count })
-        : t('This draft will be removed from the list. The record is kept.');
+        ? t('{count} shipments will be deleted. Goods go back to where they came from, and expenses created for those shipments will be removed.', { count })
+        : t('Goods on this shipment will go back to the location they came from. Expenses and landed costs created for this shipment will be removed, and the shipment will be deleted.');
 
   const submit = (event) => {
     event.preventDefault();
@@ -99,7 +101,7 @@ export default function ShipmentDecisionModal({
                     ? t('Cancel shipment')
                     : isStart
                       ? t('Start Shipment')
-                      : t('Delete draft')}
+                      : t('Delete shipment')}
               </button>
             </div>
           </form>

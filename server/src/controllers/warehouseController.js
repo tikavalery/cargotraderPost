@@ -41,6 +41,7 @@ import { normalizeCategory } from '../constants/categories.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
 import { canViewCost } from '../utils/costRedaction.js';
 import { shipmentByIdFilter } from '../utils/shipmentHelpers.js';
+import { recordShipmentLoad } from '../utils/shipmentReversal.js';
 import { formatTransitLocationLabel, syncShipmentItemCount } from '../utils/inventoryLocationHelpers.js';
 import {
   normalizeTransferLines,
@@ -539,8 +540,23 @@ export const transferStock = asyncHandler(async (req, res) => {
         );
       }
 
+      const loadOrigin = toShipment
+        ? {
+            sku: item.sku,
+            name: item.name,
+            originType: fromStore ? 'store' : fromShipment ? 'shipment' : 'warehouse',
+            warehouseId: fromWh ? String(fromWh._id) : '',
+            storeId: fromStore ? String(fromStore.storeId) : '',
+            shipmentId: fromShipment ? String(fromShipment._id) : '',
+            location: item.location || sourceLabel
+          }
+        : null;
+
       const movedQty = await transferItemQuantity(item, requested, destCtx, session);
       if (!movedQty) continue;
+      if (toShipment && loadOrigin) {
+        await recordShipmentLoad(toShipment, { ...loadOrigin, qty: movedQty });
+      }
 
       movedUnits += movedQty;
       movedLines += 1;

@@ -49,8 +49,8 @@ export function shipmentCanCancel(status) {
   return SHIPMENT_CANCELLABLE_STATUSES.includes(status);
 }
 
-export function shipmentCanDelete(status) {
-  return status === 'Draft';
+export function shipmentCanDelete() {
+  return true;
 }
 
 export function statusBadgeForStatus(status) {

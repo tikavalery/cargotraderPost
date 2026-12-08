@@ -160,6 +160,15 @@ const fr = {
   'Delete this draft?': 'Supprimer ce brouillon ?',
   'The shipment will be cancelled and kept in the system. Tracking stops. It stays visible under Cancelled and All.':
     'L’expédition sera annulée et conservée. Le suivi s’arrête. Elle reste visible dans Annulée et Tous.',
+  'The shipment will be cancelled and kept. Tracking stops. Goods and expenses stay as they are. Use the Cancelled status filter to find it.':
+    'L’expédition sera annulée et conservée. Le suivi s’arrête. Les marchandises et les dépenses restent en place. Retrouvez-la avec le filtre de statut Annulée.',
+  'Delete this shipment?': 'Supprimer cette expédition ?',
+  'Delete these shipments?': 'Supprimer ces expéditions ?',
+  'Goods on this shipment will go back to the location they came from. Expenses and landed costs created for this shipment will be removed, and the shipment will be deleted.':
+    'Les marchandises de cette expédition retourneront à leur lieu d’origine. Les dépenses et les coûts d’approche créés pour cette expédition seront supprimés, et l’expédition sera effacée.',
+  '{count} shipments will be deleted. Goods go back to where they came from, and expenses created for those shipments will be removed.':
+    '{count} expéditions seront supprimées. Les marchandises retournent à leur lieu d’origine, et les dépenses créées pour ces expéditions seront supprimées.',
+  'Delete shipment': 'Supprimer l’expédition',
   'The shipment will become active and tracking can begin.':
     'L’expédition devient active et le suivi peut commencer.',
   '{count} draft shipments will be removed from the list. The records are kept.':

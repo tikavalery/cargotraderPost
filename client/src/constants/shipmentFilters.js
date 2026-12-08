@@ -36,8 +36,8 @@ export function shipmentCanCancel(status) {
   return ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(status);
 }
 
-export function shipmentCanDelete(status) {
-  return status === 'Draft';
+export function shipmentCanDelete() {
+  return true;
 }
 
 export const COMPLETED_SHIPMENT_STATUSES = [

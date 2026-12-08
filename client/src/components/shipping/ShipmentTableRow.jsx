@@ -84,7 +84,6 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
 }
 
 function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, completed, stop }) {
-  const canDelete = s.status === 'Draft';
   const canStart = s.status === 'Draft';
   const canCancel = ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(s.status);
   return (
@@ -140,7 +139,7 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
           <i className="fas fa-ban" aria-hidden />
         </button>
       )}
-      {!completed && canDelete && onDelete && (
+      {!completed && onDelete && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-delete"

@@ -219,10 +219,6 @@ export default function ActiveShipmentsPage() {
   };
 
   const handleDelete = (s) => {
-    if (s.status !== 'Draft') {
-      showToast('Active shipments cannot be deleted.');
-      return;
-    }
     setDecision({ mode: 'delete', shipments: [s] });
   };
 
@@ -260,7 +256,12 @@ export default function ActiveShipmentsPage() {
           }
         }
         if (okCount) {
-          showToast(okCount === 1 ? 'Draft shipment removed' : `Removed ${okCount} draft shipment(s)`, 'success');
+          showToast(
+            okCount === 1
+              ? 'Shipment deleted. Goods were returned and shipment expenses were removed.'
+              : `Deleted ${okCount} shipments. Goods were returned and shipment expenses were removed.`,
+            'success'
+          );
           selection.clearSelection();
           setDecision(null);
         }
@@ -464,15 +465,7 @@ export default function ActiveShipmentsPage() {
   const handleDeleteSelected = async () => {
     const rows = selection.selectedRows;
     if (!rows.length || !canManageShipments) return;
-    const drafts = rows.filter((s) => s.status === 'Draft');
-    if (!drafts.length) {
-      showToast('Active shipments cannot be deleted.');
-      return;
-    }
-    if (drafts.length < rows.length) {
-      showToast('Active shipments cannot be deleted. Only drafts in this selection can be removed.');
-    }
-    setDecision({ mode: 'delete', shipments: drafts });
+    setDecision({ mode: 'delete', shipments: rows });
   };
 
   const openViewSelected = () => {
