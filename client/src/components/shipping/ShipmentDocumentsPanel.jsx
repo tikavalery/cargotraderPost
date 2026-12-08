@@ -351,6 +351,7 @@ export default function ShipmentDocumentsPanel({
             <option value="origin">Certificate of Origin</option>
             <option value="pod">Proof of Delivery</option>
             <option value="duty">Duty Payment</option>
+            <option value="other">Others</option>
           </select>
           {!lockShipment && (
             <select className="table-filter-select" value={shipmentFilter} onChange={(e) => setShipmentFilter(e.target.value)}>

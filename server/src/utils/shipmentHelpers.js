@@ -39,7 +39,8 @@ export const DOC_TYPES = {
   insurance: { label: 'Insurance Certificate', icon: 'fa-shield-alt', color: '#27AE60' },
   origin: { label: 'Certificate of Origin', icon: 'fa-certificate', color: '#F5A623' },
   pod: { label: 'Proof of Delivery', icon: 'fa-truck-loading', color: '#0D9488' },
-  duty: { label: 'Duty Payment Receipt', icon: 'fa-receipt', color: '#E74C3C' }
+  duty: { label: 'Duty Payment Receipt', icon: 'fa-receipt', color: '#E74C3C' },
+  other: { label: 'Others', icon: 'fa-file', color: '#8A97A8' }
 };
 
 export const SHIPMENT_CANCELLABLE_STATUSES = ['Active', 'In Transit', 'Delayed', 'At Customs'];

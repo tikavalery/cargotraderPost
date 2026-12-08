@@ -11,7 +11,8 @@ const DOC_TYPES = [
   { value: 'insurance', label: 'Insurance Certificate' },
   { value: 'origin', label: 'Certificate of Origin' },
   { value: 'pod', label: 'Proof of Delivery' },
-  { value: 'duty', label: 'Duty Payment Receipt' }
+  { value: 'duty', label: 'Duty Payment Receipt' },
+  { value: 'other', label: 'Others' }
 ];
 
 const DOC_STATUSES = [
