@@ -28,7 +28,7 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
       .select('purchaseId purchaseValue purchasePrice quantity')
       .lean(),
     Shipment.find({ business: businessId })
-      .select('shipmentId shippingCost dutiesCost salesRevenue')
+      .select('shipmentId shippingCost dutiesCost clearingCost salesRevenue tracking')
       .lean(),
     Item.find({
       business: businessId,
@@ -72,6 +72,9 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
     // Goods/COGS is booked at purchase (or inventory) — not again from shipment.goodsCost
     if (s.shippingCost > 0) activeLinkedIds.add(`ship-freight-${s.shipmentId}`);
     if (s.dutiesCost > 0) activeLinkedIds.add(`ship-duties-${s.shipmentId}`);
+    const clearingParts = shipmentClearingParts(s);
+    if (clearingParts.clearing > 0) activeLinkedIds.add(`ship-clearing-${s.shipmentId}`);
+    if (clearingParts.extra > 0) activeLinkedIds.add(`ship-fees-${s.shipmentId}`);
     if (s.salesRevenue > 0) activeLinkedIds.add(`ship-sales-${s.shipmentId}`);
   }
   for (const item of stockItems) {
@@ -149,6 +152,23 @@ function itemCogsAmount(item) {
     return unit * qty;
   }
   return 0;
+}
+
+/**
+ * Clearing is stored with extra fees on clearingCost. The worksheet keeps them
+ * separate, so the expense matches the Clearing line the user saved.
+ */
+function shipmentClearingParts(shipment) {
+  const sheet = shipment?.tracking?.landedCostSheet;
+  const rate = sheet?.rates?.clearingXaf;
+  const hasSheetRate = rate != null && rate !== '';
+  const clearing = hasSheetRate
+    ? Math.max(0, Math.round(Number(rate) || 0))
+    : Math.max(0, Math.round(Number(shipment?.clearingCost) || 0));
+  const extra = hasSheetRate && Array.isArray(sheet.extraFees)
+    ? sheet.extraFees.reduce((sum, fee) => sum + (Number(fee.amountXaf) || 0), 0)
+    : 0;
+  return { clearing, extra: Math.max(0, Math.round(extra)) };
 }
 
 function itemCashLinkedId(item) {
@@ -333,7 +353,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       .select('purchaseId purchaseDate createdAt itemName location purchaseValue purchasePrice quantity')
       .lean(),
     Shipment.find({ business: businessId })
-      .select('shipmentId shippingCost dutiesCost salesRevenue warehouseId updatedAt createdAt')
+      .select('shipmentId shippingCost dutiesCost clearingCost salesRevenue tracking warehouseId updatedAt createdAt')
       .lean(),
     // Inventory/warehouse/bale stock with a cost, not already booked via a saved Purchase
     // (or a transfer split that still carries sourcedFromPurchaseId lineage).
@@ -498,7 +518,7 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
 
     // Do not book shipment.goodsCost as Goods/COGS — that amount is already
     // recorded when the purchase (or inventory stock) is saved. Landed-cost
-    // save should only add incremental shipping/customs costs.
+    // save should only add incremental freight, customs, and clearing costs.
     if (s.shippingCost > 0) {
       shipmentEntries.push(buildUpsert(businessId, `ship-freight-${s.shipmentId}`, {
         type: 'expense',
@@ -528,6 +548,41 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
         }),
         category: 'Customs & Duties',
         amount: s.dutiesCost,
+        currency: 'XAF',
+        reference: s.shipmentId,
+        shipmentId: s.shipmentId
+      }));
+    }
+    const clearingParts = shipmentClearingParts(s);
+    if (clearingParts.clearing > 0) {
+      shipmentEntries.push(buildUpsert(businessId, `ship-clearing-${s.shipmentId}`, {
+        type: 'expense',
+        date,
+        description: `Clearing & handling · ${s.shipmentId}`,
+        source: 'Shipping',
+        locationKey: locationKeyForPlace(catalog, {
+          warehouseId: s.warehouseId,
+          fallback: 'area:shipping'
+        }),
+        category: 'Clearing & Handling',
+        amount: clearingParts.clearing,
+        currency: 'XAF',
+        reference: s.shipmentId,
+        shipmentId: s.shipmentId
+      }));
+    }
+    if (clearingParts.extra > 0) {
+      shipmentEntries.push(buildUpsert(businessId, `ship-fees-${s.shipmentId}`, {
+        type: 'expense',
+        date,
+        description: `Other shipment fees · ${s.shipmentId}`,
+        source: 'Shipping',
+        locationKey: locationKeyForPlace(catalog, {
+          warehouseId: s.warehouseId,
+          fallback: 'area:shipping'
+        }),
+        category: 'Clearing & Handling',
+        amount: clearingParts.extra,
         currency: 'XAF',
         reference: s.shipmentId,
         shipmentId: s.shipmentId

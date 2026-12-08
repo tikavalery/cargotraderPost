@@ -255,7 +255,7 @@ export function normalizeExpenseGroup(category, source) {
   const cat = canonicalizeExpenseCategory(category);
   const src = String(source || '');
   if (src === 'Purchases' || src === 'Inventory' || cat === 'Goods / COGS') return 'Purchases';
-  if (src === 'Shipping' || cat === 'Freight & Shipping' || cat === 'Customs & Duties') return 'Shipping';
+  if (src === 'Shipping' || cat === 'Freight & Shipping' || cat === 'Customs & Duties' || cat === 'Clearing & Handling') return 'Shipping';
   if (OPERATING_EXPENSE_CATEGORIES.includes(cat)) return 'Operating';
   if (BELOW_LINE_EXPENSE_CATEGORIES.includes(cat)) return 'BelowLine';
   return 'Other';

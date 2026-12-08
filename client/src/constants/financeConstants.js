@@ -4,7 +4,8 @@ import { groupDigits } from '../utils/numberFormat';
 export const COGS_EXPENSE_CATEGORIES = [
   'Goods / COGS',
   'Freight & Shipping',
-  'Customs & Duties'
+  'Customs & Duties',
+  'Clearing & Handling'
 ];
 
 export const OPERATING_EXPENSE_CATEGORIES = [

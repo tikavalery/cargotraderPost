@@ -922,6 +922,7 @@ const fr = {
   'Goods / COGS': 'Marchandises / COGS',
   'Freight & Shipping': 'Fret et expédition',
   'Customs & Duties': 'Douanes et droits',
+  'Clearing & Handling': 'Dédouanement et manutention',
   'Salaries & Wages': 'Salaires et charges',
   'Rent / Storage': 'Loyer / stockage',
   'Utilities & Internet': 'Services publics et internet',

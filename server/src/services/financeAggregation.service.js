@@ -228,6 +228,8 @@ async function financeLocationClause(businessId, location, storeId) {
       linkedIds.push(
         `ship-freight-${shipment.shipmentId}`,
         `ship-duties-${shipment.shipmentId}`,
+        `ship-clearing-${shipment.shipmentId}`,
+        `ship-fees-${shipment.shipmentId}`,
         `ship-sales-${shipment.shipmentId}`
       );
     }

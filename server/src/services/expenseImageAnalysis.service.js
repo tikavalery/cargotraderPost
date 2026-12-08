@@ -32,7 +32,7 @@ Guidelines:
 - Prefer the final TOTAL / amount due, not subtotals or tax-only lines
 - If multiple currencies appear, use the currency of the total paid
 - description: short and practical for an expense ledger (e.g. "Douala port freight — Maersk invoice")
-- category: map merchant/type to the closest allowed category (freight bills → Freight & Shipping, customs → Customs & Duties, rent → Rent / Storage, fuel/taxi → Vehicle / Delivery, etc.)
+- category: map merchant/type to the closest allowed category (freight bills → Freight & Shipping, customs → Customs & Duties, clearing or handling → Clearing & Handling, rent → Rent / Storage, fuel/taxi → Vehicle / Delivery, etc.)
 - date: use printed receipt date when readable; leave empty if unclear
 - Never invent a shipment id — only fill when clearly printed`;
 }
