@@ -656,20 +656,33 @@
 }
 .doc-table thead th:nth-child(2),
 .doc-table tbody td:nth-child(2) {
-  width: 22%;
+  width: 15%;
   min-width: 0;
 }
 .doc-table thead th:nth-child(3),
 .doc-table tbody td:nth-child(3) {
-  width: 20%;
+  width: 14%;
 }
 .doc-table thead th:nth-child(4),
 .doc-table tbody td:nth-child(4) {
-  width: 16%;
+  width: 12%;
 }
 .doc-table thead th:nth-child(5),
 .doc-table tbody td:nth-child(5) {
-  width: 42%;
+  width: 33%;
+}
+.doc-table thead th:nth-child(6),
+.doc-table tbody td:nth-child(6) {
+  width: 10%;
+}
+.doc-table thead th:nth-child(7),
+.doc-table tbody td:nth-child(7) {
+  width: 12%;
+  padding-left: 4px;
+  padding-right: 4px;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 @media (max-width: 1100px) {
   .doc-table.at-responsive-table thead th:first-child,
@@ -2104,6 +2117,14 @@
 .ship-docs-embedded .doc-table th,
 .ship-docs-embedded .doc-table td {
   text-align: left;
+  vertical-align: middle;
+}
+
+.ship-documents-page .doc-table .action-cell,
+.ship-docs-embedded .doc-table .action-cell {
+  display: table-cell;
+  overflow: hidden;
+  white-space: nowrap;
   vertical-align: middle;
 }
 .ship-lc-panel {

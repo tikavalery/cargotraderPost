@@ -393,26 +393,29 @@ export default function ShipmentDocumentsPanel({
                 <th>Type</th>
                 <th>Shipment ID</th>
                 <th>Route</th>
+                <th>Uploaded</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={5} style={{ textAlign: 'center', padding: 32 }}>Loading…</td></tr>}
+              {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32 }}>Loading…</td></tr>}
               {!loading && error && (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'var(--danger)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--danger)' }}>
                     {error}
                   </td>
                 </tr>
               )}
               {!loading && !error && !documents.length && (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                     No documents match your filters
                   </td>
                 </tr>
               )}
               {!loading && !error && documents.map((d) => {
                 const docKey = d.docId || d.id;
+                const isDeleting = deletingId === docKey;
                 const isSelected = selection.selectedIds.has(docKey);
                 return (
                   <tr
@@ -436,6 +439,25 @@ export default function ShipmentDocumentsPanel({
                     <Td label="Shipment ID"><strong>{d.shipmentId}</strong></Td>
                     <Td label="Route" className="doc-route-cell">
                       <span className="doc-route-text">{d.route}</span>
+                    </Td>
+                    <Td label="Uploaded">{d.uploaded}</Td>
+                    <Td label="Actions" className="action-cell at-card-actions" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-view" onClick={() => setViewDoc(d)} aria-label="View document" title="View">
+                        <i className="fas fa-eye" aria-hidden />
+                      </button>
+                      <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-docs" onClick={() => handleDownloadOne(d)} aria-label="Download document" title="Download" disabled={!d.fileUrl}>
+                        <i className="fas fa-download" aria-hidden />
+                      </button>
+                      {canEdit && (
+                        <>
+                          <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-edit" onClick={() => handleEdit(d)} aria-label="Edit document" title="Edit">
+                            <i className="fas fa-pen" aria-hidden />
+                          </button>
+                          <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-delete" onClick={() => handleDelete(d)} disabled={isDeleting || bulkBusy} aria-label="Delete document" title="Delete">
+                            <i className={`fas ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash'}`} aria-hidden />
+                          </button>
+                        </>
+                      )}
                     </Td>
                   </tr>
                 );
