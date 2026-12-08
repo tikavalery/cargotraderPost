@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useSyncedSearch } from '../../context/SearchContext';
 import { useShipmentDocuments, useShipments } from '../../hooks/useShipments';
-import { docStatusBadgeClass } from '../../utils/shipmentStatusBadge';
 import { shippingApi } from '../../services/shippingApi';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { emitDocumentsChanged } from '../../utils/documentEvents';
-import ShipmentFilterChips from './ShipmentFilterChips';
 import UploadDocumentModal from './UploadDocumentModal';
 import TablePagination from '../common/TablePagination';
 import Td from '../common/Td';
@@ -44,7 +42,6 @@ export default function ShipmentDocumentsPanel({
     return [shipment, ...list];
   }, [activeShipments, completedShipments, shipment]);
 
-  const [chip, setChip] = useState('All');
   const [typeFilter, setTypeFilter] = useState('all');
   const [shipmentFilter, setShipmentFilter] = useState(lockShipment ? shipmentId : initialShipmentId);
   const [localSearch, setLocalSearch] = useState('');
@@ -73,14 +70,13 @@ export default function ShipmentDocumentsPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [searchDebounced, chip, typeFilter, activeShipmentId]);
+  }, [searchDebounced, typeFilter, activeShipmentId]);
 
   const { documents, pagination, loading, error } = useShipmentDocuments({
     paginated: true,
     page,
     limit: pageSize,
     search: searchDebounced,
-    statusChip: chip,
     type: typeFilter,
     shipmentId: activeShipmentId
   });
@@ -323,7 +319,6 @@ export default function ShipmentDocumentsPanel({
               <span className="ship-chrome-label">ZIP</span>
             </button>
           </div>
-          <ShipmentFilterChips variant="documents" value={chip} onChange={setChip} />
         </div>
       </div>
 
@@ -409,22 +404,21 @@ export default function ShipmentDocumentsPanel({
                 <th>Shipment ID</th>
                 <th>Route</th>
                 <th>Uploaded</th>
-                <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32 }}>Loading…</td></tr>}
+              {loading && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32 }}>Loading…</td></tr>}
               {!loading && error && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--danger)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--danger)' }}>
                     {error}
                   </td>
                 </tr>
               )}
               {!loading && !error && !documents.length && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                     No documents match your filters
                   </td>
                 </tr>
@@ -457,7 +451,6 @@ export default function ShipmentDocumentsPanel({
                       <span className="doc-route-text" title={d.route}>{d.route}</span>
                     </Td>
                     <Td label="Uploaded">{d.uploaded}</Td>
-                    <Td label="Status"><span className={`badge ${docStatusBadgeClass(d.status)}`}>{d.statusLabel}</span></Td>
                     <Td label="Actions" className="action-cell at-card-actions" onClick={(e) => e.stopPropagation()}>
                       <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-view" onClick={() => setViewDoc(d)} aria-label="View document" title="View">
                         <i className="fas fa-eye" aria-hidden />
@@ -508,7 +501,6 @@ export default function ShipmentDocumentsPanel({
         defaultShipmentId={lockShipment ? shipmentId : ''}
         lockShipment={lockShipment}
         onSaved={(mode, saved) => {
-          setChip('All');
           setTypeFilter('all');
           if (!lockShipment) setShipmentFilter(saved?.shipmentId || '');
           notify();
@@ -533,7 +525,6 @@ export default function ShipmentDocumentsPanel({
               <div className="ship-modal-body">
                 <p><strong>Type:</strong> {viewDoc.typeLabel}</p>
                 <p><strong>Route:</strong> {viewDoc.route}</p>
-                <p><strong>Status:</strong> {viewDoc.statusLabel}</p>
                 <p><strong>Uploaded:</strong> {viewDoc.uploaded}</p>
                 {viewDoc.notes ? <p><strong>Notes:</strong> {viewDoc.notes}</p> : null}
                 {viewDoc.fileUrl ? (
