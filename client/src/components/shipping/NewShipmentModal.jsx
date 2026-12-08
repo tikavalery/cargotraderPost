@@ -6,9 +6,7 @@ import { formatXaf } from '../../utils/format';
 import { XAF_PER_USD } from '../../utils/formatUsd';
 
 const METHODS = [
-  { id: 'ocean', label: 'Ocean Freight', icon: 'fa-ship' },
-  { id: 'air', label: 'Air Freight', icon: 'fa-plane' },
-  { id: 'traveler', label: 'Traveler Carry', icon: 'fa-suitcase' }
+  { id: 'ocean', label: 'Ocean Freight', icon: 'fa-ship' }
 ];
 
 const FLAG_MAP = { China: '🇨🇳', Turkey: '🇹🇷', UAE: '🇦🇪', USA: '🇺🇸', France: '🇫🇷', Cameroon: '🇨🇲', Nigeria: '🇳🇬' };
