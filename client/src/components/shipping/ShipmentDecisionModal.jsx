@@ -36,8 +36,8 @@ export default function ShipmentDecisionModal({
     : isStart
       ? t('The shipment will become active and tracking can begin.')
       : count > 1
-        ? t('{count} shipments will be deleted. Goods go back to where they came from, and expenses created for those shipments will be removed.', { count })
-        : t('Goods on this shipment will go back to the location they came from. Expenses and landed costs created for this shipment will be removed, and the shipment will be deleted.');
+        ? t('{count} shipments will be deleted. Goods still on them go back to where they came from. Goods already transferred to a warehouse or store stay there, and expenses created for those shipments are removed.', { count })
+        : t('Goods still on this shipment go back to where they came from. Goods already transferred to a warehouse or store stay there. Expenses created for this shipment are removed, and the shipment is deleted.');
 
   const submit = (event) => {
     event.preventDefault();

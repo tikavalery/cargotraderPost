@@ -61,15 +61,13 @@ function filenameFromDisposition(header, fallback) {
 
 function documentsToCsv(rows = []) {
   const headers = [
-    'Document ID',
-    'Name',
+    'Document',
     'Type',
     'Shipment ID',
     'Route',
-    'Status',
+    'Uploaded',
     'File Name',
     'File Size',
-    'Uploaded',
     'Notes',
     'File URL'
   ];
@@ -77,15 +75,13 @@ function documentsToCsv(rows = []) {
   rows.forEach((d) => {
     lines.push(
       [
-        d.docId || d.id || '',
         d.name || '',
         d.typeLabel || d.type || '',
         d.shipmentId || '',
         d.route || '',
-        d.statusLabel || d.status || '',
+        d.uploaded || '',
         d.fileName || '',
         d.fileSize || '',
-        d.uploaded || '',
         d.notes || '',
         d.fileUrl || ''
       ]
@@ -207,9 +203,7 @@ export function printDocumentsReport(rows = [], { title = 'Shipment Documents' }
         <td>${escapeHtml(d.typeLabel || d.type || '')}</td>
         <td>${escapeHtml(d.shipmentId || '')}</td>
         <td>${escapeHtml(d.route || '')}</td>
-        <td>${escapeHtml(d.statusLabel || d.status || '')}</td>
         <td>${escapeHtml(d.uploaded || '')}</td>
-        <td>${escapeHtml(d.fileName || '')}</td>
       </tr>`
     )
     .join('');
@@ -226,11 +220,9 @@ export function printDocumentsReport(rows = [], { title = 'Shipment Documents' }
          <tr>
            <th>Document</th>
            <th>Type</th>
-           <th>Shipment</th>
+           <th>Shipment ID</th>
            <th>Route</th>
-           <th>Status</th>
            <th>Uploaded</th>
-           <th>File</th>
          </tr>
        </thead>
        <tbody>${bodyRows}</tbody>

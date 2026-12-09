@@ -241,10 +241,6 @@ export default function ActiveShipmentsPage() {
   };
 
   const handleDelete = (s) => {
-    if (shipmentIsCompleted(s)) {
-      showToast('Delivered, offloaded, and closed shipments stay on this list.');
-      return;
-    }
     setDecision({ mode: 'delete', shipments: [s] });
   };
 
@@ -284,8 +280,8 @@ export default function ActiveShipmentsPage() {
         if (okCount) {
           showToast(
             okCount === 1
-              ? 'Shipment deleted. Goods were returned and shipment expenses were removed.'
-              : `Deleted ${okCount} shipments. Goods were returned and shipment expenses were removed.`,
+              ? 'Shipment deleted. Goods still on it were returned. Goods already in a warehouse or store were left there, and shipment expenses were removed.'
+              : `Deleted ${okCount} shipments. Goods still on them were returned. Goods already in a warehouse or store were left there, and shipment expenses were removed.`,
             'success'
           );
           selection.clearSelection();
@@ -491,15 +487,7 @@ export default function ActiveShipmentsPage() {
   const handleDeleteSelected = async () => {
     const rows = selection.selectedRows;
     if (!rows.length || !canManageShipments) return;
-    const openRows = rows.filter((s) => !shipmentIsCompleted(s));
-    if (!openRows.length) {
-      showToast('Delivered, offloaded, and closed shipments stay on this list.');
-      return;
-    }
-    if (openRows.length < rows.length) {
-      showToast('Delivered, offloaded, and closed shipments were left on the list.');
-    }
-    setDecision({ mode: 'delete', shipments: openRows });
+    setDecision({ mode: 'delete', shipments: rows });
   };
 
   const openViewSelected = () => {

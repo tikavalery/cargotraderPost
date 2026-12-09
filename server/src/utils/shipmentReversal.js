@@ -285,9 +285,20 @@ async function releaseBales(businessId, shipment) {
   }
 }
 
+/** Units that are still sitting on the shipment, not yet moved to a warehouse or store. */
+export async function countShipmentStock(businessId, shipment) {
+  return Item.countDocuments({
+    business: businessId,
+    shipment: shipment._id,
+    qty: { $gt: 0 },
+    status: { $nin: ['Sold', 'Returned'] }
+  });
+}
+
 /**
  * Send stock that is still on the shipment back to the warehouse, store, or
- * shipment it was loaded from. Throws if any units cannot be placed.
+ * shipment it was loaded from. Goods already transferred stay where they are.
+ * Throws if any units still on the shipment cannot be placed.
  */
 export async function reverseShipmentStock(businessId, shipment, { userName = 'System' } = {}) {
   const items = await Item.find({

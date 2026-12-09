@@ -164,10 +164,10 @@ const fr = {
     'L’expédition sera annulée et conservée. Le suivi s’arrête. Les marchandises et les dépenses restent en place. Retrouvez-la avec le filtre de statut Annulée.',
   'Delete this shipment?': 'Supprimer cette expédition ?',
   'Delete these shipments?': 'Supprimer ces expéditions ?',
-  'Goods on this shipment will go back to the location they came from. Expenses and landed costs created for this shipment will be removed, and the shipment will be deleted.':
-    'Les marchandises de cette expédition retourneront à leur lieu d’origine. Les dépenses et les coûts d’approche créés pour cette expédition seront supprimés, et l’expédition sera effacée.',
-  '{count} shipments will be deleted. Goods go back to where they came from, and expenses created for those shipments will be removed.':
-    '{count} expéditions seront supprimées. Les marchandises retournent à leur lieu d’origine, et les dépenses créées pour ces expéditions seront supprimées.',
+  'Goods still on this shipment go back to where they came from. Goods already transferred to a warehouse or store stay there. Expenses created for this shipment are removed, and the shipment is deleted.':
+    'Les marchandises encore sur cette expédition retournent à leur lieu d’origine. Celles déjà transférées vers un entrepôt ou un magasin y restent. Les dépenses créées pour cette expédition sont supprimées, et l’expédition est effacée.',
+  '{count} shipments will be deleted. Goods still on them go back to where they came from. Goods already transferred to a warehouse or store stay there, and expenses created for those shipments are removed.':
+    '{count} expéditions seront supprimées. Les marchandises encore dessus retournent à leur lieu d’origine. Celles déjà transférées vers un entrepôt ou un magasin y restent, et les dépenses créées pour ces expéditions sont supprimées.',
   'Delete shipment': 'Supprimer l’expédition',
   'The shipment will become active and tracking can begin.':
     'L’expédition devient active et le suivi peut commencer.',

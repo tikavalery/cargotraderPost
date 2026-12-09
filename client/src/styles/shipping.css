@@ -848,6 +848,14 @@
   flex-wrap: wrap;
 }
 
+@media print {
+  .doc-table th:last-child,
+  .doc-table td.action-cell,
+  .doc-table td.at-card-actions {
+    display: none !important;
+  }
+}
+
 .doc-table .action-cell {
   display: flex;
   align-items: center;

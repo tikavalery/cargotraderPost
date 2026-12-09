@@ -140,7 +140,7 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
           <i className="fas fa-ban" aria-hidden />
         </button>
       )}
-      {!finished && onDelete && (
+      {onDelete && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-delete"

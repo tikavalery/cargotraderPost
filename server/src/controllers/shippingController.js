@@ -24,6 +24,7 @@ import {
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
 import {
   eraseShipmentRecord,
+  countShipmentStock,
   removeShipmentFinancials,
   reverseShipmentStock
 } from '../utils/shipmentReversal.js';
@@ -436,15 +437,15 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
 export const deleteShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  if (['Delivered', 'Offloaded', 'Closed'].includes(doc.status)) {
-    throw new ApiError(400, 'Delivered, offloaded, and closed shipments stay on the list.');
-  }
   const userName = req.userDoc?.name || req.userDoc?.email || 'System';
+  const stillOnShipment = await countShipmentStock(req.businessId, doc);
   await logShippingActivity({
     businessId: req.businessId,
     shipmentId: doc.shipmentId,
     action: 'deleted',
-    desc: `Deleted shipment ${doc.shipmentId}. Goods were returned to their origin.`,
+    desc: stillOnShipment
+      ? `Deleted shipment ${doc.shipmentId}. Goods still on the shipment were returned to their origin.`
+      : `Deleted shipment ${doc.shipmentId}. Goods already transferred were left in place.`,
     details: 'Shipment expenses were removed.',
     route: shipmentRoute(doc),
     status: doc.status,
@@ -457,7 +458,9 @@ export const deleteShipment = asyncHandler(async (req, res) => {
   invalidateFinanceSync(req.businessId);
   res.json({
     ok: true,
-    message: 'Shipment deleted. Goods were returned and shipment expenses were removed.'
+    message: stillOnShipment
+      ? 'Shipment deleted. Goods still on the shipment were returned, and shipment expenses were removed.'
+      : 'Shipment deleted. Goods already transferred were left in place, and shipment expenses were removed.'
   });
 });
 
