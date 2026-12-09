@@ -13,6 +13,7 @@ import {
 } from '../utils/warehouseScope.js';
 import { Warehouse } from '../models/Warehouse.js';
 import { findUsersByBusinessMembership } from '../utils/userBusinessQuery.js';
+import { countOwnedBusinesses, eraseStaffAccount } from '../utils/eraseStaffAccount.js';
 
 function formatUserRecord(user, businessId, storeMap = {}, warehouseMap = {}) {
   const membership = user.businesses?.find((b) => String(b.business) === String(businessId));
@@ -219,27 +220,32 @@ export const deleteUser = asyncHandler(async (req, res) => {
   const isMember = user.businesses.some((b) => String(b.business) === String(req.businessId));
   if (!isMember) throw new ApiError(404, 'User not found in this business');
 
+  const remaining = (user.businesses || []).filter(
+    (membership) => String(membership.business) !== String(req.businessId)
+  );
+  const ownsBusiness = (await countOwnedBusinesses(user._id)) > 0;
+
   await Business.updateOne(
     { _id: req.businessId },
     { $pull: { members: { user: user._id } } }
   );
 
-  await User.updateOne(
-    { _id: user._id },
-    { $pull: { businesses: { business: req.businessId } } }
-  );
-
-  const updated = await User.findById(user._id);
-  if (String(updated.defaultBusinessId) === String(req.businessId)) {
-    updated.defaultBusinessId = updated.businesses[0]?.business || undefined;
+  if (remaining.length > 0 || ownsBusiness) {
+    user.businesses = remaining;
+    if (String(user.defaultBusinessId) === String(req.businessId)) {
+      user.defaultBusinessId = remaining[0]?.business || null;
+    }
+    user.refreshTokenHash = undefined;
+    await user.save();
+    return res.json({ ok: true, erased: false, message: 'User removed from this business' });
   }
-  if (!updated.businesses.length) {
-    updated.isActive = false;
-    updated.refreshTokenHash = undefined;
-  }
-  await updated.save();
 
-  res.json({ ok: true, message: 'User removed from business' });
+  await eraseStaffAccount(user);
+  res.json({
+    ok: true,
+    erased: true,
+    message: 'Account deleted. This email can be invited again.'
+  });
 });
 
 export const getProfile = asyncHandler(async (req, res) => {

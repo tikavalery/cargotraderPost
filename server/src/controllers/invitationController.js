@@ -27,6 +27,11 @@ import {
   signRefreshToken,
   tokenExpiry
 } from '../utils/tokens.js';
+import {
+  countOwnedBusinesses,
+  eraseStaffAccount,
+  findUserByContact
+} from '../utils/eraseStaffAccount.js';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -143,9 +148,14 @@ export const createInvitation = asyncHandler(async (req, res) => {
   const email = isEmail ? norm : undefined;
   const phone = isEmail ? undefined : norm;
 
-  const existingUserQuery = isEmail ? { email: norm } : { phone: norm };
-  if (await User.findOne(existingUserQuery)) {
-    throw new ApiError(409, 'A user with this email or phone already exists');
+  const existingUser = await findUserByContact(isEmail ? { email: norm } : { phone: norm });
+  if (existingUser) {
+    const memberships = Array.isArray(existingUser.businesses) ? existingUser.businesses : [];
+    const ownsBusiness = (await countOwnedBusinesses(existingUser.id)) > 0;
+    if (memberships.length > 0 || ownsBusiness) {
+      throw new ApiError(409, 'A user with this email or phone already exists');
+    }
+    await eraseStaffAccount(existingUser);
   }
 
   const pendingQuery = {
@@ -411,11 +421,16 @@ export const acceptInvitation = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'This invitation role is no longer valid — ask your admin to send a new invite');
   }
 
-  const existingQuery = invitation.email
-    ? { email: invitation.email }
-    : { phone: invitation.phone };
-  if (await User.findOne(existingQuery)) {
-    throw new ApiError(409, 'An account with this email or phone already exists');
+  const existingUser = await findUserByContact(
+    invitation.email ? { email: invitation.email } : { phone: invitation.phone }
+  );
+  if (existingUser) {
+    const memberships = Array.isArray(existingUser.businesses) ? existingUser.businesses : [];
+    const ownsBusiness = (await countOwnedBusinesses(existingUser.id)) > 0;
+    if (memberships.length > 0 || ownsBusiness) {
+      throw new ApiError(409, 'An account with this email or phone already exists');
+    }
+    await eraseStaffAccount(existingUser);
   }
 
   const business = await Business.findById(invitation.business);

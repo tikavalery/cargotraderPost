@@ -15,7 +15,7 @@ export default function DeleteStaffConfirmModal({ open, record, type, onClose, o
             <div className="inv-modal-sub">
               {isInvite
                 ? `This will cancel the pending invite for ${label}.`
-                : `${label} will lose access to this business.`}
+                : `${label} will be deleted from this business. If this is their only business, the login is erased so this email or phone can be invited again.`}
             </div>
           </div>
           <button type="button" className="inv-modal-close" onClick={onClose} aria-label="Close">

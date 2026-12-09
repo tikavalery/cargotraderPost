@@ -161,8 +161,8 @@ export default function UsersStaffPage() {
         await staffApi.revokeInvitation(id);
         showToast('Invitation revoked', 'success');
       } else {
-        await staffApi.deleteUser(id);
-        showToast('User removed', 'success');
+        const res = await staffApi.deleteUser(id);
+        showToast(res?.data?.message || 'User removed', 'success');
       }
       setDeleteTarget(null);
       reloadUsage();
