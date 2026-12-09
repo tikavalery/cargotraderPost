@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AppShell from '../../layout/AppShell';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -19,6 +20,7 @@ import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentEx
 import TrackingConnectBar, { checkListedShipments, listTrackingTargets } from '../../components/shipping/TrackingConnectBar';
 
 export default function CompletedShipmentsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { canManageShipments, canManageInventory, canViewCost, isOperationsReadOnly } = usePermissions();
   const { showToast } = useToast();
@@ -331,7 +333,12 @@ export default function CompletedShipmentsPage() {
       </AppShell>
 
       {canManageShipments && (
-        <NewShipmentModal open={newOpen} onClose={() => setNewOpen(false)} onCreated={() => refetch()} showToast={showToast} />
+        <NewShipmentModal
+          open={newOpen}
+          onClose={() => setNewOpen(false)}
+          onCreated={() => navigate('/shipping')}
+          showToast={showToast}
+        />
       )}
       <NewShipmentModal
         open={Boolean(editShipment) && canManageShipments}

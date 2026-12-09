@@ -1,8 +1,16 @@
 import { exportInventoryCsv } from './inventoryExport';
+import { formatXaf } from './format';
+import { toXaf } from '../constants/financeConstants';
 
-function formatMoneyUsd(value) {
-  const n = Number(value) || 0;
-  return `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+/** Same landed-cost figure the shipment table shows. */
+export function shipmentLandedCostXaf(shipment) {
+  const xaf = Number(shipment?.landedCostXaf);
+  if (Number.isFinite(xaf) && xaf > 0) return xaf;
+  return toXaf(Number(shipment?.landedCostUsd) || 0, 'USD');
+}
+
+export function shipmentLandedCostLabel(shipment) {
+  return formatXaf(shipmentLandedCostXaf(shipment));
 }
 
 function csvEscape(value) {
@@ -120,7 +128,7 @@ export function exportShipmentsCsv(rows = [], { filename } = {}) {
       s.eta || '',
       s.items ?? '',
       s.weight || '',
-      s.landedCostUsd ?? '',
+      shipmentLandedCostLabel(s),
       s.container || s.trackingNumber || '',
       s.warehouseName || '',
       s.updated || '',
@@ -170,7 +178,7 @@ export function printPackingList(shipment, items = []) {
        <div><strong>ETA:</strong> ${escapeHtml(shipment.eta || '—')}</div>
        <div><strong>Tracking:</strong> ${escapeHtml(shipment.container || shipment.trackingNumber || '—')}</div>
        <div><strong>Weight:</strong> ${escapeHtml(shipment.weight || '—')}</div>
-       <div><strong>Landed Cost:</strong> ${escapeHtml(formatMoneyUsd(shipment.landedCostUsd || 0))}</div>
+       <div><strong>Landed Cost:</strong> ${escapeHtml(shipmentLandedCostLabel(shipment))}</div>
        <div><strong>Warehouse:</strong> ${escapeHtml(shipment.warehouseName || '—')}</div>
      </div>
      <div class="kpi">
@@ -203,19 +211,19 @@ export function printPackingList(shipment, items = []) {
 /** Print a summary report of shipments (list page). */
 export function printShipmentsReport(rows = [], { title = 'Shipments Report' } = {}) {
   if (!rows.length) return false;
-  const totalCost = rows.reduce((s, r) => s + (Number(r.landedCostUsd) || 0), 0);
-  const totalItems = rows.reduce((s, r) => s + (Number(r.items) || 0), 0);
+  const totalCost = rows.reduce((sum, row) => sum + shipmentLandedCostXaf(row), 0);
+  const totalItems = rows.reduce((sum, row) => sum + (Number(row.items) || 0), 0);
   const bodyRows = rows
     .map(
       (s) => `<tr>
         <td>${escapeHtml(s.shipmentId || s.id || '')}</td>
-        <td>${escapeHtml(s.status || '')}</td>
+        <td>${s.items ?? 0}</td>
         <td>${escapeHtml(`${s.origin || ''} → ${s.dest || ''}`)}</td>
         <td>${escapeHtml(s.carrier || '')}</td>
+        <td>${escapeHtml(s.status || '')}</td>
         <td>${escapeHtml(s.currentLocation || [s.currentCity, s.currentCountry].filter(Boolean).join(', ') || '—')}</td>
         <td>${escapeHtml(s.eta || '')}</td>
-        <td>${s.items ?? 0}</td>
-        <td>${escapeHtml(formatMoneyUsd(s.landedCostUsd || 0))}</td>
+        <td>${escapeHtml(shipmentLandedCostLabel(s))}</td>
       </tr>`
     )
     .join('');
@@ -227,18 +235,18 @@ export function printShipmentsReport(rows = [], { title = 'Shipments Report' } =
      <div class="kpi">
        <div><strong>${rows.length}</strong><span>Shipments</span></div>
        <div><strong>${totalItems}</strong><span>Items</span></div>
-       <div><strong>${escapeHtml(formatMoneyUsd(totalCost))}</strong><span>Landed cost</span></div>
+       <div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>Landed cost</span></div>
      </div>
      <table>
        <thead>
          <tr>
            <th>Shipment ID</th>
-           <th>Status</th>
+           <th>Items</th>
            <th>Route</th>
            <th>Carrier</th>
+           <th>Status</th>
            <th>Location</th>
            <th>ETA</th>
-           <th>Items</th>
            <th>Landed Cost</th>
          </tr>
        </thead>
