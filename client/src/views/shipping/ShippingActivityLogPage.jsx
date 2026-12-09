@@ -11,6 +11,7 @@ import TablePagination from '../../components/common/TablePagination';
 const ACTIONS = [
   { id: 'all', label: 'All' },
   { id: 'created', label: 'Created' },
+  { id: 'updated', label: 'Updated' },
   { id: 'started', label: 'Started' },
   { id: 'status_changed', label: 'Status Changed' },
   { id: 'cancelled', label: 'Cancelled' },
@@ -49,6 +50,7 @@ const SORTS = [
 
 const ICONS = {
   created: { icon: 'fa-plus', tone: 'inbound' },
+  updated: { icon: 'fa-pen', tone: 'neutral' },
   started: { icon: 'fa-play', tone: 'inbound' },
   status_changed: { icon: 'fa-exchange-alt', tone: 'neutral' },
   cancelled: { icon: 'fa-ban', tone: 'outbound' },
@@ -109,8 +111,7 @@ function entryTone(row) {
 
 function shipmentHref(row) {
   if (!row.shipmentId || row.action === 'deleted') return '';
-  if (['Delivered', 'Offloaded', 'Closed'].includes(row.status)) return '/shipping/completed';
-  return '/shipping';
+  return `/shipping?shipment=${encodeURIComponent(row.shipmentId)}`;
 }
 
 export default function ShippingActivityLogPage() {
@@ -275,7 +276,7 @@ export default function ShippingActivityLogPage() {
   const filtersActive = chips.length > 0 || sort !== 'newest';
   const emptyHint = filtersActive
     ? t('No shipping activity matches your filters.')
-    : t('No shipping activity yet. Creating a shipment, changing its status, transferring goods, and uploading documents appear here.');
+    : t('No shipping activity yet. Creating or editing a shipment, changing its status, transferring goods, and uploading documents appear here.');
 
   const loadFiltered = async () => {
     const res = await shippingApi.activity({ ...query, all: 1, page: 1, limit: 500 });
@@ -345,7 +346,7 @@ export default function ShippingActivityLogPage() {
               <div>
                 <h1>{t('Shipping Activity Log')}</h1>
                 <p className="page-sub page-chrome-dense-hide">
-                  {t('Created, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for your shipments.')}
+                  {t('Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.')}
                 </p>
               </div>
             </div>

@@ -5,7 +5,6 @@ import ShipmentTableRow from './ShipmentTableRow';
 export default function ShipmentsTable({
   shipments,
   loading,
-  completed,
   emptyMessage = 'No shipments found',
   onView,
   onEdit,
@@ -27,7 +26,7 @@ export default function ShipmentsTable({
     <div className="ship-card">
       <div className="ship-card-header">
         <div className="ship-card-title">
-          <i className="fas fa-list" /> {completed ? t('Completed Shipments') : t('All Shipments')}
+          <i className="fas fa-list" /> {t('Shipments')}
         </div>
       </div>
       {hasSelection && selection.count > 0 && bulkBar}
@@ -69,7 +68,7 @@ export default function ShipmentsTable({
               <th>{t('Carrier')}</th>
               <th>{t('Status')}</th>
               <th>{t('Location')}</th>
-              <th>{completed ? t('Delivered') : t('ETA')}</th>
+              <th>{t('ETA')}</th>
               <th>{t('Landed Cost')}</th>
               <th>{t('Updated')}</th>
               <th>{t('Actions')}</th>
@@ -95,7 +94,6 @@ export default function ShipmentsTable({
                 <ShipmentTableRow
                   key={sid}
                   shipment={s}
-                  completed={completed}
                   onView={onView}
                   onEdit={onEdit}
                   onDelete={onDelete}

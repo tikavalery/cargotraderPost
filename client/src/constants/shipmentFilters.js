@@ -32,6 +32,27 @@ export const ACTIVE_SHIPMENT_STATUSES = [
   { value: 'Cancelled', label: 'Cancelled' }
 ];
 
+/** Finished shipments stay on the Shipments page. Status is what separates them from open ones. */
+export const COMPLETED_LEVEL_STATUSES = ['Delivered', 'Offloaded', 'Closed'];
+
+export const SHIPMENT_STATUSES = [
+  { value: '', label: 'All statuses' },
+  { value: 'Draft', label: 'Draft' },
+  { value: 'Pending', label: 'Pending' },
+  { value: 'In Transit', label: 'In Transit' },
+  { value: 'Delayed', label: 'Delayed' },
+  { value: 'At Customs', label: 'At Customs' },
+  { value: 'Arrived', label: 'Arrived' },
+  { value: 'Delivered', label: 'Delivered' },
+  { value: 'Offloaded', label: 'Offloaded' },
+  { value: 'Closed', label: 'Closed' },
+  { value: 'Cancelled', label: 'Cancelled' }
+];
+
+export function shipmentIsCompleted(shipment) {
+  return COMPLETED_LEVEL_STATUSES.includes(shipment?.status);
+}
+
 export function shipmentCanCancel(status) {
   return ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(status);
 }

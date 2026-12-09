@@ -4,7 +4,8 @@ import {
   ACTIVE_SHIPMENT_STATUSES,
   COMPLETED_SHIPMENT_STATUSES,
   DEFAULT_SHIPMENT_SORT,
-  SHIPMENT_SORT_OPTIONS
+  SHIPMENT_SORT_OPTIONS,
+  SHIPMENT_STATUSES
 } from '../../constants/shipmentFilters';
 
 export default function ShipmentFilterBar({
@@ -24,7 +25,11 @@ export default function ShipmentFilterBar({
 }) {
   const t = useT();
   const { search, setSearch } = useSyncedSearch();
-  const statuses = variant === 'completed' ? COMPLETED_SHIPMENT_STATUSES : ACTIVE_SHIPMENT_STATUSES;
+  const statuses = variant === 'completed'
+    ? COMPLETED_SHIPMENT_STATUSES
+    : variant === 'active'
+      ? ACTIVE_SHIPMENT_STATUSES
+      : SHIPMENT_STATUSES;
   const sortValue = SHIPMENT_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_SHIPMENT_SORT;
   const filtersActive = Boolean(
     String(search || '').trim()

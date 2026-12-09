@@ -384,10 +384,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             {shippingActive && (
               <div className="sub-nav">
                 <NavLink to="/shipping" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
-                  <i className="fas fa-ship" /> {t('Active Shipments')}
-                </NavLink>
-                <NavLink to="/shipping/completed" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
-                  <i className="fas fa-check-circle" /> {t('Completed')}
+                  <i className="fas fa-ship" /> {t('Shipments')}
                 </NavLink>
                 <NavLink to="/shipping/documents" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-folder-open" /> {t('Documents')}

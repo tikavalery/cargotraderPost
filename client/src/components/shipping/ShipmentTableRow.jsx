@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { shipmentIsCompleted } from '../../constants/shipmentFilters';
 import { shipmentLandedCostLabel } from '../../utils/shipmentExport';
 import { shipmentStatusBadgeClass } from '../../utils/shipmentStatusBadge';
 import Td from '../common/Td';
@@ -82,7 +83,8 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
   );
 }
 
-function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, completed, stop }) {
+function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, stop }) {
+  const finished = shipmentIsCompleted(s);
   const canStart = s.status === 'Draft';
   const canCancel = ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(s.status);
   return (
@@ -116,7 +118,7 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
       >
         <i className="fas fa-file-alt" aria-hidden />
       </Link>
-      {!completed && canStart && onStart && (
+      {!finished && canStart && onStart && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-view"
@@ -127,7 +129,7 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
           <i className="fas fa-play" aria-hidden />
         </button>
       )}
-      {!completed && canCancel && onCancel && (
+      {!finished && canCancel && onCancel && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-delete"
@@ -138,7 +140,7 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
           <i className="fas fa-ban" aria-hidden />
         </button>
       )}
-      {!completed && onDelete && (
+      {!finished && onDelete && (
         <button
           type="button"
           className="tbl-btn tbl-btn-icon tbl-btn-delete"
@@ -162,13 +164,12 @@ export default function ShipmentTableRow({
   onCancel,
   onRefreshLocation,
   refreshingLocationId,
-  completed,
   selectable = false,
   selected = false,
   onToggleSelect
 }) {
   const stop = (e) => e.stopPropagation();
-  const etaLabel = completed ? 'Delivered' : 'ETA';
+  const finished = shipmentIsCompleted(s);
   const rowId = s.shipmentId || s.id;
   const refreshing = refreshingLocationId === rowId;
 
@@ -230,8 +231,8 @@ export default function ShipmentTableRow({
           refreshing={refreshing}
         />
       </Td>
-      <Td label={etaLabel} className="eta-cell">
-        {completed ? (
+      <Td label="ETA" className="eta-cell">
+        {finished ? (
           <>
             {s.eta}
             <i className="fas fa-check" style={{ color: 'var(--success)', fontSize: 9, marginLeft: 4 }} />
@@ -255,7 +256,6 @@ export default function ShipmentTableRow({
           onDelete={onDelete}
           onStart={onStart}
           onCancel={onCancel}
-          completed={completed}
           stop={stop}
         />
       </Td>

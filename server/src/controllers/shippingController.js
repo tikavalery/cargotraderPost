@@ -292,9 +292,36 @@ export const createShipment = asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, data: formatShipmentRow(doc) });
 });
 
+function shipmentEditDetails(before, doc) {
+  const bits = [];
+  const routeBefore = `${before.origin || ''} → ${before.dest || ''}`;
+  const routeAfter = `${doc.origin || ''} → ${doc.dest || ''}`;
+  if (routeBefore !== routeAfter) bits.push(`Route ${routeBefore} → ${routeAfter}`);
+  if (String(before.carrier || '') !== String(doc.carrier || '')) {
+    bits.push(`Carrier ${before.carrier || '—'} → ${doc.carrier || '—'}`);
+  }
+  const trackBefore = before.trackingNumber || before.container || '';
+  const trackAfter = doc.trackingNumber || doc.container || '';
+  if (String(trackBefore) !== String(trackAfter)) {
+    bits.push(`Tracking ${trackBefore || '—'} → ${trackAfter || '—'}`);
+  }
+  if (String(before.eta || '') !== String(doc.eta || '')) {
+    bits.push(`ETA ${before.eta || '—'} → ${doc.eta || '—'}`);
+  }
+  return bits.join(' · ');
+}
+
 export const updateShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const prevStatus = doc.status;
+  const before = {
+    origin: doc.origin,
+    dest: doc.dest,
+    carrier: doc.carrier,
+    container: doc.container,
+    trackingNumber: doc.trackingNumber,
+    eta: doc.eta
+  };
   const fields = [
     'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
     'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
@@ -388,6 +415,20 @@ export const updateShipment = asyncHandler(async (req, res) => {
     prevStatus,
     userName: shippingActor(req)
   });
+  const editDetails = shipmentEditDetails(before, doc);
+  if (editDetails) {
+    await logShippingActivity({
+      businessId: req.businessId,
+      shipmentId: doc.shipmentId,
+      action: 'updated',
+      desc: `Updated shipment ${doc.shipmentId}`,
+      details: editDetails,
+      route: shipmentRoute(doc),
+      status: doc.status,
+      userName: shippingActor(req),
+      eventKey: `updated:${doc._id}:${Date.now()}`
+    });
+  }
   invalidateFinanceSync(req.businessId);
   if (doc.status !== 'Draft' && doc.status !== 'Cancelled') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
@@ -395,6 +436,9 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
 export const deleteShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  if (['Delivered', 'Offloaded', 'Closed'].includes(doc.status)) {
+    throw new ApiError(400, 'Delivered, offloaded, and closed shipments stay on the list.');
+  }
   const userName = req.userDoc?.name || req.userDoc?.email || 'System';
   await logShippingActivity({
     businessId: req.businessId,

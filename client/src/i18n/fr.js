@@ -268,6 +268,7 @@ const fr = {
   'My Warehouses': 'Mes entrepôts',
   Shipping: 'Expéditions',
   'Active Shipments': 'Expéditions actives',
+  '{count} shipments': '{count} expéditions',
   Completed: 'Terminées',
   Documents: 'Documents',
   Settings: 'Paramètres',
@@ -1009,8 +1010,8 @@ const fr = {
   'Export Shipments': 'Exporter les expéditions',
   'Activity Log': 'Journal d’activité',
   'Shipping Activity Log': 'Journal d’activité d’expédition',
-  'Created, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for your shipments.':
-    'Créations, démarrages, changements de statut, annulations, transferts d’articles, documents, suivi et mises à jour du coût de revient de vos expéditions.',
+  'Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.':
+    'Créations, modifications, démarrages, changements de statut, annulations, transferts d’articles, documents, suivi et mises à jour du coût de revient de chaque expédition.',
   'Total Activities': 'Activités totales',
   'Shipments Created': 'Expéditions créées',
   'Status Changes': 'Changements de statut',
@@ -1040,8 +1041,8 @@ const fr = {
   'Activity type': 'Type d’activité',
   'All activities': 'Toutes les activités',
   'No shipping activity matches your filters.': 'Aucune activité d’expédition ne correspond à vos filtres.',
-  'No shipping activity yet. Creating a shipment, changing its status, transferring goods, and uploading documents appear here.':
-    'Aucune activité d’expédition pour le moment. La création d’une expédition, un changement de statut, un transfert de marchandises et l’ajout de documents apparaissent ici.',
+  'No shipping activity yet. Creating or editing a shipment, changing its status, transferring goods, and uploading documents appear here.':
+    'Aucune activité d’expédition pour le moment. La création ou la modification d’une expédition, un changement de statut, un transfert de marchandises et l’ajout de documents apparaissent ici.',
   'Loading activity…': 'Chargement de l’activité…',
   'Could not load the shipping activity log': 'Impossible de charger le journal d’activité d’expédition',
   'Could not export the log': 'Impossible d’exporter le journal',

@@ -4,6 +4,7 @@ import ShipmentDocument from '../models/ShipmentDocument.js';
 
 export const SHIPPING_ACTIVITY_ACTIONS = [
   { id: 'created', label: 'Created' },
+  { id: 'updated', label: 'Updated' },
   { id: 'started', label: 'Started' },
   { id: 'status_changed', label: 'Status Changed' },
   { id: 'cancelled', label: 'Cancelled' },

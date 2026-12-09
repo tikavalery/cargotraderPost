@@ -11,7 +11,7 @@ import { useShipments } from '../../hooks/useShipments';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { shippingApi } from '../../services/shippingApi';
 import { filterShipments, sortShipments } from '../../utils/shipmentStatusBadge';
-import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions } from '../../constants/shipmentFilters';
+import { DEFAULT_SHIPMENT_SORT, shipmentCarrierOptions, shipmentDestinationOptions, shipmentIsCompleted } from '../../constants/shipmentFilters';
 import ShippingNavbarExtras from '../../components/shipping/ShippingNavbarExtras';
 import ShipmentFilterBar from '../../components/shipping/ShipmentFilterBar';
 import ShipmentsTable from '../../components/shipping/ShipmentsTable';
@@ -39,7 +39,7 @@ export default function ActiveShipmentsPage() {
   const [destFilter, setDestFilter] = useState('');
   const [sort, setSort] = useState(DEFAULT_SHIPMENT_SORT);
   const { shipments, facets, pagination, loading, refetch, remove } = useShipments({
-    mode: 'active',
+    mode: '',
     page,
     limit: pageSize,
     search,
@@ -124,6 +124,8 @@ export default function ActiveShipmentsPage() {
           !s.currentCity &&
           !s.currentCountry &&
           !s.isTraveler &&
+          !shipmentIsCompleted(s) &&
+          !['Draft', 'Cancelled'].includes(s.status) &&
           String(s.trackingNumber || s.container || '').trim().length >= 4
       );
       locationHydrateAttempted.current = true;
@@ -176,7 +178,6 @@ export default function ActiveShipmentsPage() {
   }, [shipments, loading]);
 
   const delayedCount = shipments.filter((s) => s.status === 'Delayed').length;
-  const routes = new Set(shipments.map((s) => `${s.origin}-${s.dest}`)).size;
   const businessName = user?.businessName || 'ThriftShip Cameroon';
 
   const handleNewShipment = () => {
@@ -191,6 +192,27 @@ export default function ActiveShipmentsPage() {
     }
     setNewOpen(true);
   };
+
+  const linkedShipment = searchParams.get('shipment') || '';
+  useEffect(() => {
+    if (!linkedShipment) return undefined;
+    let cancelled = false;
+    shippingApi.get(linkedShipment).then((res) => {
+      if (cancelled) return;
+      if (res.data?.data) setDetail(res.data.data);
+      else showToast('Could not open that shipment');
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('shipment');
+        return next;
+      }, { replace: true });
+    }).catch(() => {
+      if (!cancelled) showToast('Could not open that shipment');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedShipment]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (searchParams.get('new') !== '1') return;
@@ -219,6 +241,10 @@ export default function ActiveShipmentsPage() {
   };
 
   const handleDelete = (s) => {
+    if (shipmentIsCompleted(s)) {
+      showToast('Delivered, offloaded, and closed shipments stay on this list.');
+      return;
+    }
     setDecision({ mode: 'delete', shipments: [s] });
   };
 
@@ -305,7 +331,7 @@ export default function ActiveShipmentsPage() {
       return;
     }
     const ok = exportShipmentsCsv(filtered, {
-      filename: `active-shipments-${filtered.length}.csv`
+      filename: `shipments-${filtered.length}.csv`
     });
     if (ok) showToast(`Exported ${filtered.length} shipment(s)`, 'success');
   };
@@ -315,7 +341,7 @@ export default function ActiveShipmentsPage() {
       showToast('No shipments to print');
       return;
     }
-    const ok = printShipmentsReport(selectableShipments, { title: 'Active Shipments Report' });
+    const ok = printShipmentsReport(selectableShipments, { title: 'Shipments Report' });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 
@@ -407,7 +433,7 @@ export default function ActiveShipmentsPage() {
       return;
     }
     const ok = exportShipmentsCsv(rows, {
-      filename: `active-shipments-selected-${rows.length}.csv`
+      filename: `shipments-selected-${rows.length}.csv`
     });
     if (ok) showToast(`Exported ${rows.length} selected shipment(s)`, 'success');
   };
@@ -418,7 +444,7 @@ export default function ActiveShipmentsPage() {
       showToast('Select shipments to print');
       return;
     }
-    const ok = printShipmentsReport(rows, { title: 'Selected Active Shipments' });
+    const ok = printShipmentsReport(rows, { title: 'Selected Shipments' });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 
@@ -426,7 +452,7 @@ export default function ActiveShipmentsPage() {
     const rows = selection.selectedRows;
     if (!rows.length || !canManageShipments) return;
     const pending = rows.filter(
-      (s) => s.status !== 'Arrived' && s.status !== 'Delivered' && s.status !== 'Closed'
+      (s) => s.status !== 'Arrived' && !shipmentIsCompleted(s)
     );
     if (!pending.length) {
       showToast('Selected shipments are already arrived or completed');
@@ -465,7 +491,15 @@ export default function ActiveShipmentsPage() {
   const handleDeleteSelected = async () => {
     const rows = selection.selectedRows;
     if (!rows.length || !canManageShipments) return;
-    setDecision({ mode: 'delete', shipments: rows });
+    const openRows = rows.filter((s) => !shipmentIsCompleted(s));
+    if (!openRows.length) {
+      showToast('Delivered, offloaded, and closed shipments stay on this list.');
+      return;
+    }
+    if (openRows.length < rows.length) {
+      showToast('Delivered, offloaded, and closed shipments were left on the list.');
+    }
+    setDecision({ mode: 'delete', shipments: openRows });
   };
 
   const openViewSelected = () => {
@@ -538,16 +572,16 @@ export default function ActiveShipmentsPage() {
         breadcrumbs={[
           { label: 'CargoTrader', to: '/dashboard' },
           { label: 'Shipping', to: '/shipping' },
-          { label: 'Logistics', current: true }
+          { label: 'Shipments', current: true }
         ]}
         navbarRight={<ShippingNavbarExtras showNewShipment={canManageShipments} onNewShipment={handleNewShipment} />}
       >
         <div className="content ship-page ship-list-page ship-active-page">
           <div className="page-header">
             <div className="ship-list-title-block">
-              <h1>{t('Shipments & Logistics')}</h1>
+              <h1>{t('Shipments')}</h1>
               <p className="page-header-sub">
-                {businessName} · {t('Active tracking across {count} routes', { count: routes || 4 })}
+                {businessName} · {t('{count} shipments', { count: pagination.total ?? filtered.length })}
               </p>
             </div>
             <div className="page-header-right">
@@ -619,7 +653,7 @@ export default function ActiveShipmentsPage() {
           )}
 
           <ShipmentFilterBar
-            variant="active"
+            variant="all"
             status={statusFilter}
             carrier={carrierFilter}
             destination={destFilter}
@@ -674,6 +708,7 @@ export default function ActiveShipmentsPage() {
             refetch();
           }}
           readOnly={!canManageInventory || isOperationsReadOnly}
+          completed={shipmentIsCompleted(detail)}
           canViewCost={canViewCost}
           showToast={showToast}
           onMarkArrived={canManageShipments ? handleMarkArrived : undefined}

@@ -15,7 +15,6 @@ import WarehousesPage from './views/warehouses/WarehousesPage';
 import WarehouseDetailPage from './views/warehouses/WarehouseDetailPage';
 import WarehouseQuickStatsPage from './views/warehouses/WarehouseQuickStatsPage';
 import ActiveShipmentsPage from './views/shipping/ActiveShipmentsPage';
-import CompletedShipmentsPage from './views/shipping/CompletedShipmentsPage';
 import ShippingDocumentsPage from './views/shipping/DocumentsPage';
 import ShippingActivityLogPage from './views/shipping/ShippingActivityLogPage';
 import PosTerminalPage from './views/stores/PosTerminalPage';
@@ -91,7 +90,7 @@ export default function App() {
         <Route element={<PlanGate feature="shipping" />}>
         <Route element={<PermissionRoute permission="viewShipments" redirectTo="/dashboard" />}>
           <Route path="/shipping" element={<ActiveShipmentsPage />} />
-          <Route path="/shipping/completed" element={<CompletedShipmentsPage />} />
+          <Route path="/shipping/completed" element={<Navigate to="/shipping" replace />} />
           <Route path="/shipping/documents" element={<ShippingDocumentsPage />} />
           <Route path="/shipping/activity-log" element={<ShippingActivityLogPage />} />
           <Route path="/shipping/quick-stats" element={<Navigate to="/shipping" replace />} />

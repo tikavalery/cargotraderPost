@@ -31,15 +31,14 @@ export default function ShipmentDocumentsPanel({
   const { canManageShipments } = usePermissions();
   const canEdit = canManageShipments && !readOnly;
   const { search: globalSearch } = useSyncedSearch();
-  const { shipments: activeShipments } = useShipments({ mode: 'active' });
-  const { shipments: completedShipments } = useShipments({ mode: 'completed' });
+  const { shipments: listedShipments } = useShipments({ mode: '', limit: 100 });
   const allShipments = useMemo(() => {
-    const list = [...activeShipments, ...completedShipments];
+    const list = listedShipments;
     if (!shipment?.shipmentId && !shipment?.id) return list;
     const id = shipment.shipmentId || shipment.id;
-    if (list.some((s) => s.shipmentId === id)) return list;
+    if (list.some((s) => s.shipmentId === id || s.id === id)) return list;
     return [shipment, ...list];
-  }, [activeShipments, completedShipments, shipment]);
+  }, [listedShipments, shipment]);
 
   const [typeFilter, setTypeFilter] = useState('all');
   const [shipmentFilter, setShipmentFilter] = useState(lockShipment ? shipmentId : initialShipmentId);

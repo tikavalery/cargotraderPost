@@ -282,7 +282,7 @@ describe('ActiveShipmentsPage (unit)', () => {
   it('renders page heading, business subtitle, plan banner, and shipments', () => {
     renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Shipments & Logistics' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shipments' })).toBeInTheDocument();
     expect(screen.getByText(/Test Logistics Co/)).toBeInTheDocument();
     expect(screen.getByTestId('plan-limit-banner')).toHaveTextContent('Shipments this year: 2 / 50');
     expect(screen.getByText('SHP-001')).toBeInTheDocument();

@@ -24,8 +24,7 @@ export function useShipments(options = {}) {
     if (!soft) setLoading(true);
     setError(null);
     try {
-      const res = await shippingApi.list({
-        mode,
+      const params = {
         page,
         limit,
         search: search || undefined,
@@ -34,7 +33,9 @@ export function useShipments(options = {}) {
         dest: dest || undefined,
         sort: sort || undefined,
         year: year || undefined
-      });
+      };
+      if (mode) params.mode = mode;
+      const res = await shippingApi.list(params);
       setShipments(res.data.shipments || []);
       setFacets({
         carriers: res.data.facets?.carriers || [],
