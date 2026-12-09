@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { isStoreScopedRole, isWarehouseScopedRole } from '../../utils/permissions';
 
 function Field({ label, value }) {
@@ -9,7 +10,47 @@ function Field({ label, value }) {
   );
 }
 
-export default function ViewStaffModal({ open, record, type, onClose, onResend }) {
+function ResendResult({ result }) {
+  const [copied, setCopied] = useState(false);
+  if (!result) return null;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(result.inviteUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* the link stays selectable */
+    }
+  };
+
+  return (
+    <div className="settings-invite-success" style={{ textAlign: 'left', marginTop: 16 }}>
+      <p>
+        {result.emailSent
+          ? 'Invitation resent. They open the email, or use the link below if it does not arrive.'
+          : 'The email could not be sent. Share this registration link with them.'}
+      </p>
+      <ol className="settings-invite-steps">
+        <li>They open the link and enter their full name and a password. It expires in 7 days.</li>
+        <li>
+          They then sign in as <strong>{result.role}</strong>
+          {result.placeLabel ? <> for <strong>{result.placeLabel}</strong></> : ''}.
+        </li>
+      </ol>
+      {result.inviteUrl && (
+        <div className="settings-invite-link-row">
+          <input className="form-input" readOnly value={result.inviteUrl} onFocus={(e) => e.target.select()} />
+          <button type="button" className="btn-secondary" onClick={copyLink}>
+            {copied ? 'Copied!' : 'Copy'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ViewStaffModal({ open, record, type, onClose, onResend, resendResult, resending = false }) {
   if (!open || !record) return null;
 
   const isInvite = type === 'invitation';
@@ -72,11 +113,16 @@ export default function ViewStaffModal({ open, record, type, onClose, onResend }
               <Field label="Invited by" value={record.invitedBy.name} />
             )}
           </div>
+          {isInvite && <ResendResult result={resendResult} />}
         </div>
         <div className="inv-modal-footer">
           {isInvite && record.status === 'pending' && onResend && (
-            <button type="button" className="btn-secondary" onClick={() => onResend(record)}>
-              <i className="fas fa-paper-plane" /> Resend invitation
+            <button type="button" className="btn-secondary" onClick={() => onResend(record)} disabled={resending}>
+              {resending ? (
+                <><i className="fas fa-spinner fa-spin" /> Sending…</>
+              ) : (
+                <><i className="fas fa-paper-plane" /> Resend invitation</>
+              )}
             </button>
           )}
           <button type="button" className="btn-ghost" onClick={onClose} style={{ marginLeft: 'auto' }}>

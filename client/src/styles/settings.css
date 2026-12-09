@@ -310,6 +310,19 @@
   margin-bottom: 16px;
 }
 
+.settings-invite-steps {
+  text-align: left;
+  margin: 0 0 16px;
+  padding-left: 18px;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.settings-invite-steps li + li {
+  margin-top: 8px;
+}
+
 .settings-invite-link-box {
   text-align: left;
   margin-top: 8px;

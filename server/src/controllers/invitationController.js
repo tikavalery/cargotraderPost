@@ -155,7 +155,7 @@ export const createInvitation = asyncHandler(async (req, res) => {
     ...(isEmail ? { email: norm } : { phone: norm })
   };
   if (await StaffInvitation.findOne(pendingQuery)) {
-    throw new ApiError(409, 'A pending invitation already exists for this contact');
+    throw new ApiError(409, 'A pending invitation already exists for this contact. Open it from the list and resend the link if they still need to join.');
   }
 
   const business = await Business.findById(req.businessId);
@@ -217,18 +217,17 @@ export const createInvitation = asyncHandler(async (req, res) => {
     console.log(`  Link: ${inviteUrl}\n`);
   }
 
+  const nextStep = `They open the link, enter their name, choose a password, and join as ${role}. The link expires in 7 days.`;
   res.status(201).json({
     ok: true,
     data: formatInvite(invitation, req.userDoc),
-    inviteUrl: emailResult.sent ? undefined : inviteUrl,
+    inviteUrl,
     emailSent: emailResult.sent,
     message: isEmail
       ? emailResult.sent
-        ? 'Invitation email sent'
-        : emailResult.reason === 'send_failed'
-          ? 'Invitation created — email could not be sent. Copy the registration link below.'
-          : 'Invitation created — copy the registration link below (email not configured)'
-      : 'Invitation created — share the registration link with the user'
+        ? `Invitation sent to ${norm}. ${nextStep}`
+        : `Invitation saved for ${norm}. The email could not be sent, so share the registration link. ${nextStep}`
+      : `Invitation saved. Share the registration link. ${nextStep}`
   });
 });
 
@@ -364,16 +363,17 @@ export const resendInvitation = asyncHandler(async (req, res) => {
     emailSent = result.sent;
   }
 
+  const nextStep = `They open the link, enter their name, choose a password, and join as ${invitation.role}. The link expires in 7 days.`;
   res.json({
     ok: true,
     data: formatInvite(invitation, req.userDoc),
-    inviteUrl: emailSent ? undefined : inviteUrl,
+    inviteUrl,
     emailSent,
     message: invitation.email
       ? emailSent
-        ? 'Invitation resent'
-        : 'New link generated — copy and share it (email could not be sent)'
-      : 'New link generated — share with the user'
+        ? `Invitation resent to ${invitation.email}. ${nextStep}`
+        : `New link ready for ${invitation.email}. The email could not be sent, so share the registration link. ${nextStep}`
+      : `New link ready. Share the registration link. ${nextStep}`
   });
 });
 

@@ -82,6 +82,8 @@ export default function UsersStaffPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteType, setDeleteType] = useState('user');
   const [deleting, setDeleting] = useState(false);
+  const [resendResult, setResendResult] = useState(null);
+  const [resending, setResending] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -192,14 +194,26 @@ export default function UsersStaffPage() {
   };
 
   const handleResend = async (inv) => {
+    setResending(true);
     try {
       const res = await staffApi.resendInvitation(inv.id);
-      showToast(res.data.message || 'Invitation resent', 'success');
-      if (res.data.inviteUrl) console.info('Invite link:', res.data.inviteUrl);
-      setViewRecord(null);
+      setResendResult({
+        emailSent: Boolean(res.data.emailSent),
+        inviteUrl: res.data.inviteUrl || '',
+        role: inv.role,
+        placeLabel: inv.assignedStoreName || ''
+      });
+      showToast(res.data.emailSent ? 'Invitation resent' : 'New link ready. Share it with them.', 'success');
       await load();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to resend invitation');
+      const timedOut = err.code === 'ECONNABORTED';
+      showToast(
+        timedOut
+          ? 'Resend took too long. Try again in a moment.'
+          : err.response?.data?.message || 'Failed to resend invitation'
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -218,8 +232,10 @@ export default function UsersStaffPage() {
 
   const handleInvited = async (result) => {
     setInviteOpen(false);
-    showToast(result.message || 'Invitation sent', 'success');
-    if (result.inviteUrl) console.info('Invite link:', result.inviteUrl);
+    showToast(
+      result.emailSent ? 'Invitation sent' : 'Invitation saved. Share the registration link with them.',
+      'success'
+    );
     reloadUsage();
     await load();
   };
@@ -374,8 +390,13 @@ export default function UsersStaffPage() {
         open={!!viewRecord}
         record={viewRecord}
         type={viewType}
-        onClose={() => setViewRecord(null)}
+        onClose={() => {
+          setViewRecord(null);
+          setResendResult(null);
+        }}
         onResend={viewType === 'invitation' ? handleResend : undefined}
+        resendResult={resendResult}
+        resending={resending}
       />
 
       <EditStaffModal

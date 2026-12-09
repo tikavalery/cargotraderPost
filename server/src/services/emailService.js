@@ -45,19 +45,41 @@ async function createSmtpTransporter() {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
     },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000,
     ...(relaxTls ? { tls: { rejectUnauthorized: false } } : {})
   });
 }
 
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error('Email server did not respond in time');
+      err.code = 'ETIMEDOUT';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function sendSmtpMail({ to, subject, text, html }) {
   const transporter = await createSmtpTransporter();
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || 'CargoTrader <noreply@cargotrader.local>',
-    to,
-    subject,
-    text,
-    html
-  });
+  try {
+    await withTimeout(
+      transporter.sendMail({
+        from: process.env.SMTP_FROM || 'CargoTrader <noreply@cargotrader.local>',
+        to,
+        subject,
+        text,
+        html
+      }),
+      12000
+    );
+  } finally {
+    transporter.close();
+  }
 }
 
 function buildInviteEmail({ businessName, role, inviterName, inviteUrl }) {

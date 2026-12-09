@@ -5,7 +5,7 @@ import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
-function InviteSuccessPanel({ inviteUrl, message, onDone }) {
+function InviteSuccessPanel({ inviteUrl, emailSent, identifier, role, placeLabel, onDone }) {
   const [copied, setCopied] = useState(false);
 
   const copyLink = async () => {
@@ -22,7 +22,25 @@ function InviteSuccessPanel({ inviteUrl, message, onDone }) {
     <div className="inv-modal-body">
       <div className="settings-invite-success">
         <i className="fas fa-check-circle" />
-        <p>{message}</p>
+        <p>
+          {emailSent ? (
+            <>Invitation sent to <strong>{identifier}</strong>.</>
+          ) : (
+            <>Invitation saved for <strong>{identifier}</strong>. The email could not be sent, so share the link below.</>
+          )}
+        </p>
+        <ol className="settings-invite-steps">
+          <li>
+            {emailSent
+              ? 'They open the registration link in that email. If it does not arrive, send them the link below.'
+              : 'Send them the registration link below.'}
+          </li>
+          <li>On that page they enter their full name and choose a password. The link expires in 7 days.</li>
+          <li>
+            They then sign in as <strong>{role}</strong>
+            {placeLabel ? <> for <strong>{placeLabel}</strong></> : ''}.
+          </li>
+        </ol>
         {inviteUrl && (
           <div className="settings-invite-link-box">
             <label className="form-label" htmlFor="invite-link-copy">Registration link</label>
@@ -32,7 +50,6 @@ function InviteSuccessPanel({ inviteUrl, message, onDone }) {
                 {copied ? 'Copied!' : 'Copy'}
               </button>
             </div>
-            <p className="form-hint">Send this link so they can set their password and join.</p>
           </div>
         )}
       </div>
@@ -85,14 +102,21 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
 
   if (!open) return null;
 
-  const handleClose = () => {
+  const resetForm = () => {
     setError('');
     setSuccess(null);
     setIdentifier('');
     setRole(roles[0] || 'Store Clerk');
     setAssignedStoreId('');
     setAssignedWarehouseIds([]);
-    onClose();
+    setLoading(false);
+  };
+
+  const handleClose = () => {
+    const result = success;
+    resetForm();
+    if (result) onInvited(result);
+    else onClose();
   };
 
   const toggleWarehouse = (id) => {
@@ -120,6 +144,10 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
       setError('Select at least one warehouse for this role');
       return;
     }
+    const store = stores.find((s) => s.storeId === (lockedStoreId || assignedStoreId));
+    const placeLabel = isStoreScopedRole(role)
+      ? [store?.name, store?.city].filter(Boolean).join(' — ')
+      : '';
     setLoading(true);
     try {
       const res = await staffApi.invite({
@@ -128,22 +156,25 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
         assignedStoreId: isStoreScopedRole(role) ? (lockedStoreId || assignedStoreId) : '',
         assignedWarehouseIds: isWarehouseScopedRole(role) ? assignedWarehouseIds : []
       });
-      const payload = res.data;
-      if (payload.emailSent) {
-        onInvited(payload);
-        handleClose();
-      } else {
-        setSuccess(payload);
-      }
+      setSuccess({
+        ...res.data,
+        identifier: identifier.trim(),
+        role,
+        placeLabel
+      });
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to send invitation');
+      const timedOut = err.code === 'ECONNABORTED';
+      setError(
+        timedOut
+          ? 'The server took too long to confirm. Refresh Users & Staff. If this person is already listed as pending, the invitation was saved.'
+          : err.response?.data?.message || 'Failed to send invitation'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handleDone = () => {
-    if (success) onInvited(success);
     handleClose();
   };
 
@@ -157,7 +188,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
             </div>
             <div className="inv-modal-sub">
               {success
-                ? 'Share the link with your new team member'
+                ? 'What the invited person does next'
                 : 'They will receive a link to set their password and join your business'}
             </div>
           </div>
@@ -167,7 +198,14 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
         </div>
 
         {success ? (
-          <InviteSuccessPanel inviteUrl={success.inviteUrl} message={success.message} onDone={handleDone} />
+          <InviteSuccessPanel
+            inviteUrl={success.inviteUrl}
+            emailSent={Boolean(success.emailSent)}
+            identifier={success.identifier}
+            role={success.role}
+            placeLabel={success.placeLabel}
+            onDone={handleDone}
+          />
         ) : (
           <form onSubmit={handleSubmit}>
             <div className="inv-modal-body">
