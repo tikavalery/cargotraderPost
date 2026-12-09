@@ -31,8 +31,8 @@ export default function ShipmentDocumentsPanel({
   showUploadButton = false
 }) {
   const t = useT();
-  const { canManageShipments } = usePermissions();
-  const canEdit = canManageShipments && !readOnly;
+  const { canManageShipments, canPrepareShipments } = usePermissions();
+  const canEdit = (canManageShipments || canPrepareShipments) && !readOnly;
   const { search: globalSearch } = useSyncedSearch();
   const { shipments: listedShipments } = useShipments({ mode: '', limit: 100 });
   const allShipments = useMemo(() => {

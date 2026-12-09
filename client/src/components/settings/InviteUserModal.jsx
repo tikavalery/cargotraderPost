@@ -3,7 +3,7 @@ import { staffApi } from '../../services/staffApi';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
+import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function InviteSuccessPanel({ inviteUrl, message, onDone }) {
   const [copied, setCopied] = useState(false);
@@ -200,7 +200,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
                 </select>
                 <p className="form-hint">
                   <i className="fas fa-info-circle" />
-                  Roles control what each user can access across inventory, sales, finance, and warehouses.
+                  {shippingRoleHint(role) || 'Roles control what each user can access across inventory, sales, shipping, finance, and warehouses.'}
                 </p>
               </div>
               {isStoreScopedRole(role) && (

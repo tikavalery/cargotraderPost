@@ -32,6 +32,8 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     storeHome,
     role,
     isWarehouseWorker,
+    shippingHome,
+    canViewInventory,
     canManageWarehouses,
     canViewWarehouseReports
   } = usePermissions();
@@ -115,7 +117,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         </div>
       </Link>
 
-      {plan && !isStoreScoped && !isWarehouseWorker && (
+      {plan && !isStoreScoped && !isWarehouseWorker && !shippingHome && (
         <Link to="/pricing" className="sidebar-plan-pill" title={t('{plan} plan', { plan: planName })}>
           <i className="fas fa-crown" />
           <span>{t('{plan} plan', { plan: planName })}</span>
@@ -130,7 +132,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         }}
       >
         <div className="nav-section-label"><i className="fas fa-th-large" /> <span>{t('Main')}</span></div>
-        {!isStoreScoped && !isWarehouseWorker && (
+        {!isStoreScoped && !isWarehouseWorker && !shippingHome && (
           <NavLink
             to="/dashboard"
             className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
@@ -141,6 +143,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             <span className="nav-label">{t('Dashboard')}</span>
           </NavLink>
         )}
+        {canViewInventory && (
         <NavLink
           to="/inventory/items"
           className={() => `nav-item${inventoryActive ? ' active' : ''}`}
@@ -170,6 +173,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
               {t('Inbound / Outbound Log')}
             </NavLink>
           </div>
+        )}
         )}
 
         <div className="nav-section-label"><i className="fas fa-shopping-bag" /> <span>{t('Commerce')}</span></div>

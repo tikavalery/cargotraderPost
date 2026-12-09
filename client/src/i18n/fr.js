@@ -850,6 +850,8 @@ const fr = {
   'Warehouse Supervisor': 'Superviseur d’entrepôt',
   'Warehouse Manager': 'Responsable d’entrepôt',
   'Inventory Controller': 'Contrôleur de stock',
+  'Shipping Clerk': 'Commis d’expédition',
+  'Shipping Coordinator': 'Coordinateur d’expédition',
   Accountant: 'Comptable',
 
   // Legal

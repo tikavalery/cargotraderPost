@@ -47,6 +47,7 @@ export const PERMISSIONS = {
     'Warehouse Supervisor',
     'Warehouse Manager',
     'Inventory Controller',
+    'Shipping Clerk',
     'Admin',
     'Viewer'
   ],
@@ -60,9 +61,13 @@ export const PERMISSIONS = {
     'Picker',
     'Warehouse Supervisor',
     'Warehouse Manager',
+    'Shipping Clerk',
+    'Shipping Coordinator',
     'Admin',
     'Viewer'
   ],
+  prepareShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Admin'],
+  operateShipments: ['Business Owner', 'Manager', 'Shipping Coordinator', 'Admin'],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],
   viewStores: [
     'Business Owner',
@@ -101,6 +106,8 @@ export const PICKER_ROLE = 'Picker';
 export const WAREHOUSE_SUPERVISOR_ROLE = 'Warehouse Supervisor';
 export const WAREHOUSE_MANAGER_ROLE = 'Warehouse Manager';
 export const INVENTORY_CONTROLLER_ROLE = 'Inventory Controller';
+export const SHIPPING_CLERK_ROLE = 'Shipping Clerk';
+export const SHIPPING_COORDINATOR_ROLE = 'Shipping Coordinator';
 export const WAREHOUSE_SCOPED_ROLES = [
   WAREHOUSE_WORKER_ROLE,
   RECEIVING_CLERK_ROLE,
@@ -154,6 +161,21 @@ export function isWarehouseWorker(role) {
   return isWarehouseScopedRole(role);
 }
 
+export function shippingRoleHome(role) {
+  if (role === SHIPPING_CLERK_ROLE || role === SHIPPING_COORDINATOR_ROLE) return '/shipping';
+  return '';
+}
+
+export function shippingRoleHint(role) {
+  if (role === SHIPPING_CLERK_ROLE) {
+    return 'Shipping clerks create shipments, add items, upload documents, and update route, carrier, and tracking details.';
+  }
+  if (role === SHIPPING_COORDINATOR_ROLE) {
+    return 'Shipping coordinators track active shipments, update status, handle delays, and work with carriers.';
+  }
+  return '';
+}
+
 export function warehouseRoleHome(role) {
   if (role === WAREHOUSE_SUPERVISOR_ROLE) return '/warehouses/quick-stats';
   if (role === INVENTORY_CONTROLLER_ROLE || role === WAREHOUSE_WORKER_ROLE) return '/inventory/items';
@@ -164,6 +186,7 @@ export function warehouseRoleHome(role) {
 export function warehouseTransferDestinations(role) {
   if (role === PICKER_ROLE) return ['store', 'shipment'];
   if (role === INVENTORY_CONTROLLER_ROLE) return ['warehouse'];
+  if (role === SHIPPING_CLERK_ROLE) return ['shipment'];
   if (role === RECEIVING_CLERK_ROLE) return ['warehouse'];
   return ['warehouse', 'store', 'shipment'];
 }

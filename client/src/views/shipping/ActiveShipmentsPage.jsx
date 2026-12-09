@@ -28,7 +28,18 @@ import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentEx
 export default function ActiveShipmentsPage() {
   const t = useT();
   const { user } = useAuth();
-  const { canManageShipments, canManageInventory, canReceiveWarehouse, canViewCost, isOperationsReadOnly } = usePermissions();
+  const {
+    canManageShipments,
+    canPrepareShipments,
+    canOperateShipments,
+    canManageInventory,
+    canReceiveWarehouse,
+    canViewCost,
+    isOperationsReadOnly
+  } = usePermissions();
+  const canPrepare = canPrepareShipments || canManageShipments;
+  const canOperate = canOperateShipments || canManageShipments;
+  const canEditShipment = canPrepare || canOperate;
   const { showToast } = useToast();
   const { search } = useSyncedSearch();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -219,8 +230,8 @@ export default function ActiveShipmentsPage() {
     const next = new URLSearchParams(searchParams);
     next.delete('new');
     setSearchParams(next, { replace: true });
-    if (canManageShipments) handleNewShipment();
-  }, [searchParams, canManageShipments, atShipmentLimit]);
+    if (canPrepare) handleNewShipment();
+  }, [searchParams, canPrepare, atShipmentLimit]);
 
   const handleEdit = async (s) => {
     setDetail(null);
@@ -446,7 +457,7 @@ export default function ActiveShipmentsPage() {
 
   const handleMarkArrivedSelected = async () => {
     const rows = selection.selectedRows;
-    if (!rows.length || !canManageShipments) return;
+    if (!rows.length || !canOperate) return;
     const pending = rows.filter(
       (s) => s.status !== 'Arrived' && !shipmentIsCompleted(s)
     );
@@ -520,7 +531,7 @@ export default function ActiveShipmentsPage() {
             <i className="fas fa-eye" /> View
           </button>
         )}
-        {canManageShipments && (
+        {canOperate && (
           <button
             type="button"
             className="btn-bulk-inline"
@@ -562,7 +573,7 @@ export default function ActiveShipmentsPage() {
           { label: 'Shipping', to: '/shipping' },
           { label: 'Shipments', current: true }
         ]}
-        navbarRight={<ShippingNavbarExtras showNewShipment={canManageShipments} onNewShipment={handleNewShipment} />}
+        navbarRight={<ShippingNavbarExtras showNewShipment={canPrepare} onNewShipment={handleNewShipment} />}
       >
         <div className="content ship-page ship-list-page ship-active-page">
           <div className="page-header">
@@ -573,7 +584,7 @@ export default function ActiveShipmentsPage() {
               </p>
             </div>
             <div className="page-header-right">
-              {canManageShipments && (
+              {canPrepare && (
                 <button
                   type="button"
                   className="btn-new-shipment ship-mobile-new-shipment"
@@ -611,7 +622,7 @@ export default function ActiveShipmentsPage() {
           <AccountantReadOnlyNotice module="shipping" />
 
           <TrackingConnectBar
-            canManage={canManageShipments}
+            canManage={canOperate}
             busy={demoRunning}
             onCheck={handleRunTrackingDemo}
           />
@@ -665,10 +676,10 @@ export default function ActiveShipmentsPage() {
             loading={loading}
             emptyMessage={filtersActive ? 'No shipments match these filters' : 'No shipments found'}
             onView={setDetail}
-            onEdit={canManageShipments ? handleEdit : undefined}
+            onEdit={canEditShipment ? handleEdit : undefined}
             onDelete={canManageShipments ? handleDelete : undefined}
-            onStart={canManageShipments ? handleStart : undefined}
-            onCancel={canManageShipments ? handleCancelShipment : undefined}
+            onStart={canOperate ? handleStart : undefined}
+            onCancel={canOperate ? handleCancelShipment : undefined}
             onRefreshLocation={handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
             selectable
@@ -696,11 +707,11 @@ export default function ActiveShipmentsPage() {
             refetch();
           }}
           readOnly={!canManageInventory || isOperationsReadOnly}
-          canMoveStock={canManageInventory || canReceiveWarehouse}
+          canMoveStock={canManageInventory || canReceiveWarehouse || canPrepareShipments}
           completed={shipmentIsCompleted(detail)}
           canViewCost={canViewCost}
           showToast={showToast}
-          onMarkArrived={canManageShipments ? handleMarkArrived : undefined}
+          onMarkArrived={canOperate ? handleMarkArrived : undefined}
         />
       </AppShell>
 
@@ -713,7 +724,7 @@ export default function ActiveShipmentsPage() {
         onClose={closeDecision}
         onConfirm={confirmDecision}
       />
-      {canManageShipments && (
+      {canPrepare && (
         <NewShipmentModal
           open={newOpen}
           onClose={() => setNewOpen(false)}
@@ -722,7 +733,7 @@ export default function ActiveShipmentsPage() {
         />
       )}
       <NewShipmentModal
-        open={Boolean(editShipment) && canManageShipments}
+        open={Boolean(editShipment) && canEditShipment}
         shipment={editShipment}
         onClose={() => setEditShipment(null)}
         onUpdated={handleUpdated}

@@ -8,7 +8,7 @@ import RememberMeRow from './RememberMeRow';
 import SocialAuthButtons from './SocialAuthButtons';
 import TwoFactorNotice from './TwoFactorNotice';
 import { useT } from '../../i18n/LanguageContext';
-import { storeRoleHome, warehouseRoleHome } from '../../utils/permissions';
+import { shippingRoleHome, storeRoleHome, warehouseRoleHome } from '../../utils/permissions';
 
 function validate(identifier, password, t) {
   if (!identifier.trim()) return t('Please enter your email or phone number');
@@ -46,7 +46,7 @@ export default function LoginForm() {
     try {
       const data = await login({ identifier: identifier.trim(), password, rememberMe });
       const role = data?.user?.role;
-      navigate(storeRoleHome(role) || warehouseRoleHome(role) || '/dashboard', { replace: true });
+      navigate(storeRoleHome(role) || warehouseRoleHome(role) || shippingRoleHome(role) || '/dashboard', { replace: true });
     } catch (err) {
       setError(getLoginError(err, t));
     } finally {
@@ -124,7 +124,7 @@ export default function LoginForm() {
         mode="login"
         onSuccess={(data) => {
           const role = data?.user?.role;
-          navigate(storeRoleHome(role) || warehouseRoleHome(role) || '/dashboard', { replace: true });
+          navigate(storeRoleHome(role) || warehouseRoleHome(role) || shippingRoleHome(role) || '/dashboard', { replace: true });
         }}
         onError={setError}
       />

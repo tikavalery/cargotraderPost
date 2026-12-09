@@ -31,6 +31,8 @@ function RoleBadge({ role }) {
     'Warehouse Supervisor': '#C2410C',
     'Warehouse Manager': '#1E3A5F',
     'Inventory Controller': '#0F766E',
+    'Shipping Clerk': '#0369A1',
+    'Shipping Coordinator': '#1D4ED8',
     Accountant: '#8E44AD',
     Admin: '#E74C3C',
     Manager: '#3498DB'

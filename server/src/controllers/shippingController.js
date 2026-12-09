@@ -1,6 +1,7 @@
 import Shipment from '../models/Shipment.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
+import { PERMISSIONS } from '../constants/roles.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
 import {
   buildStatsFromCounts,
@@ -325,12 +326,20 @@ export const updateShipment = asyncHandler(async (req, res) => {
     trackingNumber: doc.trackingNumber,
     eta: doc.eta
   };
+  const canOperate = (PERMISSIONS.operateShipments || []).includes(req.businessRole)
+    || (PERMISSIONS.manageShipments || []).includes(req.businessRole);
+  const canManageCosts = (PERMISSIONS.manageShipments || []).includes(req.businessRole);
+  if (req.body.status && req.body.status !== prevStatus && !canOperate) {
+    throw new ApiError(403, 'You cannot change shipment status');
+  }
   const fields = [
     'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
     'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
-    'goodsCost', 'shippingCost', 'dutiesCost', 'landedCostUsd', 'warehouseId', 'warehouseName',
-    'baleCount', 'individualCount', 'mode'
+    'warehouseId', 'warehouseName', 'baleCount', 'individualCount'
   ];
+  if (canManageCosts) {
+    fields.push('goodsCost', 'shippingCost', 'dutiesCost', 'landedCostUsd', 'mode');
+  }
   fields.forEach((f) => {
     if (req.body[f] != null) doc[f] = req.body[f];
   });
@@ -348,8 +357,8 @@ export const updateShipment = asyncHandler(async (req, res) => {
     doc.trackingNumber = req.body.trackingNumber ?? req.body.container;
   }
 
-  const goodsUsd = req.body.goodsCostUsd ?? req.body.goodsValue;
-  const freightUsd = req.body.freightCostUsd ?? req.body.freight;
+  const goodsUsd = canManageCosts ? (req.body.goodsCostUsd ?? req.body.goodsValue) : null;
+  const freightUsd = canManageCosts ? (req.body.freightCostUsd ?? req.body.freight) : null;
   if (goodsUsd != null || freightUsd != null) {
     const goods = Number(goodsUsd ?? doc.goodsCost / 600 ?? 0);
     const freight = Number(freightUsd ?? doc.shippingCost / 600 ?? 0);
@@ -374,7 +383,7 @@ export const updateShipment = asyncHandler(async (req, res) => {
     doc.dutiesCost = Math.round(calc.dutyAmt * 600);
   }
 
-  if (req.body.status) {
+  if (req.body.status && canOperate) {
     const prevStatus = doc.status;
     if (req.body.status === 'Cancelled' && prevStatus !== 'Cancelled') {
       throw new ApiError(400, 'Cancel the shipment from the list so a reason is saved.');
@@ -406,7 +415,7 @@ export const updateShipment = asyncHandler(async (req, res) => {
         by: req.userDoc._id
       });
     }
-  } else if (req.body.mode) {
+  } else if (req.body.mode && canManageCosts) {
     doc.mode = req.body.mode;
   }
 

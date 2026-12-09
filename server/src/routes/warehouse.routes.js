@@ -18,7 +18,7 @@ router.get('/:warehouseId/logs', viewAuth, ctrl.getLogs);
 
 router.post(
   '/transfer',
-  authorizeAnyPermission('manageInventory', 'manageSales', 'manageStoreStock', 'receiveWarehouse', 'pickWarehouse'),
+  authorizeAnyPermission('manageInventory', 'manageSales', 'manageStoreStock', 'receiveWarehouse', 'pickWarehouse', 'prepareShipments'),
   ctrl.transferStock
 );
 router.post('/', authorizePermission('manageWarehouses'), enforceWarehouseLimit, ctrl.createWarehouse);

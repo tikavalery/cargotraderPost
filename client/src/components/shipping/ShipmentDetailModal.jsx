@@ -11,6 +11,7 @@ import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
 import { categoryLabel } from '../../constants/categories';
 import { useT } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import ItemPhotoCell from '../inventory/ItemPhotoCell';
 import ViewItemModal from '../inventory/modals/ViewItemModal';
 import Td from '../common/Td';
@@ -37,6 +38,7 @@ export default function ShipmentDetailModal({
   showToast
 }) {
   const t = useT();
+  const { canPrepareShipments } = usePermissions();
   const allowMove = canMoveStock ?? !readOnly;
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
@@ -472,7 +474,7 @@ export default function ShipmentDetailModal({
               lockShipment
               shipment={displayShipment}
               embedded
-              readOnly={readOnly}
+              readOnly={(readOnly && !canPrepareShipments) || completed}
               showToast={showToast}
               showUploadButton
             />

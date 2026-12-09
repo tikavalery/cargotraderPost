@@ -34,9 +34,9 @@ const BREADCRUMBS = [
 export default function WarehousesPage() {
   const t = useT();
   const { user } = useAuth();
-  const { canManageWarehouses, canManageInventory, canPickWarehouse, canViewStores, role } = usePermissions();
+  const { canManageWarehouses, canManageInventory, canPickWarehouse, canPrepareShipments, canViewStores, role } = usePermissions();
   const canEditStock = canManageInventory;
-  const canTransferStock = canManageInventory || canPickWarehouse;
+  const canTransferStock = canManageInventory || canPickWarehouse || canPrepareShipments;
   const warehouseCtx = useWarehouseWorker();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -12,6 +12,8 @@ export const ROLES = {
   STOCK_CLERK: 'Stock Clerk',
   STORE_SUPERVISOR: 'Store Supervisor',
   STORE_MANAGER: 'Store Manager',
+  SHIPPING_CLERK: 'Shipping Clerk',
+  SHIPPING_COORDINATOR: 'Shipping Coordinator',
   ACCOUNTANT: 'Accountant',
   INDIVIDUAL_SELLER: 'Individual Seller',
   ADMIN: 'Admin',
@@ -34,6 +36,8 @@ export const INVITABLE_ROLES = [
   ROLES.WAREHOUSE_SUPERVISOR,
   ROLES.WAREHOUSE_MANAGER,
   ROLES.INVENTORY_CONTROLLER,
+  ROLES.SHIPPING_CLERK,
+  ROLES.SHIPPING_COORDINATOR,
   ROLES.ACCOUNTANT,
   ROLES.MANAGER
 ];
@@ -148,6 +152,7 @@ export const PERMISSIONS = {
     ROLES.WAREHOUSE_SUPERVISOR,
     ROLES.WAREHOUSE_MANAGER,
     ROLES.INVENTORY_CONTROLLER,
+    ROLES.SHIPPING_CLERK,
     ROLES.ADMIN,
     ROLES.VIEWER
   ],
@@ -166,9 +171,13 @@ export const PERMISSIONS = {
     ROLES.PICKER,
     ROLES.WAREHOUSE_SUPERVISOR,
     ROLES.WAREHOUSE_MANAGER,
+    ROLES.SHIPPING_CLERK,
+    ROLES.SHIPPING_COORDINATOR,
     ROLES.ADMIN,
     ROLES.VIEWER
   ],
+  prepareShipments: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.SHIPPING_CLERK, ROLES.ADMIN],
+  operateShipments: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.SHIPPING_COORDINATOR, ROLES.ADMIN],
   manageShipments: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.ADMIN],
 
   viewStores: [
@@ -213,5 +222,6 @@ export function warehouseTransferMode(role) {
   if (role === ROLES.PICKER) return 'pick';
   if (role === ROLES.INVENTORY_CONTROLLER) return 'adjust';
   if (role === ROLES.WAREHOUSE_SUPERVISOR) return 'none';
+  if (role === ROLES.SHIPPING_CLERK) return 'load';
   return 'full';
 }

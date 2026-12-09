@@ -449,6 +449,13 @@ export const transferStock = asyncHandler(async (req, res) => {
       throw new ApiError(403, 'You can only move stock between warehouses');
     }
   }
+  if (warehouseMove === 'load') {
+    const ontoShipment = sourceType === 'warehouse' && destinationType === 'shipment';
+    const backToWarehouse = sourceType === 'shipment' && destinationType === 'warehouse';
+    if (!ontoShipment && !backToWarehouse) {
+      throw new ApiError(403, 'You can only add items to a shipment or return them to a warehouse');
+    }
+  }
 
   if (isStoreScopedRole(req.businessRole)) {
     if (sourceType === 'store') assertClerkStoreAccess(req, fromStoreId);

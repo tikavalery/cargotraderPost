@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
+import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function warehouseKey(wh) {
   return String(wh._id || wh.id || '');
@@ -120,6 +120,7 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>
+              {shippingRoleHint(form.role) && <p className="form-hint">{shippingRoleHint(form.role)}</p>}
             </div>
             {isStoreScopedRole(form.role) && (
               <div className="form-group">
