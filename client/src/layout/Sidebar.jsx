@@ -392,6 +392,9 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <NavLink to="/shipping/documents" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-folder-open" /> {t('Documents')}
                 </NavLink>
+                <NavLink to="/shipping/activity-log" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                  <i className="fas fa-history" /> {t('Activity Log')}
+                </NavLink>
               </div>
             )}
           </>

@@ -163,7 +163,7 @@ export async function getShipmentTracking(businessId, shipmentId) {
 export async function refreshShipmentTracking(
   businessId,
   shipmentId,
-  { advanceMock = false } = {}
+  { advanceMock = false, userName = 'System' } = {}
 ) {
   const shipment = await findShipment(businessId, shipmentId);
   if (!shipment) {
@@ -183,6 +183,11 @@ export async function refreshShipmentTracking(
       events: await listEvents(businessId, shipment.shipmentId)
     };
   }
+
+  const beforeStatus = shipment.status;
+  const beforeCity = shipment.currentCity || '';
+  const beforeCountry = shipment.currentCountry || '';
+  const beforeDesc = String(shipment.tracking?.lastDescription || '');
 
   const trackingNumber = String(shipment.trackingNumber || shipment.container || '').trim();
   if (!trackingNumber) {
@@ -330,6 +335,39 @@ export async function refreshShipmentTracking(
   }
 
   await saveShipment(shipment);
+
+  const city = shipment.currentCity || '';
+  const country = shipment.currentCountry || '';
+  const note = String(shipment.tracking?.lastDescription || '');
+  const statusChanged = shipment.status !== beforeStatus;
+  const placeChanged = city !== beforeCity || country !== beforeCountry || note !== beforeDesc;
+  if (statusChanged || placeChanged) {
+    const { logShipmentStatusChange, logShippingActivity, shipmentRoute } = await import('../../utils/shippingActivityLog.js');
+    if (statusChanged) {
+      await logShipmentStatusChange({
+        businessId,
+        shipment,
+        prevStatus: beforeStatus,
+        userName
+      });
+    }
+    if (placeChanged) {
+      const place = [city, country].filter(Boolean).join(', ');
+      await logShippingActivity({
+        businessId,
+        shipmentId: shipment.shipmentId,
+        action: 'tracking',
+        desc: place
+          ? `Tracking updated for ${shipment.shipmentId}: ${place}`
+          : `Tracking updated for ${shipment.shipmentId}`,
+        details: statusChanged ? `${beforeStatus} → ${shipment.status}` : (note || ''),
+        route: shipmentRoute(shipment),
+        status: shipment.status,
+        userName,
+        eventKey: `track:${shipment._id}:${shipment.status}:${city}:${country}:${note.slice(0, 80)}`
+      });
+    }
+  }
 
   if (newEvents.length && shipment.status !== previousStatus) {
     const last = newEvents[newEvents.length - 1];

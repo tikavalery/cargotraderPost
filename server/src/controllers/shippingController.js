@@ -28,6 +28,14 @@ import {
   reverseShipmentStock
 } from '../utils/shipmentReversal.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import {
+  backfillShippingActivity,
+  logShipmentStatusChange,
+  logShippingActivity,
+  queryShippingActivity,
+  shipmentRoute,
+  shippingActor
+} from '../utils/shippingActivityLog.js';
 import { normalizeCategory } from '../constants/categories.js';
 import {
   getShipmentTracking,
@@ -267,6 +275,18 @@ export const createShipment = asyncHandler(async (req, res) => {
   }
 
   doc.items = await syncShipmentItemCount(req.businessId, doc._id);
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: doc.shipmentId,
+    action: 'created',
+    desc: `Created shipment ${doc.shipmentId}${isDraft ? ' as Draft' : ''}`,
+    details: doc.status || '',
+    route: shipmentRoute(doc),
+    status: doc.status,
+    userName: shippingActor(req),
+    occurredAt: doc.createdAt,
+    eventKey: `created:${doc._id}`
+  });
   invalidateFinanceSync(req.businessId);
   if (!isDraft) maybeRegisterTracking(req.businessId, doc);
   res.status(201).json({ ok: true, data: formatShipmentRow(doc) });
@@ -274,6 +294,7 @@ export const createShipment = asyncHandler(async (req, res) => {
 
 export const updateShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  const prevStatus = doc.status;
   const fields = [
     'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
     'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
@@ -361,6 +382,12 @@ export const updateShipment = asyncHandler(async (req, res) => {
 
   await doc.save();
   doc.items = await syncShipmentItemCount(req.businessId, doc._id);
+  await logShipmentStatusChange({
+    businessId: req.businessId,
+    shipment: doc,
+    prevStatus,
+    userName: shippingActor(req)
+  });
   invalidateFinanceSync(req.businessId);
   if (doc.status !== 'Draft' && doc.status !== 'Cancelled') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
@@ -369,6 +396,17 @@ export const updateShipment = asyncHandler(async (req, res) => {
 export const deleteShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const userName = req.userDoc?.name || req.userDoc?.email || 'System';
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: doc.shipmentId,
+    action: 'deleted',
+    desc: `Deleted shipment ${doc.shipmentId}. Goods were returned to their origin.`,
+    details: 'Shipment expenses were removed.',
+    route: shipmentRoute(doc),
+    status: doc.status,
+    userName,
+    eventKey: `deleted:${doc._id}`
+  });
   await reverseShipmentStock(req.businessId, doc, { userName });
   await removeShipmentFinancials(req.businessId, doc);
   await eraseShipmentRecord(req.businessId, doc);
@@ -381,6 +419,7 @@ export const deleteShipment = asyncHandler(async (req, res) => {
 
 export const updateStatus = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  const prevStatus = doc.status;
   const { status, note } = req.body;
   if (status) {
     const prevStatus = doc.status;
@@ -429,6 +468,12 @@ export const updateStatus = asyncHandler(async (req, res) => {
   }
   await doc.save();
   doc.items = await syncShipmentItemCount(req.businessId, doc._id);
+  await logShipmentStatusChange({
+    businessId: req.businessId,
+    shipment: doc,
+    prevStatus,
+    userName: shippingActor(req)
+  });
   invalidateFinanceSync(req.businessId);
   if (doc.status === 'In Transit') maybeRegisterTracking(req.businessId, doc);
   res.json({ ok: true, data: formatShipmentRow(doc) });
@@ -436,6 +481,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
 
 export const completeShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  const prevStatus = doc.status;
   doc.mode = 'completed';
   doc.status = req.body.status || 'Delivered';
   doc.statusBadge = statusBadgeForStatus(doc.status);
@@ -443,8 +489,27 @@ export const completeShipment = asyncHandler(async (req, res) => {
   if (req.body.warehouseName) doc.warehouseName = req.body.warehouseName;
   doc.statusHistory.push({ status: doc.status, note: 'Completed / offloaded', by: req.userDoc._id });
   await doc.save();
-  await offloadShipmentItems(req.businessId, doc);
+  const removed = await offloadShipmentItems(req.businessId, doc);
   doc.items = await syncShipmentItemCount(req.businessId, doc._id);
+  await logShipmentStatusChange({
+    businessId: req.businessId,
+    shipment: doc,
+    prevStatus,
+    userName: shippingActor(req)
+  });
+  if (removed) {
+    await logShippingActivity({
+      businessId: req.businessId,
+      shipmentId: doc.shipmentId,
+      action: 'items',
+      desc: `Removed ${removed} product${removed === 1 ? '' : 's'} from ${doc.shipmentId}`,
+      details: doc.warehouseName ? `Sent to ${doc.warehouseName}` : 'Sent to the offload warehouse',
+      route: shipmentRoute(doc),
+      status: doc.status,
+      userName: shippingActor(req),
+      eventKey: `offload:${doc._id}:${Date.now()}`
+    });
+  }
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, data: formatShipmentRow(doc) });
 });
@@ -556,6 +621,19 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
 
   await doc.save();
   doc.items = await syncShipmentItemCount(req.businessId, doc._id);
+  const freight = Math.round(Number(worksheet.rates?.freightTotalXaf ?? t.freightCostXaf) || 0);
+  const grand = Math.round(Number(t.grandTotalXaf) || 0);
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: doc.shipmentId,
+    action: 'landed_cost',
+    desc: `Updated landed cost for ${doc.shipmentId}`,
+    details: 'Freight and landed cost saved',
+    route: shipmentRoute(doc),
+    status: doc.status,
+    userName: shippingActor(req),
+    eventKey: `landed:${doc._id}:${grand}:${freight}`
+  });
   invalidateFinanceSync(req.businessId);
 
   res.json({
@@ -692,6 +770,18 @@ export const createDocument = asyncHandler(async (req, res) => {
     status: req.body.status || 'pending',
     notes: req.body.notes || ''
   });
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: shipment.shipmentId,
+    action: 'documents',
+    desc: `Uploaded ${doc.name} on ${shipment.shipmentId}`,
+    details: doc.type ? `Type ${doc.type}` : '',
+    route: doc.route || shipmentRoute(shipment),
+    status: shipment.status,
+    userName: shippingActor(req),
+    occurredAt: doc.createdAt,
+    eventKey: `doc-add:${doc.docId || doc._id}`
+  });
   res.status(201).json({ ok: true, data: formatDocumentRow(doc) });
 });
 
@@ -752,6 +842,7 @@ export const updateDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  const before = { name: doc.name, type: doc.type, status: doc.status, shipmentId: doc.shipmentId };
 
   const fields = ['shipmentId', 'name', 'type', 'fileName', 'fileSize', 'fileUrl', 'route', 'status', 'notes'];
   fields.forEach((f) => {
@@ -764,6 +855,24 @@ export const updateDocument = asyncHandler(async (req, res) => {
     if (resolved.fileSize) doc.fileSize = resolved.fileSize;
   }
   await doc.save();
+  const changes = [];
+  if (before.name !== doc.name) changes.push(`Name ${before.name || '—'} → ${doc.name || '—'}`);
+  if (before.type !== doc.type) changes.push(`Type ${before.type || '—'} → ${doc.type || '—'}`);
+  if (before.status !== doc.status) changes.push(`Status ${before.status || '—'} → ${doc.status || '—'}`);
+  if (before.shipmentId !== doc.shipmentId) changes.push(`Shipment ${before.shipmentId || '—'} → ${doc.shipmentId || '—'}`);
+  if (changes.length) {
+    await logShippingActivity({
+      businessId: req.businessId,
+      shipmentId: doc.shipmentId,
+      action: 'documents',
+      desc: `Updated document ${doc.name || doc.docId} on ${doc.shipmentId || 'a shipment'}`,
+      details: changes.join('; '),
+      route: doc.route || '',
+      status: '',
+      userName: shippingActor(req),
+      eventKey: `doc-upd:${doc.docId || doc._id}:${doc.updatedAt ? new Date(doc.updatedAt).toISOString() : Date.now()}`
+    });
+  }
   res.json({ ok: true, data: formatDocumentRow(doc) });
 });
 
@@ -773,7 +882,24 @@ export const deleteDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: doc.shipmentId,
+    action: 'documents',
+    desc: `Deleted document ${doc.name || doc.docId} from ${doc.shipmentId || 'a shipment'}`,
+    details: doc.type ? `Type ${doc.type}` : '',
+    route: doc.route || '',
+    status: '',
+    userName: shippingActor(req),
+    eventKey: `doc-del:${doc.docId || doc._id}`
+  });
   res.json({ ok: true, message: 'Deleted' });
+});
+
+export const listShippingActivity = asyncHandler(async (req, res) => {
+  await backfillShippingActivity(req.businessId);
+  const result = await queryShippingActivity(req.businessId, req.query);
+  res.json({ ok: true, ...result });
 });
 
 export const nextId = asyncHandler(async (req, res) => {
@@ -806,7 +932,8 @@ export const refreshTracking = asyncHandler(async (req, res) => {
   const tn = String(doc.trackingNumber || doc.container || '').trim();
   if (!tn) throw new ApiError(400, 'Add a tracking number before refreshing carrier status');
   const data = await refreshShipmentTracking(req.businessId, doc.shipmentId, {
-    advanceMock: req.body?.advanceMock !== false
+    advanceMock: req.body?.advanceMock !== false,
+    userName: shippingActor(req)
   });
   const fresh = await findShipment(req.businessId, doc.shipmentId);
   await applyLiveItemCounts(req.businessId, [fresh]);

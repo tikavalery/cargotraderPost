@@ -64,6 +64,7 @@ model Business {
   suppliers          Supplier[]
   shipments          Shipment[]
   shipmentDocuments  ShipmentDocument[]
+  shippingActivities ShippingActivity[]
   trackingEvents     TrackingEvent[]
   stores             Store[]
   storeLogs          StoreLog[]
@@ -438,6 +439,28 @@ model Shipment {
   @@index([status])
   @@index([mode])
   @@map("shipments")
+}
+
+model ShippingActivity {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  shipmentId String   @default("")
+  action     String
+  desc       String
+  details    String   @default("")
+  route      String   @default("")
+  status     String   @default("")
+  userName   String   @default("System")
+  eventKey   String
+  occurredAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@unique([businessId, eventKey])
+  @@index([businessId, occurredAt])
+  @@index([businessId, shipmentId])
+  @@index([businessId, action])
+  @@map("shipping_activities")
 }
 
 model ShipmentDocument {

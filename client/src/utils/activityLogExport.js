@@ -164,3 +164,54 @@ export function printActivityLogReport({
      <p class="sub no-print">${escapeHtml(tr('Use your browser’s print dialog → Save as PDF.'))}</p>`
   );
 }
+
+/** Print the filtered shipping activity log. */
+export function printShippingActivityReport({
+  rows = [],
+  summary = {},
+  businessName = 'CargoTrader',
+  filters = '',
+  sortLabel = '',
+  actionLabel = (action) => action
+} = {}) {
+  if (!rows.length) return false;
+  const heading = tr('Shipping Activity Log');
+  const generated = tr('Generated {when} · CargoTrader', {
+    when: new Date().toLocaleString(reportLocale())
+  });
+  const head = [tr('Date'), tr('Activity'), tr('Description'), tr('Shipment'), tr('Route'), tr('User'), tr('Details')]
+    .map((h) => `<th>${escapeHtml(h)}</th>`)
+    .join('');
+  const body = rows
+    .map((row) => {
+      const when = [row.date, row.time].filter(Boolean).join(' · ');
+      return `<tr>
+        <td>${escapeHtml(when || '—')}</td>
+        <td>${escapeHtml(actionLabel(row.action))}</td>
+        <td>${escapeHtml(row.desc || '')}</td>
+        <td>${escapeHtml(row.shipmentId || '—')}</td>
+        <td>${escapeHtml(row.route || '—')}</td>
+        <td>${escapeHtml(row.user || '—')}</td>
+        <td>${escapeHtml(row.details || row.status || '—')}</td>
+      </tr>`;
+    })
+    .join('');
+  return openPrintWindow(
+    heading,
+    `<h1>${escapeHtml(heading)}</h1>
+     <p class="sub">${escapeHtml(businessName)} · ${escapeHtml(generated)}</p>
+     <p class="filters">${escapeHtml(tr('Filters'))}: ${escapeHtml(filters || tr('All activities'))} · ${escapeHtml(tr('Sort by'))}: ${escapeHtml(sortLabel || tr('Newest first'))}</p>
+     <div class="kpi">
+       <div><strong>${Number(summary.total) || rows.length}</strong><span>${escapeHtml(tr('Total Activities'))}</span></div>
+       <div class="in"><strong>${Number(summary.created) || 0}</strong><span>${escapeHtml(tr('Shipments Created'))}</span></div>
+       <div><strong>${Number(summary.statusChanges) || 0}</strong><span>${escapeHtml(tr('Status Changes'))}</span></div>
+       <div class="out"><strong>${Number(summary.cancellations) || 0}</strong><span>${escapeHtml(tr('Cancellations'))}</span></div>
+       <div><strong>${Number(summary.documents) || 0}</strong><span>${escapeHtml(tr('Documents Added'))}</span></div>
+     </div>
+     <table>
+       <thead><tr>${head}</tr></thead>
+       <tbody>${body}</tbody>
+     </table>
+     <p class="sub no-print">${escapeHtml(tr('Use your browser’s print dialog → Save as PDF.'))}</p>`
+  );
+}

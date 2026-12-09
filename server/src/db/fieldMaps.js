@@ -113,6 +113,10 @@ export const MODEL_FIELD_MAPS = {
       warehouseRefId: 'warehouse'
     }
   },
+  ShippingActivity: {
+    toPrisma: { _id: 'id', business: 'businessId' },
+    fromPrisma: { businessId: 'business' }
+  },
   ShipmentDocument: {
     toPrisma: { _id: 'id', business: 'businessId' },
     fromPrisma: { businessId: 'business' }

@@ -17,6 +17,7 @@ export const shippingApi = {
     params: { _t: Date.now() }
   }),
   stats: () => api.get('/shipping/stats'),
+  activity: (params) => api.get('/shipping/activity', { params }),
   documents: (params) => api.get('/shipping/documents', { params }),
   getDocument: (id) => api.get(`/shipping/documents/${id}`),
   downloadDocument: (id, { inline = false } = {}) =>

@@ -42,6 +42,7 @@ import { resolveInventorySort } from '../utils/inventorySort.js';
 import { canViewCost } from '../utils/costRedaction.js';
 import { shipmentByIdFilter } from '../utils/shipmentHelpers.js';
 import { recordShipmentLoad } from '../utils/shipmentReversal.js';
+import { logShippingActivity, shipmentRoute } from '../utils/shippingActivityLog.js';
 import { formatTransitLocationLabel, syncShipmentItemCount } from '../utils/inventoryLocationHelpers.js';
 import {
   normalizeTransferLines,
@@ -477,6 +478,7 @@ export const transferStock = asyncHandler(async (req, res) => {
   const sourceLabel = fromShipment ? fromShipment.shipmentId : fromStore ? fromStore.name : fromWh.name;
   let movedUnits = 0;
   let movedLines = 0;
+  const shipmentItemLogs = [];
 
   const destCtx = { destinationType, toWh, toStore, toShipment, toLocation };
 
@@ -556,6 +558,25 @@ export const transferStock = asyncHandler(async (req, res) => {
       if (!movedQty) continue;
       if (toShipment && loadOrigin) {
         await recordShipmentLoad(toShipment, { ...loadOrigin, qty: movedQty });
+        const loads = Array.isArray(toShipment.tracking?.loadedFrom) ? toShipment.tracking.loadedFrom : [];
+        shipmentItemLogs.push({
+          shipment: toShipment,
+          direction: 'in',
+          qty: movedQty,
+          name: item.name,
+          detail: `From ${sourceLabel}`,
+          eventKey: `load:${toShipment._id}:${Math.max(0, loads.length - 1)}`
+        });
+      }
+      if (fromShipment) {
+        shipmentItemLogs.push({
+          shipment: fromShipment,
+          direction: 'out',
+          qty: movedQty,
+          name: item.name,
+          detail: `To ${toStore ? toStore.name : toShipment ? toShipment.shipmentId : toLocation}`,
+          eventKey: `unload:${fromShipment._id}:${item.sku || item._id}:${Date.now()}:${movedQty}`
+        });
       }
 
       movedUnits += movedQty;
@@ -656,6 +677,22 @@ export const transferStock = asyncHandler(async (req, res) => {
     }
     if (toShipment) {
       toShipment.items = await syncShipmentItemCount(req.businessId, toShipment._id, { session });
+    }
+    for (const entry of shipmentItemLogs) {
+      const sid = entry.shipment.shipmentId;
+      await logShippingActivity({
+        businessId: req.businessId,
+        shipmentId: sid,
+        action: 'items',
+        desc: entry.direction === 'in'
+          ? `Added ${entry.qty} × ${entry.name} to ${sid}`
+          : `Removed ${entry.qty} × ${entry.name} from ${sid}`,
+        details: entry.detail,
+        route: shipmentRoute(entry.shipment),
+        status: entry.shipment.status || '',
+        userName,
+        eventKey: entry.eventKey
+      });
     }
 
     await StockMovement.create(

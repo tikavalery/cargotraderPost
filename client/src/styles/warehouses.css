@@ -781,6 +781,7 @@ html, body {
 .log-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; }
 .log-icon.inbound { background: rgba(46,204,113,0.12); color: var(--success); }
 .log-icon.outbound { background: rgba(231,76,60,0.12); color: var(--danger); }
+.log-icon.neutral { background: rgba(26, 60, 94, 0.1); color: var(--secondary); }
 .log-info { flex: 1; min-width: 0; }
 .log-desc { font-size: 13px; font-weight: 600; }
 .log-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; font-size: 11px; color: var(--text-light); }

@@ -17,6 +17,7 @@ import WarehouseQuickStatsPage from './views/warehouses/WarehouseQuickStatsPage'
 import ActiveShipmentsPage from './views/shipping/ActiveShipmentsPage';
 import CompletedShipmentsPage from './views/shipping/CompletedShipmentsPage';
 import ShippingDocumentsPage from './views/shipping/DocumentsPage';
+import ShippingActivityLogPage from './views/shipping/ShippingActivityLogPage';
 import PosTerminalPage from './views/stores/PosTerminalPage';
 import TransactionsPage from './views/stores/TransactionsPage';
 import StoreInventoryPage from './views/stores/StoreInventoryPage';
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/shipping" element={<ActiveShipmentsPage />} />
           <Route path="/shipping/completed" element={<CompletedShipmentsPage />} />
           <Route path="/shipping/documents" element={<ShippingDocumentsPage />} />
+          <Route path="/shipping/activity-log" element={<ShippingActivityLogPage />} />
           <Route path="/shipping/quick-stats" element={<Navigate to="/shipping" replace />} />
         </Route>
         </Route>
