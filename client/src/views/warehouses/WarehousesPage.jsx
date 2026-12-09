@@ -11,6 +11,8 @@ import AppShell from '../../layout/AppShell';
 import { warehousesApi } from '../../api';
 import { useWarehouses } from '../../hooks/useWarehouses';
 import { useStores } from '../../hooks/useStores';
+import { storesApi } from '../../services/posApi';
+import { warehouseTransferDestinations } from '../../utils/permissions';
 import { useShipments } from '../../hooks/useShipments';
 import { useWarehouseDetail } from '../../hooks/useWarehouseDetail';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
@@ -32,7 +34,9 @@ const BREADCRUMBS = [
 export default function WarehousesPage() {
   const t = useT();
   const { user } = useAuth();
-  const { canManageWarehouses, canManageInventory } = usePermissions();
+  const { canManageWarehouses, canManageInventory, canPickWarehouse, canViewStores, role } = usePermissions();
+  const canEditStock = canManageInventory;
+  const canTransferStock = canManageInventory || canPickWarehouse;
   const warehouseCtx = useWarehouseWorker();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,8 +47,26 @@ export default function WarehousesPage() {
     atWarehouseLimit,
     reload: reloadUsage
   } = usePlanUsage();
-  const { stores: allStores, refetch: refetchStores } = useStores({ lite: true });
+  const { stores: listedStores, refetch: refetchStores } = useStores({ lite: true, enabled: canViewStores });
+  const [transferStores, setTransferStores] = useState([]);
+  const allStores = canViewStores ? listedStores : transferStores;
   const { shipments: activeShipments } = useShipments({ mode: 'active', limit: 100 });
+
+  useEffect(() => {
+    if (canViewStores || !canTransferStock) return undefined;
+    let cancelled = false;
+    storesApi
+      .transferStores()
+      .then((res) => {
+        if (!cancelled) setTransferStores(res.data?.stores || []);
+      })
+      .catch(() => {
+        if (!cancelled) setTransferStores([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canViewStores, canTransferStock]);
   const [selectedId, setSelectedId] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -386,7 +408,8 @@ export default function WarehousesPage() {
         transferTick={transferTick}
         warehousesApi={warehousesApi}
         showToast={showToast}
-        readOnly={!canManageInventory}
+        readOnly={!canEditStock}
+        canTransfer={canTransferStock}
       />
 
       <AddEditWarehouseModal open={addOpen} onClose={() => setAddOpen(false)} onSave={handleAdd} saving={saving} />
@@ -401,6 +424,7 @@ export default function WarehousesPage() {
         activeShipments={activeShipments}
         defaultDestType={preferredStoreId ? 'store' : 'warehouse'}
         defaultDestId={preferredStoreId}
+        allowedDestTypes={warehouseTransferDestinations(role)}
         onClose={() => setTransferOpen(false)}
         onConfirm={confirmTransfer}
         saving={saving}

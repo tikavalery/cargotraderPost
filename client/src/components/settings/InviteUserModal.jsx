@@ -3,7 +3,7 @@ import { staffApi } from '../../services/staffApi';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, WAREHOUSE_WORKER_ROLE, isStoreScopedRole, storeRoleHint } from '../../utils/permissions';
+import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function InviteSuccessPanel({ inviteUrl, message, onDone }) {
   const [copied, setCopied] = useState(false);
@@ -116,8 +116,8 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
       setError('Select a store for this role');
       return;
     }
-    if (role === WAREHOUSE_WORKER_ROLE && !assignedWarehouseIds.length) {
-      setError('Select at least one warehouse for this worker');
+    if (isWarehouseScopedRole(role) && !assignedWarehouseIds.length) {
+      setError('Select at least one warehouse for this role');
       return;
     }
     setLoading(true);
@@ -126,7 +126,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
         identifier: identifier.trim(),
         role,
         assignedStoreId: isStoreScopedRole(role) ? (lockedStoreId || assignedStoreId) : '',
-        assignedWarehouseIds: role === WAREHOUSE_WORKER_ROLE ? assignedWarehouseIds : []
+        assignedWarehouseIds: isWarehouseScopedRole(role) ? assignedWarehouseIds : []
       });
       const payload = res.data;
       if (payload.emailSent) {
@@ -222,7 +222,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
                   <p className="form-hint">{storeRoleHint(role)}</p>
                 </div>
               )}
-              {role === WAREHOUSE_WORKER_ROLE && (
+              {isWarehouseScopedRole(role) && (
                 <div className="form-group">
                   <span className="form-label">Assigned warehouses</span>
                   {warehouses.length === 0 ? (
@@ -244,7 +244,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
                       })}
                     </div>
                   )}
-                  <p className="form-hint">Workers only see inventory and stock for selected warehouses.</p>
+                  <p className="form-hint">{warehouseRoleHint(role)}</p>
                 </div>
               )}
             </div>

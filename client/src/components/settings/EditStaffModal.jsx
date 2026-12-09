@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, WAREHOUSE_WORKER_ROLE, isStoreScopedRole, storeRoleHint } from '../../utils/permissions';
+import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function warehouseKey(wh) {
   return String(wh._id || wh.id || '');
@@ -61,12 +61,12 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
     e.preventDefault();
     const storeId = lockedStoreId || form.assignedStoreId;
     if (isStoreScopedRole(form.role) && !storeId) return;
-    if (form.role === WAREHOUSE_WORKER_ROLE && !form.assignedWarehouseIds.length) return;
+    if (isWarehouseScopedRole(form.role) && !form.assignedWarehouseIds.length) return;
     if (isInvite) {
       onSave({
         role: form.role,
         assignedStoreId: isStoreScopedRole(form.role) ? storeId : '',
-        assignedWarehouseIds: form.role === WAREHOUSE_WORKER_ROLE ? form.assignedWarehouseIds : []
+        assignedWarehouseIds: isWarehouseScopedRole(form.role) ? form.assignedWarehouseIds : []
       });
     } else {
       onSave({
@@ -74,7 +74,7 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
         role: form.role,
         isActive: form.isActive,
         assignedStoreId: isStoreScopedRole(form.role) ? storeId : '',
-        assignedWarehouseIds: form.role === WAREHOUSE_WORKER_ROLE ? form.assignedWarehouseIds : []
+        assignedWarehouseIds: isWarehouseScopedRole(form.role) ? form.assignedWarehouseIds : []
       });
     }
   };
@@ -140,7 +140,7 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
                 <p className="form-hint">{storeRoleHint(form.role)}</p>
               </div>
             )}
-            {form.role === WAREHOUSE_WORKER_ROLE && (
+            {isWarehouseScopedRole(form.role) && (
               <div className="form-group">
                 <span className="form-label">Assigned warehouses</span>
                 {warehouses.length === 0 ? (
@@ -162,6 +162,7 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
                     })}
                   </div>
                 )}
+                <p className="form-hint">{warehouseRoleHint(form.role)}</p>
               </div>
             )}
             {!isInvite && (

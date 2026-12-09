@@ -28,7 +28,7 @@ import { exportShipmentsCsv, printShipmentsReport } from '../../utils/shipmentEx
 export default function ActiveShipmentsPage() {
   const t = useT();
   const { user } = useAuth();
-  const { canManageShipments, canManageInventory, canViewCost, isOperationsReadOnly } = usePermissions();
+  const { canManageShipments, canManageInventory, canReceiveWarehouse, canViewCost, isOperationsReadOnly } = usePermissions();
   const { showToast } = useToast();
   const { search } = useSyncedSearch();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -696,6 +696,7 @@ export default function ActiveShipmentsPage() {
             refetch();
           }}
           readOnly={!canManageInventory || isOperationsReadOnly}
+          canMoveStock={canManageInventory || canReceiveWarehouse}
           completed={shipmentIsCompleted(detail)}
           canViewCost={canViewCost}
           showToast={showToast}

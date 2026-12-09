@@ -1,11 +1,11 @@
 import { isValidId } from './ids.js';
 import { Warehouse } from '../models/Warehouse.js';
 import ApiError from '../utils/ApiError.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, isWarehouseScopedRole } from '../constants/roles.js';
 import { warehouseMatchFilter, docMatchesWarehouse } from './warehouseHelpers.js';
 
 export function isWarehouseWorkerRole(role) {
-  return role === ROLES.WAREHOUSE_WORKER;
+  return isWarehouseScopedRole(role);
 }
 
 /** Business Owner, Manager, and Admin see every warehouse in the business. */
@@ -88,16 +88,29 @@ export function warehouseDisplayName(wh) {
   return wh.name || wh.location || wh.warehouseId || '';
 }
 
-/** Require at least one valid warehouse when inviting or editing a Warehouse Worker. */
+/** Require at least one valid warehouse when inviting or editing a warehouse role. */
 export async function validateWarehouseWorkerAssignment(businessId, role, assignedWarehouses) {
-  if (role !== ROLES.WAREHOUSE_WORKER) return [];
+  if (!isWarehouseScopedRole(role)) return [];
   const ids = (Array.isArray(assignedWarehouses) ? assignedWarehouses : [])
     .map((id) => String(id).trim())
     .filter(Boolean);
   if (!ids.length) {
-    throw new ApiError(400, 'At least one warehouse is required for Warehouse Worker');
+    throw new ApiError(400, 'At least one warehouse is required for this role');
   }
   return resolveWarehouseObjectIds(businessId, ids);
+}
+
+/** Warehouse Supervisors can only assign warehouses they themselves work in. */
+export async function limitWarehousesToActor(req, warehouseObjectIds) {
+  if (req.businessRole !== ROLES.WAREHOUSE_SUPERVISOR) return warehouseObjectIds;
+  const actorRaw = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole) || [];
+  const actorIds = await resolveWarehouseObjectIds(req.businessId, actorRaw, { throwOnMissing: false });
+  const allowed = new Set(actorIds.map(String));
+  const limited = (warehouseObjectIds || []).map(String).filter((id) => allowed.has(id));
+  if (!limited.length) {
+    throw new ApiError(403, 'You can only assign staff to your warehouses');
+  }
+  return limited;
 }
 
 /** Throws if a warehouse worker accesses a warehouse outside their assignment. */

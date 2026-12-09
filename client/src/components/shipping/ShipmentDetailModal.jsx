@@ -32,10 +32,12 @@ export default function ShipmentDetailModal({
   onShipmentUpdated,
   completed,
   readOnly = false,
+  canMoveStock,
   canViewCost = true,
   showToast
 }) {
   const t = useT();
+  const allowMove = canMoveStock ?? !readOnly;
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [goodsCostXaf, setGoodsCostXaf] = useState(0);
@@ -188,7 +190,7 @@ export default function ShipmentDetailModal({
   }, [transferTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openTransfer = (rows = selection.selectedRows) => {
-    if (!rows.length || readOnly) return;
+    if (!rows.length || !allowMove) return;
     setTransferItems(rows);
     setTransferOpen(true);
   };
@@ -402,7 +404,7 @@ export default function ShipmentDetailModal({
                 <i className="fas fa-print" />
                 <span className="ship-detail-chrome-label">Print Packing List</span>
               </button>
-              {!readOnly && (
+              {allowMove && (
                 <button
                   type="button"
                   className={`btn-bulk-transfer${selection.count ? ' visible' : ''}`}
@@ -513,7 +515,7 @@ export default function ShipmentDetailModal({
                         label: 'Transfer Items',
                         shortLabel: 'Transfer',
                         onClick: () => openTransfer(),
-                        hidden: readOnly
+                        hidden: !allowMove
                       },
                       {
                         key: 'export',
@@ -614,7 +616,7 @@ export default function ShipmentDetailModal({
                                 <button type="button" className="btn-action-icon" title="View" onClick={() => setViewItem(row)}>
                                   <i className="fas fa-eye" />
                                 </button>
-                                {!readOnly && (
+                                {allowMove && (
                                   <button type="button" className="btn-action-icon" title="Transfer" onClick={() => openTransfer([row])}>
                                     <i className="fas fa-exchange-alt" />
                                   </button>
@@ -681,6 +683,7 @@ export default function ShipmentDetailModal({
         allWarehouses={warehouses}
         allStores={allStores}
         activeShipments={activeShipments}
+        allowedDestTypes={canMoveStock && readOnly ? ['warehouse'] : undefined}
         onClose={() => setTransferOpen(false)}
         onConfirm={confirmTransfer}
         saving={transferSaving}

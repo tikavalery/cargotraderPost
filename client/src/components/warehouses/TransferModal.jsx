@@ -31,6 +31,7 @@ export default function TransferModal({
   activeShipments = [],
   defaultDestType = 'warehouse',
   defaultDestId = '',
+  allowedDestTypes = ['warehouse', 'store', 'shipment'],
   onClose,
   onConfirm,
   saving
@@ -42,12 +43,15 @@ export default function TransferModal({
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
+  const destKey = allowedDestTypes.join(',');
   useEffect(() => {
     if (!open) return;
+    const allowed = destKey ? destKey.split(',') : ['warehouse'];
     const isStoreSource = fromSource?.type === 'store';
-    let type = 'warehouse';
-    if (!isStoreSource && defaultDestType === 'store') type = 'store';
-    else if (defaultDestType === 'shipment') type = 'shipment';
+    let type = allowed.includes('warehouse') ? 'warehouse' : allowed[0] || 'warehouse';
+    if (!isStoreSource && defaultDestType === 'store' && allowed.includes('store')) type = 'store';
+    else if (defaultDestType === 'shipment' && allowed.includes('shipment')) type = 'shipment';
+    if (!allowed.includes(type)) type = allowed[0] || 'warehouse';
     setDestType(type);
     setDestId(defaultDestId || '');
     setNotes('');
@@ -55,7 +59,7 @@ export default function TransferModal({
     setSuccess(false);
     setSuccessMessage('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultDestType, defaultDestId, fromSource, fromWarehouse]);
+  }, [open, defaultDestType, defaultDestId, fromSource, fromWarehouse, destKey]);
 
   // Keep qty map in sync if selection arrives slightly after open
   useEffect(() => {
@@ -292,6 +296,7 @@ export default function TransferModal({
               Choose Destination
             </label>
             <div className="transfer-dest-tabs" role="tablist" aria-label="Destination type">
+              {allowedDestTypes.includes('warehouse') && (
               <button
                 type="button"
                 className={`transfer-dest-tab${destType === 'warehouse' ? ' active' : ''}`}
@@ -299,7 +304,8 @@ export default function TransferModal({
               >
                 <i className="fas fa-warehouse" /> Warehouse
               </button>
-              {!fromStore && (
+              )}
+              {allowedDestTypes.includes('store') && !fromStore && (
                 <button
                   type="button"
                   className={`transfer-dest-tab${destType === 'store' ? ' active' : ''}`}
@@ -308,7 +314,7 @@ export default function TransferModal({
                   <i className="fas fa-store" /> Store
                 </button>
               )}
-              {fromStore && (
+              {allowedDestTypes.includes('store') && fromStore && (
                 <button
                   type="button"
                   className={`transfer-dest-tab${destType === 'store' ? ' active' : ''}`}
@@ -318,6 +324,7 @@ export default function TransferModal({
                   <i className="fas fa-store" /> Another Store
                 </button>
               )}
+              {allowedDestTypes.includes('shipment') && (
               <button
                 type="button"
                 className={`transfer-dest-tab${destType === 'shipment' ? ' active' : ''}`}
@@ -326,6 +333,7 @@ export default function TransferModal({
               >
                 <i className="fas fa-ship" /> Shipping
               </button>
+              )}
             </div>
 
             {destType === 'warehouse' && (

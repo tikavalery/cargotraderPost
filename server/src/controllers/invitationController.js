@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import Business from '../models/Business.js';
 import StaffInvitation from '../models/StaffInvitation.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
-import { INVITABLE_ROLES, ROLES, PERMISSIONS, HIDDEN_STAFF_ROLES, isStoreScopedRole, rolesAssignableBy } from '../constants/roles.js';
+import { INVITABLE_ROLES, ROLES, PERMISSIONS, HIDDEN_STAFF_ROLES, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
 import { normalizeIdentifier } from '../utils/tokens.js';
 import {
   generateInviteToken,
@@ -13,9 +13,10 @@ import {
   sendStaffInviteEmail
 } from '../services/emailService.js';
 import { validateClerkStoreAssignment, storeDisplayName } from '../utils/clerkScope.js';
-import { actorStoreId, assertCanAssignStaffRole } from '../utils/staffAccess.js';
+import { actorStoreId, actorWarehouseIds, assertCanAssignStaffRole } from '../utils/staffAccess.js';
 import {
   validateWarehouseWorkerAssignment,
+  limitWarehousesToActor,
   warehouseDisplayName,
   warehouseScopeLabels
 } from '../utils/warehouseScope.js';
@@ -118,6 +119,13 @@ export const listInvitations = asyncHandler(async (req, res) => {
     const allowed = new Set(rolesAssignableBy(ROLES.STORE_SUPERVISOR));
     data = data.filter((inv) => allowed.has(inv.role) && String(inv.assignedStoreId) === String(storeId));
   }
+  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
+    const mine = new Set(actorWarehouseIds(req).map(String));
+    const allowed = new Set(rolesAssignableBy(ROLES.WAREHOUSE_SUPERVISOR));
+    data = data.filter(
+      (inv) => allowed.has(inv.role) && (inv.assignedWarehouseIds || []).some((id) => mine.has(String(id)))
+    );
+  }
   res.json({
     ok: true,
     data
@@ -168,11 +176,12 @@ export const createInvitation = asyncHandler(async (req, res) => {
     role,
     storeForRole
   );
-  const warehouseIds = await validateWarehouseWorkerAssignment(
+  let warehouseIds = await validateWarehouseWorkerAssignment(
     req.businessId,
     role,
-    role === ROLES.WAREHOUSE_WORKER ? assignedWarehouseIds : []
+    isWarehouseScopedRole(role) ? assignedWarehouseIds : []
   );
+  warehouseIds = await limitWarehousesToActor(req, warehouseIds);
 
   const rawToken = generateInviteToken();
   const tokenHash = hashInviteToken(rawToken);
@@ -251,6 +260,12 @@ export const updateInvitation = asyncHandler(async (req, res) => {
       targetStoreId: invitation.assignedStoreId
     });
   }
+  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
+    assertCanAssignStaffRole(req.businessRole, invitation.role, {
+      actorWarehouseIds: actorWarehouseIds(req),
+      targetWarehouseIds: invitation.assignedWarehouses
+    });
+  }
   invitation.role = role;
   let storeForRole = isStoreScopedRole(role) ? (assignedStoreId ?? invitation.assignedStoreId) : '';
   if (req.businessRole === ROLES.STORE_SUPERVISOR) storeForRole = actorStoreId(req);
@@ -263,13 +278,12 @@ export const updateInvitation = asyncHandler(async (req, res) => {
     role,
     storeForRole
   );
-  const warehouseIds = await validateWarehouseWorkerAssignment(
+  let warehouseIds = await validateWarehouseWorkerAssignment(
     req.businessId,
     role,
-    role === ROLES.WAREHOUSE_WORKER
-      ? assignedWarehouseIds ?? invitation.assignedWarehouses
-      : []
+    isWarehouseScopedRole(role) ? assignedWarehouseIds ?? invitation.assignedWarehouses : []
   );
+  warehouseIds = await limitWarehousesToActor(req, warehouseIds);
   invitation.assignedStoreId = storeId;
   invitation.assignedWarehouses = warehouseIds;
   await invitation.save();
@@ -296,6 +310,12 @@ export const revokeInvitation = asyncHandler(async (req, res) => {
       targetStoreId: invitation.assignedStoreId
     });
   }
+  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
+    assertCanAssignStaffRole(req.businessRole, invitation.role, {
+      actorWarehouseIds: actorWarehouseIds(req),
+      targetWarehouseIds: invitation.assignedWarehouses
+    });
+  }
   invitation.status = 'revoked';
   await invitation.save();
   res.json({ ok: true, data: formatInvite(invitation) });
@@ -313,6 +333,12 @@ export const resendInvitation = asyncHandler(async (req, res) => {
     assertCanAssignStaffRole(req.businessRole, invitation.role, {
       actorStoreId: actorStoreId(req),
       targetStoreId: invitation.assignedStoreId
+    });
+  }
+  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
+    assertCanAssignStaffRole(req.businessRole, invitation.role, {
+      actorWarehouseIds: actorWarehouseIds(req),
+      targetWarehouseIds: invitation.assignedWarehouses
     });
   }
 

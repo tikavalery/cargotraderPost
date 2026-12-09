@@ -84,7 +84,7 @@ export default function App() {
           <Route path="/warehouses" element={<WarehousesPage />} />
           <Route path="/warehouses/:warehouseId" element={<WarehouseDetailPage />} />
         </Route>
-        <Route element={<PermissionRoute permission="manageWarehouses" redirectTo="/warehouses" />}>
+        <Route element={<PermissionAnyRoute permissions={['manageWarehouses', 'viewWarehouseReports']} redirectTo="/warehouses" />}>
           <Route path="/warehouses/quick-stats" element={<WarehouseQuickStatsPage />} />
         </Route>
         <Route element={<PlanGate feature="shipping" />}>

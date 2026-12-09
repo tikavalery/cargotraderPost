@@ -845,6 +845,11 @@ const fr = {
   'Store Supervisor': 'Superviseur de magasin',
   'Store Manager': 'Gérant de magasin',
   'Warehouse Worker': 'Magasinier',
+  'Receiving Clerk': 'Commis de réception',
+  Picker: 'Préparateur',
+  'Warehouse Supervisor': 'Superviseur d’entrepôt',
+  'Warehouse Manager': 'Responsable d’entrepôt',
+  'Inventory Controller': 'Contrôleur de stock',
   Accountant: 'Comptable',
 
   // Legal

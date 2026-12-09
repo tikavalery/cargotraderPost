@@ -1,4 +1,4 @@
-import { isStoreScopedRole } from '../../utils/permissions';
+import { isStoreScopedRole, isWarehouseScopedRole } from '../../utils/permissions';
 
 function Field({ label, value }) {
   return (
@@ -40,7 +40,7 @@ export default function ViewStaffModal({ open, record, type, onClose, onResend }
                 value={record.assignedStoreName || record.assignedStoreId || '—'}
               />
             )}
-            {record.role === 'Warehouse Worker' && (
+            {isWarehouseScopedRole(record.role) && (
               <Field
                 label="Assigned warehouses"
                 value={record.assignedWarehousesLabel || record.assignedWarehouseNames?.join(', ') || '—'}

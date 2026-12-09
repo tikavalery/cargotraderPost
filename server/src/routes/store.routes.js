@@ -15,7 +15,11 @@ const inventoryAuth = authorizeAnyPermission('manageInventory', 'manageStoreStoc
 
 router.get('/', viewAuth, storeCtrl.listStores);
 router.get('/transfer-destinations/warehouses', viewAuth, storeCtrl.listTransferWarehouses);
-router.get('/transfer-destinations/stores', viewAuth, storeCtrl.listTransferStores);
+router.get(
+  '/transfer-destinations/stores',
+  authorizeAnyPermission('manageSales', 'viewStores', 'pickWarehouse', 'manageInventory'),
+  storeCtrl.listTransferStores
+);
 router.get('/products/lookup', viewAuth, posCtrl.lookupProductHandler);
 router.get('/:storeId/inventory', viewAuth, storeCtrl.getStoreInventory);
 router.get('/:storeId/logs', viewAuth, storeCtrl.getStoreLogs);

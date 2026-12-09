@@ -6,6 +6,11 @@ export const PERMISSIONS = {
     'Manager',
     'Accountant',
     'Warehouse Worker',
+    'Receiving Clerk',
+    'Picker',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Inventory Controller',
     'Store Clerk',
     'Cashier',
     'Stock Clerk',
@@ -15,14 +20,49 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
-  manageInventory: ['Business Owner', 'Manager', 'Warehouse Worker', 'Admin'],
+  manageInventory: ['Business Owner', 'Manager', 'Warehouse Worker', 'Warehouse Manager', 'Inventory Controller', 'Admin'],
+  receiveWarehouse: ['Business Owner', 'Manager', 'Receiving Clerk', 'Warehouse Manager', 'Admin'],
+  pickWarehouse: ['Business Owner', 'Manager', 'Picker', 'Warehouse Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
-  viewCost: ['Business Owner', 'Manager', 'Warehouse Worker', 'Accountant', 'Admin', 'Viewer'],
-  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewCost: [
+    'Business Owner',
+    'Manager',
+    'Warehouse Worker',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Inventory Controller',
+    'Accountant',
+    'Admin',
+    'Viewer'
+  ],
+  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Receiving Clerk', 'Warehouse Supervisor', 'Admin', 'Viewer'],
   managePurchases: ['Business Owner', 'Manager', 'Admin'],
-  viewWarehouses: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Worker', 'Admin', 'Viewer'],
+  viewWarehouses: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Warehouse Worker',
+    'Receiving Clerk',
+    'Picker',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Inventory Controller',
+    'Admin',
+    'Viewer'
+  ],
   manageWarehouses: ['Business Owner', 'Manager', 'Admin'],
-  viewShipments: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewWarehouseReports: ['Warehouse Supervisor', 'Warehouse Manager', 'Inventory Controller'],
+  viewShipments: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Receiving Clerk',
+    'Picker',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Admin',
+    'Viewer'
+  ],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],
   viewStores: [
     'Business Owner',
@@ -39,8 +79,8 @@ export const PERMISSIONS = {
   manageSales: ['Business Owner', 'Manager', 'Store Clerk', 'Cashier', 'Store Manager', 'Individual Seller', 'Admin'],
   viewFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
   manageFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
-  manageUsers: ['Business Owner', 'Manager', 'Store Supervisor', 'Admin'],
-  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Supervisor', 'Admin']
+  manageUsers: ['Business Owner', 'Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin'],
+  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Supervisor', 'Warehouse Supervisor', 'Admin']
 };
 
 export const STORE_CLERK_ROLE = 'Store Clerk';
@@ -56,6 +96,19 @@ export const STORE_SCOPED_ROLES = [
   STORE_MANAGER_ROLE
 ];
 export const WAREHOUSE_WORKER_ROLE = 'Warehouse Worker';
+export const RECEIVING_CLERK_ROLE = 'Receiving Clerk';
+export const PICKER_ROLE = 'Picker';
+export const WAREHOUSE_SUPERVISOR_ROLE = 'Warehouse Supervisor';
+export const WAREHOUSE_MANAGER_ROLE = 'Warehouse Manager';
+export const INVENTORY_CONTROLLER_ROLE = 'Inventory Controller';
+export const WAREHOUSE_SCOPED_ROLES = [
+  WAREHOUSE_WORKER_ROLE,
+  RECEIVING_CLERK_ROLE,
+  PICKER_ROLE,
+  WAREHOUSE_SUPERVISOR_ROLE,
+  WAREHOUSE_MANAGER_ROLE,
+  INVENTORY_CONTROLLER_ROLE
+];
 export const MANAGER_ROLE = 'Manager';
 export const ACCOUNTANT_ROLE = 'Accountant';
 
@@ -87,11 +140,32 @@ export function rolesAssignableBy(actorRole) {
   if (actorRole === STORE_SUPERVISOR_ROLE) {
     return [CASHIER_ROLE, STOCK_CLERK_ROLE, STORE_CLERK_ROLE];
   }
+  if (actorRole === WAREHOUSE_SUPERVISOR_ROLE) {
+    return [RECEIVING_CLERK_ROLE, PICKER_ROLE, INVENTORY_CONTROLLER_ROLE, WAREHOUSE_WORKER_ROLE];
+  }
   return null;
 }
 
+export function isWarehouseScopedRole(role) {
+  return WAREHOUSE_SCOPED_ROLES.includes(role);
+}
+
 export function isWarehouseWorker(role) {
-  return role === WAREHOUSE_WORKER_ROLE;
+  return isWarehouseScopedRole(role);
+}
+
+export function warehouseRoleHome(role) {
+  if (role === WAREHOUSE_SUPERVISOR_ROLE) return '/warehouses/quick-stats';
+  if (role === INVENTORY_CONTROLLER_ROLE || role === WAREHOUSE_WORKER_ROLE) return '/inventory/items';
+  if (role === RECEIVING_CLERK_ROLE || role === PICKER_ROLE || role === WAREHOUSE_MANAGER_ROLE) return '/warehouses';
+  return '';
+}
+
+export function warehouseTransferDestinations(role) {
+  if (role === PICKER_ROLE) return ['store', 'shipment'];
+  if (role === INVENTORY_CONTROLLER_ROLE) return ['warehouse'];
+  if (role === RECEIVING_CLERK_ROLE) return ['warehouse'];
+  return ['warehouse', 'store', 'shipment'];
 }
 
 export function isManager(role) {
@@ -130,9 +204,24 @@ export function storeRoleHint(role) {
   return '';
 }
 
+export function warehouseRoleHint(role) {
+  if (role === RECEIVING_CLERK_ROLE) return 'Receiving clerks take in goods from purchases and shipments at these warehouses.';
+  if (role === PICKER_ROLE) return 'Pickers select items in these warehouses for store transfers and shipments.';
+  if (role === WAREHOUSE_SUPERVISOR_ROLE) {
+    return 'Supervisors oversee daily work and can manage receivers, pickers, inventory controllers, and warehouse workers here.';
+  }
+  if (role === WAREHOUSE_MANAGER_ROLE) return 'Warehouse managers have full inventory, transfers, and reports for these warehouses.';
+  if (role === INVENTORY_CONTROLLER_ROLE) return 'Inventory controllers check stock accuracy and record adjustments in these warehouses.';
+  if (role === WAREHOUSE_WORKER_ROLE) return 'Workers only see inventory and stock for the selected warehouses.';
+  return '';
+}
+
 export function canModifyStaff(row, currentUser) {
   if (row?.role === 'Business Owner') return false;
-  const selfLocked = currentUser?.role === MANAGER_ROLE || currentUser?.role === STORE_SUPERVISOR_ROLE;
+  const selfLocked =
+    currentUser?.role === MANAGER_ROLE ||
+    currentUser?.role === STORE_SUPERVISOR_ROLE ||
+    currentUser?.role === WAREHOUSE_SUPERVISOR_ROLE;
   if (selfLocked && row?.id && currentUser?.id && String(row.id) === String(currentUser.id)) {
     return false;
   }

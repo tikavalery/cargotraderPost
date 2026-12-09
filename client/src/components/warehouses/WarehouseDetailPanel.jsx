@@ -60,7 +60,8 @@ export default function WarehouseDetailPanel({
   transferTick = 0,
   warehousesApi,
   showToast,
-  readOnly = false
+  readOnly = false,
+  canTransfer = !readOnly
 }) {
   const translate = useT();
   const locale = useLocale();
@@ -330,7 +331,7 @@ export default function WarehouseDetailPanel({
                         </button>
                       )}
                       <span className="stock-view-hint wh-detail-hint">Stock items in this warehouse</span>
-                      {!readOnly && (
+                      {canTransfer && (
                         <button
                           type="button"
                           className={`btn-bulk-transfer${selection.count ? ' visible' : ''}`}
@@ -382,7 +383,7 @@ export default function WarehouseDetailPanel({
                           label: 'Transfer Selected Items',
                           shortLabel: 'Transfer',
                           onClick: () => openTransfer(),
-                          hidden: readOnly
+                          hidden: !canTransfer
                         },
                         {
                           key: 'labels',
@@ -506,11 +507,11 @@ export default function WarehouseDetailPanel({
                                 <Td label="Purchased">{row.purchaseDate || '—'}</Td>
                                 <Td label="Actions" className="at-card-actions" onClick={(e) => e.stopPropagation()}>
                                   <button type="button" className="btn-action-icon" title="View" onClick={() => setViewItem(row)}><i className="fas fa-eye" /></button>
+                                  {canTransfer && (
+                                    <button type="button" className="btn-action-icon" title="Transfer" onClick={() => openTransfer([row])}><i className="fas fa-exchange-alt" /></button>
+                                  )}
                                   {!readOnly && (
-                                    <>
-                                      <button type="button" className="btn-action-icon" title="Transfer" onClick={() => openTransfer([row])}><i className="fas fa-exchange-alt" /></button>
-                                      <button type="button" className="btn-action-icon edit" title="Edit" onClick={() => { setEditItem(row); setItemFormOpen(true); }}><i className="fas fa-pen" /></button>
-                                    </>
+                                    <button type="button" className="btn-action-icon edit" title="Edit" onClick={() => { setEditItem(row); setItemFormOpen(true); }}><i className="fas fa-pen" /></button>
                                   )}
                                 </Td>
                               </tr>

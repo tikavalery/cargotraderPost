@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { staffApi } from '../../services/staffApi';
 import InviteUserModal from '../../components/settings/InviteUserModal';
 import StaffTableActions from '../../components/settings/StaffTableActions';
-import { canModifyStaff, isStoreScopedRole, rolesAssignableBy } from '../../utils/permissions';
+import { canModifyStaff, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../../utils/permissions';
 import ViewStaffModal from '../../components/settings/ViewStaffModal';
 import EditStaffModal from '../../components/settings/EditStaffModal';
 import DeleteStaffConfirmModal from '../../components/settings/DeleteStaffConfirmModal';
@@ -26,6 +26,11 @@ function RoleBadge({ role }) {
     'Store Supervisor': '#D35400',
     'Store Manager': '#1A5276',
     'Warehouse Worker': '#1A3C5E',
+    'Receiving Clerk': '#0E7490',
+    Picker: '#7C3AED',
+    'Warehouse Supervisor': '#C2410C',
+    'Warehouse Manager': '#1E3A5F',
+    'Inventory Controller': '#0F766E',
     Accountant: '#8E44AD',
     Admin: '#E74C3C',
     Manager: '#3498DB'
@@ -40,7 +45,7 @@ function RoleBadge({ role }) {
 
 function assignmentLabel(record) {
   if (isStoreScopedRole(record.role)) return record.assignedStoreName || '—';
-  if (record.role === 'Warehouse Worker') {
+  if (isWarehouseScopedRole(record.role)) {
     return record.assignedWarehousesLabel || record.assignedWarehouseNames?.join(', ') || '—';
   }
   return '—';

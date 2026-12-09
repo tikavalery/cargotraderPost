@@ -3,8 +3,8 @@ import { usePermissions } from '../hooks/usePermissions';
 
 /** Role-specific landing: clerks → POS, warehouse workers → inventory. */
 export default function ClerkHomeRedirect({ children }) {
-  const { storeHome, isWarehouseWorker } = usePermissions();
+  const { storeHome, warehouseHome } = usePermissions();
   if (storeHome) return <Navigate to={storeHome} replace />;
-  if (isWarehouseWorker) return <Navigate to="/inventory/items" replace />;
+  if (warehouseHome) return <Navigate to={warehouseHome} replace />;
   return children;
 }

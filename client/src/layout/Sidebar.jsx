@@ -32,7 +32,8 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     storeHome,
     role,
     isWarehouseWorker,
-    canManageWarehouses
+    canManageWarehouses,
+    canViewWarehouseReports
   } = usePermissions();
   const { hasFeature, plan } = useSubscription();
   const location = useLocation();
@@ -359,7 +360,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                     })}
                   </div>
                 )}
-                {canManageWarehouses && (
+                {(canManageWarehouses || canViewWarehouseReports) && (
                   <NavLink to="/warehouses/quick-stats" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                     <i className="fas fa-chart-bar" />
                     {t('Quick Stats')}
