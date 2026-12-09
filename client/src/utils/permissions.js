@@ -93,9 +93,31 @@ export const CASHIER_ROLE = 'Cashier';
 export const STOCK_CLERK_ROLE = 'Stock Clerk';
 export const STORE_SUPERVISOR_ROLE = 'Store Supervisor';
 
+/** Role for the signed-in business. Membership wins over the account-wide role. */
+export function effectiveRole(userOrRole) {
+  if (!userOrRole) return '';
+  if (typeof userOrRole === 'string') return userOrRole.trim();
+  const businessId = userOrRole.defaultBusinessId;
+  const memberships = Array.isArray(userOrRole.businesses) ? userOrRole.businesses : [];
+  const membership = memberships.find(
+    (entry) => businessId && String(entry?.business) === String(businessId) && entry?.role
+  );
+  return String(membership?.role || userOrRole.role || '').trim();
+}
+
+const PRICING_PLAN_ROLES = new Set([
+  'business owner',
+  'manager',
+  'admin',
+  'accountant',
+  'warehouse supervisor'
+]);
+
 /** Store supervisors manage floor staff, not the company subscription. */
-export function canViewPricingPlans(role) {
-  return role !== STORE_SUPERVISOR_ROLE;
+export function canViewPricingPlans(userOrRole) {
+  const role = effectiveRole(userOrRole).toLowerCase();
+  if (!role || role === 'store supervisor') return false;
+  return PRICING_PLAN_ROLES.has(role);
 }
 export const STORE_MANAGER_ROLE = 'Store Manager';
 export const STORE_SCOPED_ROLES = [

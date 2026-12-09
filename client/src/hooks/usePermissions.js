@@ -2,6 +2,8 @@ import { useAuth } from '../context/AuthContext';
 import {
   can,
   canAny,
+  canViewPricingPlans,
+  effectiveRole,
   canManageInventory,
   canViewCost,
   canViewStores,
@@ -21,7 +23,7 @@ import {
 /** Role-based UI capabilities derived from the signed-in user. */
 export function usePermissions() {
   const { user } = useAuth();
-  const role = user?.role;
+  const role = effectiveRole(user);
   const assignedWarehouseNames = user?.assignedWarehouseNames || [];
   const assignedWarehouseIds = user?.assignedWarehouseIds || [];
 
@@ -60,6 +62,7 @@ export function usePermissions() {
     canManageFinance: can(role, 'manageFinance'),
     canManageUsers: can(role, 'manageUsers'),
     canViewSettings: can(role, 'viewSettings'),
+    canViewPricing: canViewPricingPlans(user),
     canManageWarehouses: can(role, 'manageWarehouses'),
     canViewWarehouseReports: can(role, 'viewWarehouseReports'),
     canReceiveWarehouse: can(role, 'receiveWarehouse'),

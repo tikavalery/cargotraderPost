@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import { shippingApi } from '../services/shippingApi';
 import { usePermissions } from '../hooks/usePermissions';
-import { canViewPricingPlans } from '../utils/permissions';
 import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
 import { financeScopedPath } from '../constants/financeFilters';
@@ -27,6 +26,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     canAccessWarehouses,
     canManageUsers,
     canViewSettings,
+    canViewPricing,
     canViewStores,
     canManageSales,
     isStoreScoped,
@@ -118,7 +118,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         </div>
       </Link>
 
-      {plan && !isStoreScoped && !isWarehouseWorker && !shippingHome && (
+      {plan && canViewPricing && !isStoreScoped && !isWarehouseWorker && !shippingHome && (
         <Link to="/pricing" className="sidebar-plan-pill" title={t('{plan} plan', { plan: planName })}>
           <i className="fas fa-crown" />
           <span>{t('{plan} plan', { plan: planName })}</span>
@@ -432,7 +432,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 >
                   <i className="fas fa-user" /> {t('Profile')}
                 </NavLink>
-                {canViewPricingPlans(role) && (
+                {canViewPricing && (
                   <NavLink
                     to="/pricing"
                     className={() => `sub-nav-item${pricingActive ? ' active' : ''}`}

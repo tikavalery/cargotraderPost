@@ -1,6 +1,6 @@
 import { Navigate, Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { can, canViewPricingPlans } from '../../utils/permissions';
+import { can, canViewPricingPlans, effectiveRole } from '../../utils/permissions';
 import AppShell from '../../layout/AppShell';
 import { useT } from '../../i18n/LanguageContext';
 
@@ -8,8 +8,10 @@ export default function SettingsLayout() {
   const t = useT();
   const { user, loading } = useAuth();
   const location = useLocation();
-  const canManageUsers = user && can(user.role, 'manageUsers');
-  const canViewSettings = user && can(user.role, 'viewSettings');
+  const role = effectiveRole(user);
+  const canManageUsers = user && can(role, 'manageUsers');
+  const canViewSettings = user && can(role, 'viewSettings');
+  const showPricing = canViewPricingPlans(user);
 
   if (loading) {
     return (
@@ -50,7 +52,7 @@ export default function SettingsLayout() {
           <NavLink to="/settings/profile" className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
             <i className="fas fa-user" /> {t('Profile')}
           </NavLink>
-          {canViewPricingPlans(user.role) && (
+          {showPricing && (
             <NavLink to="/pricing" className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-crown" /> {t('Pricing & Plans')}
             </NavLink>

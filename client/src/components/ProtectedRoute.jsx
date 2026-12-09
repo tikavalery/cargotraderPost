@@ -24,7 +24,7 @@ export function PricingRoute() {
       </div>
     );
   }
-  if (!canViewPricingPlans(user?.role)) return <Navigate to="/settings/users" replace />;
+  if (!canViewPricingPlans(user)) return <Navigate to="/stores/quick-stats" replace />;
   return <Outlet />;
 }
 

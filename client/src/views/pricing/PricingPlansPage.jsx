@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, Navigate, useSearchParams, useLocation } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import PlanUpgradeBanner from '../../components/plan/PlanUpgradeBanner';
 import DowngradeConfirmModal from '../../components/billing/DowngradeConfirmModal';
@@ -38,7 +38,7 @@ export default function PricingPlansPage() {
   const location = useLocation();
   const upgradeFeature = location.state?.upgradeFeature;
   const { plan: currentPlan, reload, syncAndReload, loading: planLoading } = useSubscription();
-  const { canManageStores } = usePermissions();
+  const { canManageStores, canViewPricing } = usePermissions();
   const { showToast } = useToast();
 
   const handleAutoSyncStart = useCallback(() => setSyncing(true), []);
@@ -201,6 +201,10 @@ export default function PricingPlansPage() {
       return t('Start {days}-day free trial', { days: trialDays });
     }
     return t('Choose plan');
+  }
+
+  if (canViewPricing === false) {
+    return <Navigate to="/stores/quick-stats" replace />;
   }
 
   return (
