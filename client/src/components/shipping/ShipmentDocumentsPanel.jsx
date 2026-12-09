@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useT } from '../../i18n/LanguageContext';
 import { useSyncedSearch } from '../../context/SearchContext';
+import { DEFAULT_DOCUMENT_SORT, DOCUMENT_SORT_OPTIONS } from '../../constants/shipmentFilters';
 import { useShipmentDocuments, useShipments } from '../../hooks/useShipments';
 import { shippingApi } from '../../services/shippingApi';
 import { usePurchaseSelection } from '../../hooks/usePurchaseSelection';
@@ -28,6 +30,7 @@ export default function ShipmentDocumentsPanel({
   uploadRequest = 0,
   showUploadButton = false
 }) {
+  const t = useT();
   const { canManageShipments } = usePermissions();
   const canEdit = canManageShipments && !readOnly;
   const { search: globalSearch } = useSyncedSearch();
@@ -41,6 +44,7 @@ export default function ShipmentDocumentsPanel({
   }, [listedShipments, shipment]);
 
   const [typeFilter, setTypeFilter] = useState('all');
+  const [sort, setSort] = useState(DEFAULT_DOCUMENT_SORT);
   const [shipmentFilter, setShipmentFilter] = useState(lockShipment ? shipmentId : initialShipmentId);
   const [localSearch, setLocalSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -68,7 +72,7 @@ export default function ShipmentDocumentsPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [searchDebounced, typeFilter, activeShipmentId]);
+  }, [searchDebounced, typeFilter, activeShipmentId, sort]);
 
   const { documents, pagination, loading, error } = useShipmentDocuments({
     paginated: true,
@@ -76,7 +80,8 @@ export default function ShipmentDocumentsPanel({
     limit: pageSize,
     search: searchDebounced,
     type: typeFilter,
-    shipmentId: activeShipmentId
+    shipmentId: activeShipmentId,
+    sort
   });
 
   const selectableDocs = useMemo(
@@ -114,25 +119,7 @@ export default function ShipmentDocumentsPanel({
     const ok = exportDocumentsCsv(documents, {
       filename: `shipment-documents-${activeShipmentId || 'all'}-${documents.length}.csv`
     });
-    if (ok) showToast?.(`Exported ${documents.length} document(s) as CSV`, 'success');
-  };
-
-  const handleExportAllZip = async () => {
-    if (!documents.length) {
-      showToast?.('No documents to export');
-      return;
-    }
-    setBulkBusy(true);
-    try {
-      const ok = await exportDocumentsZip(documents, {
-        filename: `shipment-documents-${activeShipmentId || 'page'}-${documents.length}.zip`
-      });
-      if (ok) showToast?.(`ZIP ready — ${documents.length} document(s)`, 'success');
-    } catch {
-      showToast?.('Could not create ZIP archive');
-    } finally {
-      setBulkBusy(false);
-    }
+    if (ok) showToast?.(`Exported ${documents.length} document(s)`, 'success');
   };
 
   const handlePrintSelected = () => {
@@ -276,38 +263,14 @@ export default function ShipmentDocumentsPanel({
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => handleExportZip()}
+            onClick={handleExportAll}
             disabled={bulkBusy}
-            title="Export ZIP"
-            aria-label="Export ZIP"
+            title="Export Documents"
+            aria-label="Export Documents"
           >
-            <i className={`fas ${bulkBusy ? 'fa-spinner fa-spin' : 'fa-file-archive'}`} />
-            <span className="ship-chrome-label">Export ZIP</span>
+            <i className="fas fa-file-excel" />
+            <span className="ship-chrome-label">Export Documents</span>
           </button>
-          <div className="doc-export-all-group">
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={handleExportAll}
-              disabled={bulkBusy}
-              title="Export All Documents"
-              aria-label="Export All Documents"
-            >
-              <i className="fas fa-file-excel" />
-              <span className="ship-chrome-label">Export All Documents</span>
-            </button>
-            <button
-              type="button"
-              className="btn-ghost doc-export-all-zip"
-              onClick={handleExportAllZip}
-              disabled={bulkBusy || !documents.length}
-              title="Export documents on this page as ZIP"
-              aria-label="Export documents on this page as ZIP"
-            >
-              <i className={`fas ${bulkBusy ? 'fa-spinner fa-spin' : 'fa-file-archive'}`} />
-              <span className="ship-chrome-label">ZIP</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -345,6 +308,19 @@ export default function ShipmentDocumentsPanel({
               ))}
             </select>
           )}
+          <label className="inv-sort-control">
+            <span className="inv-sort-label">{t('Sort by')}</span>
+            <select
+              className="table-filter-select inv-sort-select"
+              value={DOCUMENT_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_DOCUMENT_SORT}
+              aria-label={t('Sort by')}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {DOCUMENT_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
         {selection.count > 0 && (

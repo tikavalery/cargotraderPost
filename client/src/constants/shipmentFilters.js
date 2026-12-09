@@ -6,6 +6,23 @@ export function statusFromShipmentChip(chip) {
   return chip;
 }
 
+export const DEFAULT_DOCUMENT_SORT = 'uploaded-desc';
+
+export const DOCUMENT_SORT_OPTIONS = [
+  { value: 'uploaded-desc', label: 'Newest uploaded' },
+  { value: 'uploaded-asc', label: 'Oldest uploaded' },
+  { value: 'updated-desc', label: 'Recently updated' },
+  { value: 'updated-asc', label: 'Least recently updated' },
+  { value: 'name-asc', label: 'Document (A–Z)' },
+  { value: 'name-desc', label: 'Document (Z–A)' },
+  { value: 'type-asc', label: 'Type (A–Z)' },
+  { value: 'type-desc', label: 'Type (Z–A)' },
+  { value: 'shipment-asc', label: 'Shipment ID (A–Z)' },
+  { value: 'shipment-desc', label: 'Shipment ID (Z–A)' },
+  { value: 'route-asc', label: 'Route (A–Z)' },
+  { value: 'route-desc', label: 'Route (Z–A)' }
+];
+
 export const SHIPMENT_SORT_OPTIONS = [
   { value: 'updated-desc', label: 'Recently updated' },
   { value: 'updated-asc', label: 'Least recently updated' },

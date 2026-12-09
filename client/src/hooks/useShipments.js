@@ -111,6 +111,7 @@ const DOC_STATUS_CHIP_MAP = {
  *   statusChip?: string,
  *   type?: string,
  *   shipmentId?: string,
+ *   sort?: string,
  *   paginated?: boolean
  * }} [options]
  */
@@ -122,6 +123,7 @@ export function useShipmentDocuments(options = {}) {
     statusChip = 'All',
     type = 'all',
     shipmentId = '',
+    sort = '',
     paginated = true
   } = options;
   const [documents, setDocuments] = useState([]);
@@ -140,6 +142,7 @@ export function useShipmentDocuments(options = {}) {
       }
       if (type && type !== 'all') params.type = type;
       if (shipmentId) params.shipmentId = shipmentId;
+      if (sort) params.sort = sort;
       if (paginated) {
         params.page = page;
         params.limit = limit;
@@ -170,7 +173,7 @@ export function useShipmentDocuments(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, statusChip, type, shipmentId, paginated]);
+  }, [page, limit, search, statusChip, type, shipmentId, sort, paginated]);
 
   useEffect(() => {
     load();

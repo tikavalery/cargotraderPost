@@ -7,6 +7,8 @@ import {
   computeLandedCost,
   formatDocumentRow,
   formatShipmentRow,
+  DOC_TYPES,
+  documentListSort,
   nextShipmentId,
   resolveClearingFee,
   shipmentByIdFilter,
@@ -746,15 +748,44 @@ export const listDocuments = asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
   const skip = (page - 1) * limit;
+  const sort = documentListSort(req.query.sort);
+  const typeSort = String(req.query.sort || '');
+  if (typeSort === 'type-asc' || typeSort === 'type-desc') {
+    const all = await ShipmentDocument.find(filter);
+    const dir = typeSort === 'type-desc' ? -1 : 1;
+    all.sort((a, b) => {
+      const labelA = DOC_TYPES[a.type]?.label || a.type || '';
+      const labelB = DOC_TYPES[b.type]?.label || b.type || '';
+      const byType = String(labelA).localeCompare(String(labelB), undefined, { sensitivity: 'base' });
+      if (byType) return byType * dir;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
+    const rows = wantsPage ? all.slice(skip, skip + limit) : all;
+    return res.json({
+      ok: true,
+      documents: rows.map(formatDocumentRow),
+      total: all.length,
+      ...(wantsPage
+        ? {
+            pagination: {
+              page,
+              pageSize: limit,
+              total: all.length,
+              pages: Math.max(1, Math.ceil(all.length / limit))
+            }
+          }
+        : {})
+    });
+  }
 
   if (!wantsPage) {
-    const docs = await ShipmentDocument.find(filter).sort({ createdAt: -1 });
+    const docs = await ShipmentDocument.find(filter).sort(sort);
     return res.json({ ok: true, documents: docs.map(formatDocumentRow), total: docs.length });
   }
 
   const [total, docs] = await Promise.all([
     ShipmentDocument.countDocuments(filter),
-    ShipmentDocument.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit)
+    ShipmentDocument.find(filter).sort(sort).skip(skip).limit(limit)
   ]);
 
   res.json({

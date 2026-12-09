@@ -22,6 +22,25 @@ export function shipmentListSort(value) {
   return SHIPMENT_LIST_SORTS[String(value || '')] || SHIPMENT_LIST_SORTS['updated-desc'];
 }
 
+const DOCUMENT_LIST_SORTS = {
+  'uploaded-desc': { createdAt: -1 },
+  'uploaded-asc': { createdAt: 1 },
+  'updated-desc': { updatedAt: -1 },
+  'updated-asc': { updatedAt: 1 },
+  'name-asc': { name: 1, createdAt: -1 },
+  'name-desc': { name: -1, createdAt: -1 },
+  'type-asc': { type: 1, createdAt: -1 },
+  'type-desc': { type: -1, createdAt: -1 },
+  'shipment-asc': { shipmentId: 1, createdAt: -1 },
+  'shipment-desc': { shipmentId: -1, createdAt: -1 },
+  'route-asc': { route: 1, createdAt: -1 },
+  'route-desc': { route: -1, createdAt: -1 }
+};
+
+export function documentListSort(value) {
+  return DOCUMENT_LIST_SORTS[String(value || '')] || DOCUMENT_LIST_SORTS['uploaded-desc'];
+}
+
 /** Lookup by shipmentId or _id without casting SHP-XXXX to ObjectId */
 export function shipmentByIdFilter(businessId, id) {
   const clauses = [{ shipmentId: id }];

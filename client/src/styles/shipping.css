@@ -773,6 +773,7 @@
   vertical-align: middle;
 }
 .doc-filters-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--border); align-items: center; }
+.doc-filters-row .inv-sort-select { min-width: 180px; }
 .doc-export-all-group {
   display: inline-flex;
   align-items: stretch;
