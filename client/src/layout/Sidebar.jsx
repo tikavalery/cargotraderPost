@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import { shippingApi } from '../services/shippingApi';
 import { usePermissions } from '../hooks/usePermissions';
+import { canViewPricingPlans } from '../utils/permissions';
 import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
 import { financeScopedPath } from '../constants/financeFilters';
@@ -431,12 +432,14 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 >
                   <i className="fas fa-user" /> {t('Profile')}
                 </NavLink>
-                <NavLink
-                  to="/pricing"
-                  className={() => `sub-nav-item${pricingActive ? ' active' : ''}`}
-                >
-                  <i className="fas fa-crown" /> {t('Pricing & Plans')}
-                </NavLink>
+                {canViewPricingPlans(role) && (
+                  <NavLink
+                    to="/pricing"
+                    className={() => `sub-nav-item${pricingActive ? ' active' : ''}`}
+                  >
+                    <i className="fas fa-crown" /> {t('Pricing & Plans')}
+                  </NavLink>
+                )}
               </div>
             )}
           </>

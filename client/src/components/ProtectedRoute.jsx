@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { can, canAny } from '../utils/permissions';
+import { can, canAny, canViewPricingPlans } from '../utils/permissions';
 
 export function PermissionRoute({ permission, redirectTo = '/dashboard' }) {
   const { user, loading } = useAuth();
@@ -12,6 +12,19 @@ export function PermissionRoute({ permission, redirectTo = '/dashboard' }) {
     );
   }
   if (!can(user?.role, permission)) return <Navigate to={redirectTo} replace />;
+  return <Outlet />;
+}
+
+export function PricingRoute() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="app-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <p style={{ color: 'var(--text-light)' }}>Loading…</p>
+      </div>
+    );
+  }
+  if (!canViewPricingPlans(user?.role)) return <Navigate to="/settings/users" replace />;
   return <Outlet />;
 }
 

@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import { ProtectedRoute, AuthRoute, PermissionRoute, PermissionAnyRoute } from './components/ProtectedRoute';
+import { ProtectedRoute, AuthRoute, PermissionRoute, PermissionAnyRoute, PricingRoute } from './components/ProtectedRoute';
 import ClerkHomeRedirect from './components/ClerkHomeRedirect';
 import RegisterPage from './views/auth/RegisterPage';
 import LoginPage from './views/auth/LoginPage';
@@ -67,7 +67,9 @@ export default function App() {
         <Route path="/inventory/grouped" element={<Navigate to="/inventory/items" replace />} />
         <Route path="/inventory/total" element={<Navigate to="/inventory/items" replace />} />
         <Route path="/inventory/returns" element={<Navigate to="/inventory/items" replace />} />
-        <Route path="/pricing" element={<PricingPlansPage />} />
+        <Route element={<PricingRoute />}>
+          <Route path="/pricing" element={<PricingPlansPage />} />
+        </Route>
         <Route element={<PlanGate feature="purchases" />}>
         <Route element={<PermissionRoute permission="managePurchases" />}>
           <Route path="/purchasing/new" element={<NewPurchasePage />} />

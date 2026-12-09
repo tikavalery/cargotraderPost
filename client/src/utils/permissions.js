@@ -92,6 +92,11 @@ export const STORE_CLERK_ROLE = 'Store Clerk';
 export const CASHIER_ROLE = 'Cashier';
 export const STOCK_CLERK_ROLE = 'Stock Clerk';
 export const STORE_SUPERVISOR_ROLE = 'Store Supervisor';
+
+/** Store supervisors manage floor staff, not the company subscription. */
+export function canViewPricingPlans(role) {
+  return role !== STORE_SUPERVISOR_ROLE;
+}
 export const STORE_MANAGER_ROLE = 'Store Manager';
 export const STORE_SCOPED_ROLES = [
   STORE_CLERK_ROLE,

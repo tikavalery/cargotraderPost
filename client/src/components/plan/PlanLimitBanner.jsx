@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { STATIC_PLANS } from '../../constants/plans';
+import { usePermissions } from '../../hooks/usePermissions';
+import { canViewPricingPlans } from '../../utils/permissions';
 import { useT } from '../../i18n/LanguageContext';
 import {
   claimPlanLimitNotice,
@@ -20,6 +22,7 @@ import {
  */
 export default function PlanLimitBanner({ feature, label, limit, used, planId, unit = '' }) {
   const t = useT();
+  const { role } = usePermissions();
   const noticeId = useRef(Symbol('plan-limit'));
   const [isOwner, setIsOwner] = useState(false);
   const [, setTick] = useState(0);
@@ -77,9 +80,11 @@ export default function PlanLimitBanner({ feature, label, limit, used, planId, u
           </p>
         )}
       </div>
-      <Link to="/pricing" className="btn btn-primary btn-sm">
-        {t('Upgrade plan')}
-      </Link>
+      {canViewPricingPlans(role) && (
+        <Link to="/pricing" className="btn btn-primary btn-sm">
+          {t('Upgrade plan')}
+        </Link>
+      )}
     </div>
   );
 }
