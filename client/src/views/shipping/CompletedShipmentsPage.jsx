@@ -121,7 +121,7 @@ export default function CompletedShipmentsPage() {
       showToast('No shipments to print');
       return;
     }
-    const ok = printShipmentsReport(filtered, { title: 'Completed Shipments Report' });
+    const ok = printShipmentsReport(selectableShipments, { title: 'Completed Shipments Report' });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 

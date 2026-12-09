@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { formatUsdAmount } from '../../utils/formatUsd';
-import { formatXaf } from '../../utils/format';
+import { shipmentLandedCostLabel } from '../../utils/shipmentExport';
 import { shipmentStatusBadgeClass } from '../../utils/shipmentStatusBadge';
 import Td from '../common/Td';
 
@@ -245,9 +244,7 @@ export default function ShipmentTableRow({
         )}
       </Td>
       <Td label="Landed Cost" className="cost-cell">
-        {s.landedCostXaf != null && s.landedCostXaf > 0
-          ? formatXaf(s.landedCostXaf)
-          : formatUsdAmount(s.landedCostUsd)}
+        {shipmentLandedCostLabel(s)}
       </Td>
       <Td label="Updated" className="updated-cell">{s.updated}</Td>
       <Td label="Actions" className="at-card-actions">

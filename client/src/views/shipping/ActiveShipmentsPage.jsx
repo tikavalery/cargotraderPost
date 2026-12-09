@@ -315,7 +315,7 @@ export default function ActiveShipmentsPage() {
       showToast('No shipments to print');
       return;
     }
-    const ok = printShipmentsReport(filtered, { title: 'Active Shipments Report' });
+    const ok = printShipmentsReport(selectableShipments, { title: 'Active Shipments Report' });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 
