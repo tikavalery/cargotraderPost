@@ -1,14 +1,14 @@
 import Store from '../models/Store.js';
 import ApiError from '../utils/ApiError.js';
-import { ROLES } from '../constants/roles.js';
+import { isStoreScopedRole } from '../constants/roles.js';
 import { itemBelongsToStore, locationLabelForStore } from './posHelpers.js';
 
 export function isStoreClerkRole(role) {
-  return role === ROLES.STORE_CLERK;
+  return isStoreScopedRole(role);
 }
 
 export function getAssignedStoreId(userDoc, businessId, businessRole) {
-  if (businessRole !== ROLES.STORE_CLERK) return null;
+  if (!isStoreScopedRole(businessRole)) return null;
   const membership = userDoc?.businesses?.find((b) => String(b.business) === String(businessId));
   const id = membership?.assignedStoreId || '';
   return id.trim() || null;
@@ -28,9 +28,9 @@ export function storeDisplayName(store) {
 }
 
 export async function validateClerkStoreAssignment(businessId, role, assignedStoreId) {
-  if (role !== ROLES.STORE_CLERK) return '';
+  if (!isStoreScopedRole(role)) return '';
   const id = String(assignedStoreId || '').trim();
-  if (!id) throw new ApiError(400, 'Assigned store is required for Store Clerk');
+  if (!id) throw new ApiError(400, 'Assigned store is required for this role');
   const store = await loadAssignedStore(businessId, id);
   if (!store) throw new ApiError(400, 'Selected store was not found or is inactive');
   return id;
@@ -40,7 +40,7 @@ export async function validateClerkStoreAssignment(businessId, role, assignedSto
 export function assertClerkStoreAccess(req, storeId) {
   const assigned = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   if (!assigned) {
-    if (req.businessRole === ROLES.STORE_CLERK) {
+    if (isStoreScopedRole(req.businessRole)) {
       throw new ApiError(403, 'No store assigned — ask your business owner to assign a store');
     }
     return;
@@ -53,7 +53,7 @@ export function assertClerkStoreAccess(req, storeId) {
 /** Force POS/sales queries to the clerk's assigned store. */
 export function clerkStoreFilter(req, requestedStoreId) {
   const assigned = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-  if (req.businessRole !== ROLES.STORE_CLERK) return requestedStoreId || null;
+  if (!isStoreScopedRole(req.businessRole)) return requestedStoreId || null;
   if (!assigned) {
     throw new ApiError(403, 'No store assigned — ask your business owner to assign a store');
   }
@@ -64,7 +64,7 @@ export function clerkStoreFilter(req, requestedStoreId) {
 }
 
 export async function filterItemsForClerk(items, businessId, storeId, businessRole) {
-  if (businessRole === ROLES.STORE_CLERK) {
+  if (isStoreScopedRole(businessRole)) {
     if (!storeId) return [];
     const store = await loadAssignedStore(businessId, storeId);
     return items.filter((item) => itemBelongsToStore(item, storeId, store));

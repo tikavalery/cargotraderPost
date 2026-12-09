@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { storesApi } from '../services/posApi';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 import { useAuth } from './AuthContext';
-import { isStoreClerk } from '../utils/permissions';
+import { isStoreScopedRole } from '../utils/permissions';
 
 const PosStoreContext = createContext(null);
 const STORAGE_KEY = 'afritrade:pos-store';
@@ -23,7 +23,7 @@ function isStoreScopedPath() {
 
 export function PosStoreProvider({ children }) {
   const { user } = useAuth();
-  const clerkStoreLocked = isStoreClerk(user?.role) && !!user?.assignedStoreId;
+  const clerkStoreLocked = isStoreScopedRole(user?.role) && !!user?.assignedStoreId;
   const lockedStoreId = clerkStoreLocked ? user.assignedStoreId : null;
   const [searchParams, setSearchParams] = useSearchParams();
   const [stores, setStores] = useState([]);

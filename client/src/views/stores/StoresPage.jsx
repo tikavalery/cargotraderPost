@@ -24,7 +24,7 @@ const BREADCRUMBS = [
 export default function StoresPage() {
   const t = useT();
   const { user } = useAuth();
-  const { isStoreClerk, canManageStores } = usePermissions();
+  const { storeHome, canManageStores } = usePermissions();
   const { showToast } = useToast();
   const { search, setSearch } = useSyncedSearch();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -112,7 +112,7 @@ export default function StoresPage() {
     }
   };
 
-  if (isStoreClerk) return <Navigate to="/stores/pos" replace />;
+  if (storeHome) return <Navigate to={storeHome} replace />;
 
   return (
     <AppShell

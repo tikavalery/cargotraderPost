@@ -28,6 +28,7 @@ import {
   activityFacets
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames } from '../utils/clerkScope.js';
+import { isStoreScopedRole } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
   getEffectiveWarehouseIds,
@@ -39,7 +40,6 @@ import {
   warehouseDisplayName,
   assertWorkerItemAccess
 } from '../utils/warehouseScope.js';
-import { ROLES } from '../constants/roles.js';
 import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
 import { canViewCost } from '../utils/costRedaction.js';
@@ -157,7 +157,7 @@ export const listLoose = asyncHandler(async (req, res) => {
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   const whIds = await getEffectiveWarehouseIds(req);
 
-  if (req.businessRole === ROLES.STORE_CLERK && !assignedStoreId) {
+  if (isStoreScopedRole(req.businessRole) && !assignedStoreId) {
     return res.json({ ok: true, data: [], pagination: { page: 1, pageSize: 25, total: 0, pages: 1 } });
   }
   if (whIds !== null && !whIds.length) {
@@ -692,7 +692,7 @@ export const getLooseOne = asyncHandler(async (req, res) => {
 
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
-  if (req.businessRole === ROLES.STORE_CLERK && !assignedStoreId) {
+  if (isStoreScopedRole(req.businessRole) && !assignedStoreId) {
     throw new ApiError(404, 'Item not found');
   }
   if (whIds !== null && !whIds.length) {
@@ -992,7 +992,7 @@ export const scanItem = asyncHandler(async (req, res) => {
   if (item) {
     const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
     const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
-    if (req.businessRole === ROLES.STORE_CLERK && !assignedStoreId) {
+    if (isStoreScopedRole(req.businessRole) && !assignedStoreId) {
       throw new ApiError(404, 'No product found for this QR code');
     }
     if (whIds !== null && !whIds.length) {
@@ -1029,7 +1029,7 @@ export const inventoryStats = asyncHandler(async (req, res) => {
     });
   }
 
-  if (req.businessRole === ROLES.STORE_CLERK) {
+  if (isStoreScopedRole(req.businessRole)) {
     return res.json({
       ok: true,
       itemCount: 0,

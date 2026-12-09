@@ -28,7 +28,9 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     canViewSettings,
     canViewStores,
     canManageSales,
-    isStoreClerk,
+    isStoreScoped,
+    storeHome,
+    role,
     isWarehouseWorker,
     canManageWarehouses
   } = usePermissions();
@@ -112,7 +114,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         </div>
       </Link>
 
-      {plan && !isStoreClerk && !isWarehouseWorker && (
+      {plan && !isStoreScoped && !isWarehouseWorker && (
         <Link to="/pricing" className="sidebar-plan-pill" title={t('{plan} plan', { plan: planName })}>
           <i className="fas fa-crown" />
           <span>{t('{plan} plan', { plan: planName })}</span>
@@ -127,7 +129,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         }}
       >
         <div className="nav-section-label"><i className="fas fa-th-large" /> <span>{t('Main')}</span></div>
-        {!isStoreClerk && !isWarehouseWorker && (
+        {!isStoreScoped && !isWarehouseWorker && (
           <NavLink
             to="/dashboard"
             className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
@@ -220,7 +222,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         )}
         {showStores && (
         <NavLink
-          to={isStoreClerk ? '/stores/pos' : '/stores'}
+          to={storeHome || '/stores'}
           className={() => `nav-item${storesActive ? ' active' : ''}`}
           title={t('Stores & Sales')}
         >
@@ -230,12 +232,12 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
         )}
         {showStores && storesActive && (
           <div className="sub-nav">
-            {!isStoreClerk && (
+            {!isStoreScoped && (
               <NavLink to="/stores" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
                 <i className="fas fa-store" /> {t('All Stores')}
               </NavLink>
             )}
-            {!isStoreClerk && storeNav.length > 0 && (
+            {storeNav.length > 0 && (
               <div className="sub-sub-nav">
                 {storeNav.map((store) => {
                   const id = store.storeId || store.id;
@@ -273,7 +275,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             <NavLink to="/stores/transactions" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-receipt" /> {t('Transactions')}
             </NavLink>
-            {!isStoreClerk && (
+            {(!isStoreScoped || role === 'Store Supervisor' || role === 'Store Manager') && (
               <NavLink to="/stores/quick-stats" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                 <i className="fas fa-chart-bar" /> {t('Quick Stats')}
               </NavLink>

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { staffApi } from '../../services/staffApi';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
-import { STORE_CLERK_ROLE, WAREHOUSE_WORKER_ROLE } from '../../utils/permissions';
+import { useAuth } from '../../context/AuthContext';
+import { STORE_SUPERVISOR_ROLE, WAREHOUSE_WORKER_ROLE, isStoreScopedRole, storeRoleHint } from '../../utils/permissions';
 
 function InviteSuccessPanel({ inviteUrl, message, onDone }) {
   const [copied, setCopied] = useState(false);
@@ -47,6 +48,8 @@ function warehouseKey(wh) {
 }
 
 export default function InviteUserModal({ open, roles, onClose, onInvited, atUserLimit = false }) {
+  const { user } = useAuth();
+  const lockedStoreId = user?.role === STORE_SUPERVISOR_ROLE ? user.assignedStoreId || '' : '';
   const [identifier, setIdentifier] = useState('');
   const [role, setRole] = useState(roles[0] || 'Store Clerk');
   const [assignedStoreId, setAssignedStoreId] = useState('');
@@ -64,7 +67,8 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
       .then((res) => {
         const list = (res.data?.data || []).filter((s) => s.active !== false);
         setStores(list);
-        if (list.length) setAssignedStoreId((prev) => prev || list[0].storeId);
+        if (lockedStoreId) setAssignedStoreId(lockedStoreId);
+        else if (list.length) setAssignedStoreId((prev) => prev || list[0].storeId);
       })
       .catch(() => setStores([]));
     warehousesApi
@@ -77,7 +81,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
         }
       })
       .catch(() => setWarehouses([]));
-  }, [open]);
+  }, [open, lockedStoreId]);
 
   if (!open) return null;
 
@@ -108,8 +112,8 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
       setError('Enter an email or phone number');
       return;
     }
-    if (role === STORE_CLERK_ROLE && !assignedStoreId) {
-      setError('Select a store for this clerk');
+    if (isStoreScopedRole(role) && !(lockedStoreId || assignedStoreId)) {
+      setError('Select a store for this role');
       return;
     }
     if (role === WAREHOUSE_WORKER_ROLE && !assignedWarehouseIds.length) {
@@ -121,7 +125,7 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
       const res = await staffApi.invite({
         identifier: identifier.trim(),
         role,
-        assignedStoreId: role === STORE_CLERK_ROLE ? assignedStoreId : '',
+        assignedStoreId: isStoreScopedRole(role) ? (lockedStoreId || assignedStoreId) : '',
         assignedWarehouseIds: role === WAREHOUSE_WORKER_ROLE ? assignedWarehouseIds : []
       });
       const payload = res.data;
@@ -199,22 +203,23 @@ export default function InviteUserModal({ open, roles, onClose, onInvited, atUse
                   Roles control what each user can access across inventory, sales, finance, and warehouses.
                 </p>
               </div>
-              {role === STORE_CLERK_ROLE && (
+              {isStoreScopedRole(role) && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="invite-store">Assigned store</label>
                   <select
                     id="invite-store"
                     className="form-select"
-                    value={assignedStoreId}
+                    value={lockedStoreId || assignedStoreId}
                     onChange={(e) => setAssignedStoreId(e.target.value)}
                     required
+                    disabled={Boolean(lockedStoreId)}
                   >
                     {stores.length === 0 && <option value="">No stores available</option>}
                     {stores.map((s) => (
                       <option key={s.storeId} value={s.storeId}>{s.name}{s.city ? ` — ${s.city}` : ''}</option>
                     ))}
                   </select>
-                  <p className="form-hint">Clerks only see inventory and POS for this store.</p>
+                  <p className="form-hint">{storeRoleHint(role)}</p>
                 </div>
               )}
               {role === WAREHOUSE_WORKER_ROLE && (

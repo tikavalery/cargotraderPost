@@ -2,9 +2,9 @@ import User from '../models/User.js';
 import Business from '../models/Business.js';
 import Store from '../models/Store.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
-import { INVITABLE_ROLES, ROLES, PERMISSIONS, HIDDEN_STAFF_ROLES } from '../constants/roles.js';
+import { INVITABLE_ROLES, ROLES, HIDDEN_STAFF_ROLES, isStoreScopedRole, rolesAssignableBy } from '../constants/roles.js';
 import { normalizeCurrency, isValidCurrency } from '../constants/currencies.js';
-import { assertCanModifyStaffTarget } from '../utils/staffAccess.js';
+import { actorStoreId, assertCanAssignStaffRole, assertCanModifyStaffTarget } from '../utils/staffAccess.js';
 import { storeDisplayName, validateClerkStoreAssignment } from '../utils/clerkScope.js';
 import {
   warehouseDisplayName,
@@ -45,9 +45,14 @@ export const listUsers = asyncHandler(async (req, res) => {
   ]);
   const storeMap = Object.fromEntries(stores.map((s) => [s.storeId, s]));
   const warehouseMap = Object.fromEntries(warehouses.map((w) => [String(w._id), w]));
-  const data = users
+  let data = users
     .map((u) => formatUserRecord(u, req.businessId, storeMap, warehouseMap))
     .filter((u) => !HIDDEN_STAFF_ROLES.includes(u.role));
+  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+    const storeId = actorStoreId(req);
+    const allowed = new Set(rolesAssignableBy(ROLES.STORE_SUPERVISOR));
+    data = data.filter((u) => allowed.has(u.role) && String(u.assignedStoreId) === String(storeId));
+  }
   res.json({ ok: true, data });
 });
 
@@ -78,6 +83,15 @@ export const updateUser = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Cannot change the business owner role');
   }
 
+  const supervisorStoreId = actorStoreId(req);
+  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+    const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
+    assertCanAssignStaffRole(req.businessRole, current?.role, {
+      actorStoreId: supervisorStoreId,
+      targetStoreId: current?.assignedStoreId
+    });
+  }
+
   const { role, isActive, name, assignedStoreId, assignedWarehouseIds } = req.body;
   const membership = user.businesses.find((b) => String(b.business) === String(req.businessId));
   const nextRole = role !== undefined ? role : membership?.role || user.role;
@@ -96,8 +110,12 @@ export const updateUser = asyncHandler(async (req, res) => {
     if (membership) membership.role = role;
     const member = business.members.find((m) => String(m.user) === String(user._id));
     if (member) member.role = role;
-    if (role !== ROLES.STORE_CLERK) nextStoreId = '';
+    if (!isStoreScopedRole(role)) nextStoreId = '';
     if (role !== ROLES.WAREHOUSE_WORKER) nextWarehouseIds = [];
+    assertCanAssignStaffRole(req.businessRole, role, {
+      actorStoreId: supervisorStoreId,
+      targetStoreId: isStoreScopedRole(role) ? (nextStoreId || supervisorStoreId) : ''
+    });
   }
 
   if (assignedStoreId !== undefined) {
@@ -107,7 +125,8 @@ export const updateUser = asyncHandler(async (req, res) => {
     nextWarehouseIds = Array.isArray(assignedWarehouseIds) ? assignedWarehouseIds : [];
   }
 
-  if (nextRole === ROLES.STORE_CLERK) {
+  if (isStoreScopedRole(nextRole)) {
+    if (req.businessRole === ROLES.STORE_SUPERVISOR) nextStoreId = supervisorStoreId;
     nextStoreId = await validateClerkStoreAssignment(req.businessId, nextRole, nextStoreId);
     nextWarehouseIds = [];
   } else if (nextRole === ROLES.WAREHOUSE_WORKER) {
@@ -165,6 +184,13 @@ export const deleteUser = asyncHandler(async (req, res) => {
   }
   if (String(user._id) === String(req.userDoc._id)) {
     throw new ApiError(400, 'You cannot remove your own account');
+  }
+  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+    const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
+    assertCanAssignStaffRole(req.businessRole, current?.role, {
+      actorStoreId: actorStoreId(req),
+      targetStoreId: current?.assignedStoreId
+    });
   }
 
   const isMember = user.businesses.some((b) => String(b.business) === String(req.businessId));

@@ -11,7 +11,7 @@ router.use(protect, attachUser, businessContext, requireBusiness);
 const viewAuth = authorizeAnyPermission('manageSales', 'viewStores');
 const manageSalesAuth = authorizePermission('manageSales');
 const storeAdminAuth = authorizePermission('manageBusiness');
-const inventoryAuth = authorizePermission('manageInventory');
+const inventoryAuth = authorizeAnyPermission('manageInventory', 'manageStoreStock');
 
 router.get('/', viewAuth, storeCtrl.listStores);
 router.get('/transfer-destinations/warehouses', viewAuth, storeCtrl.listTransferWarehouses);

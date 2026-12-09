@@ -1,3 +1,5 @@
+import { isStoreScopedRole } from '../../utils/permissions';
+
 function Field({ label, value }) {
   return (
     <div className="settings-view-field">
@@ -32,7 +34,7 @@ export default function ViewStaffModal({ open, record, type, onClose, onResend }
             <Field label="Email" value={record.email} />
             <Field label="Phone" value={record.phone} />
             <Field label="Role" value={record.role} />
-            {record.role === 'Store Clerk' && (
+            {isStoreScopedRole(record.role) && (
               <Field
                 label="Assigned store"
                 value={record.assignedStoreName || record.assignedStoreId || '—'}

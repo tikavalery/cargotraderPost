@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { staffApi } from '../../services/staffApi';
 import InviteUserModal from '../../components/settings/InviteUserModal';
 import StaffTableActions from '../../components/settings/StaffTableActions';
-import { canModifyStaff } from '../../utils/permissions';
+import { canModifyStaff, isStoreScopedRole, rolesAssignableBy } from '../../utils/permissions';
 import ViewStaffModal from '../../components/settings/ViewStaffModal';
 import EditStaffModal from '../../components/settings/EditStaffModal';
 import DeleteStaffConfirmModal from '../../components/settings/DeleteStaffConfirmModal';
@@ -21,6 +21,10 @@ function RoleBadge({ role }) {
   const colors = {
     'Business Owner': '#E85D26',
     'Store Clerk': '#27AE60',
+    Cashier: '#16A085',
+    'Stock Clerk': '#2E86AB',
+    'Store Supervisor': '#D35400',
+    'Store Manager': '#1A5276',
     'Warehouse Worker': '#1A3C5E',
     Accountant: '#8E44AD',
     Admin: '#E74C3C',
@@ -35,7 +39,7 @@ function RoleBadge({ role }) {
 }
 
 function assignmentLabel(record) {
-  if (record.role === 'Store Clerk') return record.assignedStoreName || '—';
+  if (isStoreScopedRole(record.role)) return record.assignedStoreName || '—';
   if (record.role === 'Warehouse Worker') {
     return record.assignedWarehousesLabel || record.assignedWarehouseNames?.join(', ') || '—';
   }
@@ -87,8 +91,11 @@ export default function UsersStaffPage() {
             i.status === 'pending' && i.role !== 'Individual Seller' && i.role !== 'Viewer'
         )
       );
+      const allowed = rolesAssignableBy(user?.role);
       setRoles(
-        (rolesRes.data.data || []).filter((r) => r !== 'Individual Seller' && r !== 'Viewer')
+        (rolesRes.data.data || []).filter(
+          (r) => r !== 'Individual Seller' && r !== 'Viewer' && (!allowed || allowed.includes(r))
+        )
       );
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load staff');
@@ -111,7 +118,7 @@ export default function UsersStaffPage() {
       showToast(
         record?.role === 'Business Owner'
           ? 'Cannot edit the business owner'
-          : 'Managers cannot edit their own record'
+          : 'You cannot edit your own record'
       );
       return;
     }

@@ -840,6 +840,10 @@ const fr = {
   'Business Owner': 'Propriétaire',
   Manager: 'Responsable',
   'Store Clerk': 'Vendeur',
+  Cashier: 'Caissier',
+  'Stock Clerk': 'Commis de stock',
+  'Store Supervisor': 'Superviseur de magasin',
+  'Store Manager': 'Gérant de magasin',
   'Warehouse Worker': 'Magasinier',
   Accountant: 'Comptable',
 

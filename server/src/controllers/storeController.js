@@ -5,7 +5,7 @@ import HeldSale from '../models/HeldSale.js';
 import RegisterSession from '../models/RegisterSession.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { getAssignedStoreId, assertClerkStoreAccess } from '../utils/clerkScope.js';
-import { ROLES } from '../constants/roles.js';
+import { isStoreScopedRole } from '../constants/roles.js';
 import { getStoreInventoryItems } from '../utils/posHelpers.js';
 import { formatStockItem, formatWarehouseCard, batchWarehouseStockCounts, timeAgo } from '../utils/warehouseHelpers.js';
 import {
@@ -37,7 +37,7 @@ export const listStores = asyncHandler(async (req, res) => {
   docs = aligned.map((d) => (d.toObject ? d.toObject() : d));
 
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-  if (req.businessRole === ROLES.STORE_CLERK) {
+  if (isStoreScopedRole(req.businessRole)) {
     if (!assignedStoreId) {
       docs = [];
     } else {

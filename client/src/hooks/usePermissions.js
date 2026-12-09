@@ -6,6 +6,9 @@ import {
   canViewCost,
   canViewStores,
   isStoreClerk,
+  isStoreScopedRole,
+  storeRoleHome,
+  rolesAssignableBy,
   isWarehouseWorker,
   isManager,
   isAccountant,
@@ -23,6 +26,9 @@ export function usePermissions() {
   return {
     role,
     isStoreClerk: isStoreClerk(role),
+    isStoreScoped: isStoreScopedRole(role),
+    storeHome: storeRoleHome(role),
+    assignableRoles: rolesAssignableBy(role),
     isWarehouseWorker: isWarehouseWorker(role),
     isManager: isManager(role),
     isAccountant: isAccountant(role),
@@ -51,6 +57,7 @@ export function usePermissions() {
     canAccessPurchasing: canAny(role, ['viewPurchases', 'managePurchases']),
     canAccessWarehouses: canAny(role, ['viewWarehouses', 'manageInventory']),
     canAccessShipping: canAny(role, ['viewShipments', 'manageShipments']),
-    inventoryReadOnly: isStoreClerk(role) || isOperationsReadOnly(role) || !canManageInventory(role)
+    canManageStoreStock: can(role, 'manageStoreStock'),
+    inventoryReadOnly: isOperationsReadOnly(role) || !canManageInventory(role)
   };
 }

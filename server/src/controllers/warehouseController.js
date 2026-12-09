@@ -31,6 +31,7 @@ import { findStore } from '../utils/storeHelpers.js';
 import { StoreLog } from '../models/Store.js';
 import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore } from '../utils/posHelpers.js';
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
+import { isStoreScopedRole, ROLES } from '../constants/roles.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
@@ -426,6 +427,20 @@ export const transferStock = asyncHandler(async (req, res) => {
   const transferLines = normalizeTransferLines(items, itemIds);
   if (!transferLines.length) throw new ApiError(400, 'No items selected');
 
+  if (req.businessRole === ROLES.CASHIER || req.businessRole === ROLES.STORE_SUPERVISOR) {
+    throw new ApiError(403, 'You do not have access to move store stock');
+  }
+  if (isStoreScopedRole(req.businessRole)) {
+    if (sourceType === 'store') assertClerkStoreAccess(req, fromStoreId);
+    if (destinationType === 'store') assertClerkStoreAccess(req, toDestinationId);
+    if (destinationType === 'shipment' || (sourceType === 'shipment' && destinationType !== 'store')) {
+      throw new ApiError(403, 'You can only move stock for your store');
+    }
+    if (destinationType === 'warehouse' && sourceType !== 'store') {
+      throw new ApiError(403, 'You can only send stock out from your store');
+    }
+  }
+
   let fromWh = null;
   let fromStore = null;
   let fromShipment = null;
@@ -452,7 +467,7 @@ export const transferStock = asyncHandler(async (req, res) => {
     toWh = await findWarehouseScoped(req, toDestinationId);
     toLocation = toWh.name;
   } else if (destinationType === 'store') {
-    if (sourceType !== 'store' && !canAccessAllWarehouses(req.businessRole)) {
+    if (!isStoreScopedRole(req.businessRole) && sourceType !== 'store' && !canAccessAllWarehouses(req.businessRole)) {
       throw new ApiError(403, 'Warehouse workers cannot transfer stock to stores');
     }
     toStore = await findStore(req.businessId, toDestinationId);

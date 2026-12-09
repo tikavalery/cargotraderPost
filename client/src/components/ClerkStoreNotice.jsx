@@ -2,8 +2,8 @@ import { usePermissions } from '../hooks/usePermissions';
 
 /** Shown when a store clerk has no store assigned yet. */
 export default function ClerkStoreNotice() {
-  const { isStoreClerk, assignedStoreId, role } = usePermissions();
-  if (!isStoreClerk || assignedStoreId) return null;
+  const { isStoreScoped, assignedStoreId, role } = usePermissions();
+  if (!isStoreScoped || assignedStoreId) return null;
 
   return (
     <div
@@ -20,7 +20,7 @@ export default function ClerkStoreNotice() {
       role="alert"
     >
       <strong>No store assigned.</strong> Your business owner must assign you to a store under{' '}
-      <strong>Settings → Users &amp; Staff</strong> before you can view {role === 'Store Clerk' ? 'inventory or sales' : 'data'}.
+      <strong>Settings → Users &amp; Staff</strong> before you can work in your store as {role || 'staff'}.
     </div>
   );
 }

@@ -16,7 +16,7 @@ router.get('/:warehouseId', viewAuth, ctrl.getWarehouse);
 router.get('/:warehouseId/stock', viewAuth, ctrl.getStock);
 router.get('/:warehouseId/logs', viewAuth, ctrl.getLogs);
 
-router.post('/transfer', authorizeAnyPermission('manageInventory', 'manageSales'), ctrl.transferStock);
+router.post('/transfer', authorizeAnyPermission('manageInventory', 'manageSales', 'manageStoreStock'), ctrl.transferStock);
 router.post('/', authorizePermission('manageWarehouses'), enforceWarehouseLimit, ctrl.createWarehouse);
 router.put('/:warehouseId', authorizePermission('manageWarehouses'), ctrl.updateWarehouse);
 router.delete('/:warehouseId', authorizePermission('manageWarehouses'), ctrl.deleteWarehouse);

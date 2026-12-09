@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
-import { STORE_CLERK_ROLE, WAREHOUSE_WORKER_ROLE } from '../../utils/permissions';
+import { useAuth } from '../../context/AuthContext';
+import { STORE_SUPERVISOR_ROLE, WAREHOUSE_WORKER_ROLE, isStoreScopedRole, storeRoleHint } from '../../utils/permissions';
 
 function warehouseKey(wh) {
   return String(wh._id || wh.id || '');
 }
 
 export default function EditStaffModal({ open, record, type, roles, onClose, onSave, saving }) {
+  const { user } = useAuth();
+  const lockedStoreId = user?.role === STORE_SUPERVISOR_ROLE ? user.assignedStoreId || '' : '';
   const [form, setForm] = useState({
     name: '',
     role: '',
@@ -56,12 +59,13 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (form.role === STORE_CLERK_ROLE && !form.assignedStoreId) return;
+    const storeId = lockedStoreId || form.assignedStoreId;
+    if (isStoreScopedRole(form.role) && !storeId) return;
     if (form.role === WAREHOUSE_WORKER_ROLE && !form.assignedWarehouseIds.length) return;
     if (isInvite) {
       onSave({
         role: form.role,
-        assignedStoreId: form.role === STORE_CLERK_ROLE ? form.assignedStoreId : '',
+        assignedStoreId: isStoreScopedRole(form.role) ? storeId : '',
         assignedWarehouseIds: form.role === WAREHOUSE_WORKER_ROLE ? form.assignedWarehouseIds : []
       });
     } else {
@@ -69,7 +73,7 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
         name: form.name.trim(),
         role: form.role,
         isActive: form.isActive,
-        assignedStoreId: form.role === STORE_CLERK_ROLE ? form.assignedStoreId : '',
+        assignedStoreId: isStoreScopedRole(form.role) ? storeId : '',
         assignedWarehouseIds: form.role === WAREHOUSE_WORKER_ROLE ? form.assignedWarehouseIds : []
       });
     }
@@ -117,21 +121,23 @@ export default function EditStaffModal({ open, record, type, roles, onClose, onS
                 ))}
               </select>
             </div>
-            {form.role === STORE_CLERK_ROLE && (
+            {isStoreScopedRole(form.role) && (
               <div className="form-group">
                 <label className="form-label" htmlFor="edit-staff-store">Assigned store</label>
                 <select
                   id="edit-staff-store"
                   className="form-select"
-                  value={form.assignedStoreId}
+                  value={lockedStoreId || form.assignedStoreId}
                   onChange={(e) => setForm((f) => ({ ...f, assignedStoreId: e.target.value }))}
                   required
+                  disabled={Boolean(lockedStoreId)}
                 >
                   <option value="">Select store…</option>
                   {stores.map((s) => (
                     <option key={s.storeId} value={s.storeId}>{s.name}{s.city ? ` — ${s.city}` : ''}</option>
                   ))}
                 </select>
+                <p className="form-hint">{storeRoleHint(form.role)}</p>
               </div>
             )}
             {form.role === WAREHOUSE_WORKER_ROLE && (

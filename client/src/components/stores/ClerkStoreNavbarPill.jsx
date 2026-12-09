@@ -2,8 +2,8 @@ import { usePermissions } from '../../hooks/usePermissions';
 
 /** Assigned store badge for store clerks — shown in the top navbar on every page. */
 export default function ClerkStoreNavbarPill() {
-  const { isStoreClerk, assignedStoreId, assignedStoreName } = usePermissions();
-  if (!isStoreClerk || !assignedStoreId) return null;
+  const { isStoreScoped, assignedStoreId, assignedStoreName } = usePermissions();
+  if (!isStoreScoped || !assignedStoreId) return null;
 
   const label = assignedStoreName || 'Your store';
 
