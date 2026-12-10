@@ -989,11 +989,6 @@
     transform: none;
   }
 
-  /* Navbar already has All Stores / Open POS on this page */
-  .store-inventory-panel .store-inv-banner-nav {
-    display: none;
-  }
-
   .store-inventory-panel .fw-modal-tabs {
     min-height: 0;
     padding: 4px 10px;

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import PosNavbar from '../../components/stores/PosNavbar';
 import StoreInventoryPanel from '../../components/stores/StoreInventoryPanel';
@@ -122,19 +121,7 @@ export default function StoreInventoryPage() {
           { label: 'Stores', to: '/stores' },
           { label: 'Store Inventory', current: true }
         ]}
-        navbarRight={
-          <div className="header-actions store-inventory-nav">
-            <PosNavbar />
-            <Link to="/stores/pos" className="pos-back-link" title="Open POS" aria-label="Open POS">
-              <i className="fas fa-cash-register" />
-              <span className="store-inv-chrome-label">Open POS</span>
-            </Link>
-            <Link to="/stores" className="pos-back-link" title="All Stores" aria-label="All Stores">
-              <i className="fas fa-store" />
-              <span className="store-inv-chrome-label">All Stores</span>
-            </Link>
-          </div>
-        }
+        navbarRight={<PosNavbar />}
       >
         <div className="content store-inventory-page">
           <ClerkStoreNotice />
