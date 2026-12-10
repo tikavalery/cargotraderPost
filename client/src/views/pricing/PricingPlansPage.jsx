@@ -8,6 +8,7 @@ import PricingCurrentPlanBadge from '../../components/pricing/PricingCurrentPlan
 import PricingPlanCard from '../../components/pricing/PricingPlanCard';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { usePermissions } from '../../hooks/usePermissions';
+import { roleHome } from '../../utils/permissions';
 import { usePricingStripeAutoSync } from '../../hooks/usePricingStripeAutoSync';
 import { markStripeFlow } from '../../hooks/useSubscriptionStripeSync';
 import { useToast } from '../../context/ToastContext';
@@ -38,7 +39,7 @@ export default function PricingPlansPage() {
   const location = useLocation();
   const upgradeFeature = location.state?.upgradeFeature;
   const { plan: currentPlan, reload, syncAndReload, loading: planLoading } = useSubscription();
-  const { canManageStores, canViewPricing } = usePermissions();
+  const { canManageStores, canViewPricing, role } = usePermissions();
   const { showToast } = useToast();
 
   const handleAutoSyncStart = useCallback(() => setSyncing(true), []);
@@ -204,7 +205,7 @@ export default function PricingPlansPage() {
   }
 
   if (canViewPricing === false) {
-    return <Navigate to="/stores/quick-stats" replace />;
+    return <Navigate to={roleHome(role)} replace />;
   }
 
   return (

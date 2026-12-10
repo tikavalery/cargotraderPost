@@ -6,6 +6,7 @@ import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
+import { usePermissions } from '../../hooks/usePermissions';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
 import PlanLimitBanner from '../plan/PlanLimitBanner';
 import { showPlanLimit } from '../../utils/planLimitNotice';
@@ -18,6 +19,7 @@ const MAX_BYTES = 3 * 1024 * 1024;
  */
 export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange, onAnalysisApply }) {
   const inputRef = useRef(null);
+  const { canViewPricing } = usePermissions();
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
   const { planId, aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
@@ -167,6 +169,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
                 <span className="pur-ai-chrome-label">{analyzing ? 'Reading…' : 'Read Receipt'}</span>
               </button>
           ) : (
+            {canViewPricing ? (
             <Link
               to="/pricing"
               state={{ upgradeFeature: 'purchaseAiFill' }}
@@ -176,6 +179,12 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </Link>
+            ) : (
+            <span className="pur-ai-btn pur-ai-btn-analyze" title="Ask the business owner or a manager to change the plan">
+              <i className="fas fa-lock" />
+              <span className="pur-ai-chrome-label">Unlock AI</span>
+            </span>
+            )}
           )}
         </div>
       </div>

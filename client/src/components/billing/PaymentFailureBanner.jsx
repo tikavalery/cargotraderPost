@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import ManageBillingButton from './ManageBillingButton';
@@ -21,7 +20,7 @@ function formatGraceDate(value) {
  */
 export default function PaymentFailureBanner() {
   const { plan, isPastDue, graceDaysRemaining, gracePeriodEnd } = useSubscription();
-  const { canManageStores } = usePermissions();
+  const { canManageStores, canViewPricing } = usePermissions();
   const dismissKey = gracePeriodEnd ? `${DISMISS_PREFIX}${new Date(gracePeriodEnd).toISOString()}` : '';
   const [dismissed, setDismissed] = useState(false);
 
@@ -64,15 +63,11 @@ export default function PaymentFailureBanner() {
           </p>
         </div>
         <div className="payment-failure-banner-actions">
-          {canManageStores ? (
+          {canViewPricing && canManageStores && (
             <ManageBillingButton
               className="btn btn-sm payment-failure-banner-btn"
               label="Update payment"
             />
-          ) : (
-            <Link to="/pricing" className="btn btn-sm payment-failure-banner-btn">
-              View plans
-            </Link>
           )}
           <button type="button" className="payment-failure-banner-dismiss" onClick={handleDismiss} aria-label="Dismiss">
             <i className="fas fa-times" />

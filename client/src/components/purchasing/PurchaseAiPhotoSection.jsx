@@ -6,6 +6,7 @@ import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
+import { usePermissions } from '../../hooks/usePermissions';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
 import PlanLimitBanner from '../plan/PlanLimitBanner';
 import { showPlanLimit } from '../../utils/planLimitNotice';
@@ -18,6 +19,7 @@ const MAX_BYTES = 3 * 1024 * 1024;
  * AI Purchase Assistant shares the monthly AI quota: Free (10) / Professional (6,000) / Plus (20,000) / Enterprise (unlimited).
  */
 export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, onAnalysisApply }) {
+  const { canViewPricing } = usePermissions();
   const inputRef = useRef(null);
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
@@ -173,6 +175,7 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
                 <span className="pur-ai-chrome-label">{analyzing ? 'Analyzing…' : 'Run Assistant'}</span>
               </button>
           ) : (
+            {canViewPricing ? (
             <Link
               to="/pricing"
               state={{ upgradeFeature: 'purchaseAiFill' }}
@@ -184,6 +187,12 @@ export default function PurchaseAiPhotoSection({ photos = [], onPhotosChange, on
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI Purchase Assistant</span>
             </Link>
+            ) : (
+            <span className="pur-ai-btn pur-ai-btn-analyze" title="Ask the business owner or a manager to change the plan">
+              <i className="fas fa-lock" />
+              <span className="pur-ai-chrome-label">Unlock AI Purchase Assistant</span>
+            </span>
+            )}
           )}
         </div>
       </div>

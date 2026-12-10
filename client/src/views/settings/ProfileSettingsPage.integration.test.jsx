@@ -138,6 +138,7 @@ describe('Settings Profile page (integration)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Users & Staff/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Pricing & Plans/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Profile/i })).toBeInTheDocument();
   });
 

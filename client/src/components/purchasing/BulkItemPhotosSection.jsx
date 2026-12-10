@@ -6,6 +6,7 @@ import { usePlanUsage } from '../../hooks/usePlanUsage';
 import { purchaseAiApi } from '../../services/purchaseApi';
 import { estimateDataUrlBytes, normalizeImageDataUrl, normalizeImageFile } from '../../utils/imageUpload';
 import PurchaseCameraModal from './PurchaseCameraModal';
+import { usePermissions } from '../../hooks/usePermissions';
 import PlanUpgradeBanner from '../plan/PlanUpgradeBanner';
 import PlanLimitBanner from '../plan/PlanLimitBanner';
 import { showPlanLimit } from '../../utils/planLimitNotice';
@@ -27,6 +28,7 @@ export default function BulkItemPhotosSection({
   lines = []
 }) {
   const inputRef = useRef(null);
+  const { canViewPricing } = usePermissions();
   const { showToast } = useToast();
   const { hasFeature, loading: planLoading } = useSubscription();
   const { planId, aiLimit, aiUsed, aiRemaining, atAiLimit, reload: reloadUsage } = usePlanUsage();
@@ -233,6 +235,7 @@ export default function BulkItemPhotosSection({
                 <span className="pur-ai-chrome-label">{matching ? 'Matching…' : 'Match to lines'}</span>
               </button>
           ) : (
+            {canViewPricing ? (
             <Link
               to="/pricing"
               state={{ upgradeFeature: 'purchaseAiFill' }}
@@ -242,6 +245,12 @@ export default function BulkItemPhotosSection({
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </Link>
+            ) : (
+            <span className="pur-ai-btn pur-ai-btn-analyze" title="Ask the business owner or a manager to change the plan">
+              <i className="fas fa-lock" />
+              <span className="pur-ai-chrome-label">Unlock AI</span>
+            </span>
+            )}
           )}
         </div>
       </div>

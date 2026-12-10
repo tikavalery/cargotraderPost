@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { can, canAny, canViewPricingPlans } from '../utils/permissions';
+import { can, canAny, canViewPricingPlans, roleHome } from '../utils/permissions';
 
 export function PermissionRoute({ permission, redirectTo = '/dashboard' }) {
   const { user, loading } = useAuth();
@@ -24,7 +24,7 @@ export function PricingRoute() {
       </div>
     );
   }
-  if (!canViewPricingPlans(user)) return <Navigate to="/stores/quick-stats" replace />;
+  if (!canViewPricingPlans(user)) return <Navigate to={roleHome(user)} replace />;
   return <Outlet />;
 }
 

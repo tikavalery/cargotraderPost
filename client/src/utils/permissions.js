@@ -105,19 +105,27 @@ export function effectiveRole(userOrRole) {
   return String(membership?.role || userOrRole.role || '').trim();
 }
 
-const PRICING_PLAN_ROLES = new Set([
-  'business owner',
-  'manager',
-  'admin',
-  'accountant',
-  'warehouse supervisor'
-]);
+const PRICING_PLAN_ROLES = new Set(['business owner', 'manager']);
 
-/** Store supervisors manage floor staff, not the company subscription. */
+function isPricingRole(role) {
+  return PRICING_PLAN_ROLES.has(String(role || '').trim().toLowerCase());
+}
+
+/**
+ * Pricing & Plans is only for the business owner and the manager.
+ * The signed-in role and the role on this business must both qualify,
+ * so a staff membership cannot inherit access from the other field.
+ */
 export function canViewPricingPlans(userOrRole) {
-  const role = effectiveRole(userOrRole).toLowerCase();
-  if (!role || role === 'store supervisor') return false;
-  return PRICING_PLAN_ROLES.has(role);
+  if (!userOrRole) return false;
+  if (typeof userOrRole === 'string') return isPricingRole(userOrRole);
+  return isPricingRole(userOrRole.role) && isPricingRole(effectiveRole(userOrRole));
+}
+
+/** Where to send someone who opened Pricing & Plans without access. */
+export function roleHome(userOrRole) {
+  const role = effectiveRole(userOrRole);
+  return storeRoleHome(role) || warehouseRoleHome(role) || shippingRoleHome(role) || '/dashboard';
 }
 export const STORE_MANAGER_ROLE = 'Store Manager';
 export const STORE_SCOPED_ROLES = [
