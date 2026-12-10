@@ -154,8 +154,56 @@ export const WAREHOUSE_SCOPED_ROLES = [
 export const MANAGER_ROLE = 'Manager';
 export const ACCOUNTANT_ROLE = 'Accountant';
 
+function normalizeRole(role) {
+  return String(role || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+/** Every role attached to this sign-in: account role and this business membership. */
+export function sessionRoles(userOrRole) {
+  if (!userOrRole) return [];
+  if (typeof userOrRole === 'string') {
+    const role = normalizeRole(userOrRole);
+    return role ? [role] : [];
+  }
+  const roles = [userOrRole.role, effectiveRole(userOrRole)];
+  const businessId = userOrRole.defaultBusinessId;
+  const memberships = Array.isArray(userOrRole.businesses) ? userOrRole.businesses : [];
+  memberships.forEach((entry) => {
+    if (!businessId || String(entry?.business) === String(businessId)) roles.push(entry?.role);
+  });
+  return [...new Set(roles.map(normalizeRole).filter(Boolean))];
+}
+
 export function can(role, permission) {
-  return (PERMISSIONS[permission] || []).includes(role);
+  const allowed = (PERMISSIONS[permission] || []).map(normalizeRole);
+  return allowed.includes(normalizeRole(role));
+}
+
+const SETTINGS_ROLES = new Set([
+  'business owner',
+  'manager',
+  'accountant',
+  'store manager',
+  'store supervisor',
+  'warehouse supervisor',
+  'admin'
+]);
+
+const STAFF_ADMIN_ROLES = new Set([
+  'business owner',
+  'manager',
+  'store manager',
+  'store supervisor',
+  'warehouse supervisor',
+  'admin'
+]);
+
+export function canViewSettingsPage(userOrRole) {
+  return sessionRoles(userOrRole).some((role) => SETTINGS_ROLES.has(role));
+}
+
+export function canManageStaffPage(userOrRole) {
+  return sessionRoles(userOrRole).some((role) => STAFF_ADMIN_ROLES.has(role));
 }
 
 export function canAny(role, permissions) {

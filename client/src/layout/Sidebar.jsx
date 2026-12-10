@@ -135,6 +135,36 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
           if (event.target.closest('.nav-item')) onExpand?.();
         }}
       >
+        {isStoreScoped && canViewSettings && (
+          <>
+            <NavLink
+              to={settingsHome}
+              className={() => `nav-item${settingsActive ? ' active' : ''}`}
+              title={t('Settings')}
+            >
+              <i className="fas fa-cog" />
+              <span className="nav-label">{t('Settings')}</span>
+            </NavLink>
+            {settingsActive && (
+              <div className="sub-nav">
+                {canManageUsers && (
+                  <NavLink
+                    to="/settings/users"
+                    className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}
+                  >
+                    <i className="fas fa-users" /> {t('Users & Staff')}
+                  </NavLink>
+                )}
+                <NavLink
+                  to="/settings/profile"
+                  className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}
+                >
+                  <i className="fas fa-user" /> {t('Profile')}
+                </NavLink>
+              </div>
+            )}
+          </>
+        )}
         <div className="nav-section-label"><i className="fas fa-th-large" /> <span>{t('Main')}</span></div>
         {!isStoreScoped && !isWarehouseWorker && !shippingHome && (
           <NavLink
@@ -408,7 +438,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
           </>
         )}
 
-        {canViewSettings && (
+        {!isStoreScoped && canViewSettings && (
           <>
             <div className="nav-section-label"><i className="fas fa-sliders-h" /> <span>{t('System')}</span></div>
             <NavLink

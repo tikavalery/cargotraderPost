@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { can, canAny, canViewPricingPlans, effectiveRole, roleHome } from '../utils/permissions';
+import { can, canAny, canViewPricingPlans, canViewSettingsPage, canManageStaffPage, effectiveRole, roleHome } from '../utils/permissions';
 
 export function PermissionRoute({ permission, redirectTo = '/dashboard' }) {
   const { user, loading } = useAuth();
@@ -11,7 +11,12 @@ export function PermissionRoute({ permission, redirectTo = '/dashboard' }) {
       </div>
     );
   }
-  if (!can(effectiveRole(user), permission)) return <Navigate to={redirectTo} replace />;
+  const allowed = permission === 'viewSettings'
+    ? canViewSettingsPage(user)
+    : permission === 'manageUsers'
+      ? canManageStaffPage(user)
+      : can(effectiveRole(user), permission);
+  if (!allowed) return <Navigate to={redirectTo} replace />;
   return <Outlet />;
 }
 

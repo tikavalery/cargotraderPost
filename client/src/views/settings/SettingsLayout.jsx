@@ -1,6 +1,6 @@
 import { Navigate, Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { can, canViewPricingPlans, effectiveRole } from '../../utils/permissions';
+import { canViewPricingPlans, canViewSettingsPage, canManageStaffPage } from '../../utils/permissions';
 import AppShell from '../../layout/AppShell';
 import { useT } from '../../i18n/LanguageContext';
 
@@ -8,9 +8,8 @@ export default function SettingsLayout() {
   const t = useT();
   const { user, loading } = useAuth();
   const location = useLocation();
-  const role = effectiveRole(user);
-  const canManageUsers = user && can(role, 'manageUsers');
-  const canViewSettings = user && can(role, 'viewSettings');
+  const canManageUsers = user && canManageStaffPage(user);
+  const canViewSettings = user && canViewSettingsPage(user);
   const showPricing = canViewPricingPlans(user);
 
   if (loading) {

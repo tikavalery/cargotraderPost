@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useT } from '../i18n/LanguageContext';
 import { displayBusinessName } from '../utils/displayBusinessName';
-import { STORE_CLERK_ROLE } from '../utils/permissions';
+import { STORE_CLERK_ROLE, canManageStaffPage, canViewSettingsPage } from '../utils/permissions';
 
 function getInitials(name) {
   return (name || 'U')
@@ -98,7 +98,7 @@ export default function NavbarUserMenu({
 
   const handleProfile = () => {
     setOpen(false);
-    navigate('/settings/profile');
+    navigate(canManageStaffPage(user) ? '/settings/users' : '/settings/profile');
   };
 
   if (!user) return null;
@@ -117,10 +117,12 @@ export default function NavbarUserMenu({
             </div>
           </div>
           <div className="nav-user-dropdown-divider" />
-          <button type="button" className="nav-user-dropdown-item" role="menuitem" onClick={handleProfile}>
-            <i className="fas fa-user-cog" aria-hidden />
-            Profile Settings
-          </button>
+          {canViewSettingsPage(user) && (
+            <button type="button" className="nav-user-dropdown-item" role="menuitem" onClick={handleProfile}>
+              <i className="fas fa-cog" aria-hidden />
+              {canManageStaffPage(user) ? 'Settings' : 'Profile Settings'}
+            </button>
+          )}
           <button
             type="button"
             className="nav-user-dropdown-item danger"
