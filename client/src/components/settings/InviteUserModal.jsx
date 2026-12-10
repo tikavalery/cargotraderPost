@@ -3,7 +3,7 @@ import { staffApi } from '../../services/staffApi';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
+import { effectiveRole, isStoreScopedRole, isStoreStaffLead, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function InviteSuccessPanel({ inviteUrl, emailSent, identifier, role, placeLabel, onDone }) {
   const [copied, setCopied] = useState(false);
@@ -66,7 +66,7 @@ function warehouseKey(wh) {
 
 export default function InviteUserModal({ open, roles, onClose, onInvited, atUserLimit = false }) {
   const { user } = useAuth();
-  const lockedStoreId = user?.role === STORE_SUPERVISOR_ROLE ? user.assignedStoreId || '' : '';
+  const lockedStoreId = isStoreStaffLead(effectiveRole(user)) ? user.assignedStoreId || '' : '';
   const [identifier, setIdentifier] = useState('');
   const [role, setRole] = useState(roles[0] || 'Store Clerk');
   const [assignedStoreId, setAssignedStoreId] = useState('');

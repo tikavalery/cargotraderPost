@@ -1,5 +1,5 @@
 import ApiError from './ApiError.js';
-import { ROLES, rolesAssignableBy } from '../constants/roles.js';
+import { ROLES, isStoreStaffLead, rolesAssignableBy } from '../constants/roles.js';
 import { getAssignedStoreId } from './clerkScope.js';
 import { getAssignedWarehouseIds } from './warehouseScope.js';
 
@@ -7,7 +7,7 @@ import { getAssignedWarehouseIds } from './warehouseScope.js';
 export function assertCanModifyStaffTarget(req, targetUserId) {
   if (
     req.businessRole !== ROLES.MANAGER &&
-    req.businessRole !== ROLES.STORE_SUPERVISOR &&
+    !isStoreStaffLead(req.businessRole) &&
     req.businessRole !== ROLES.WAREHOUSE_SUPERVISOR
   ) {
     return;
@@ -27,7 +27,7 @@ export function assertCanAssignStaffRole(
   if (!allowed.includes(targetRole)) {
     throw new ApiError(403, 'You cannot assign that role');
   }
-  if (actorRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(actorRole)) {
     if (!actorStoreId) {
       throw new ApiError(403, 'No store assigned — ask your business owner to assign a store');
     }

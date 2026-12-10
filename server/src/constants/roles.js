@@ -69,10 +69,21 @@ export function isStoreScopedRole(role) {
   return STORE_SCOPED_ROLES.includes(role);
 }
 
-/** Store Supervisor may invite and edit only the floor roles at their own store. */
+/** Store leads invite staff only at their own store. */
+export function isStoreStaffLead(role) {
+  return role === ROLES.STORE_SUPERVISOR || role === ROLES.STORE_MANAGER;
+}
+
+/**
+ * Store Supervisor invites floor staff. Store Manager also invites the supervisor.
+ * Both stay on their assigned store.
+ */
 export function rolesAssignableBy(actorRole) {
   if (actorRole === ROLES.STORE_SUPERVISOR) {
     return [ROLES.CASHIER, ROLES.STOCK_CLERK, ROLES.STORE_CLERK];
+  }
+  if (actorRole === ROLES.STORE_MANAGER) {
+    return [ROLES.STORE_SUPERVISOR, ROLES.CASHIER, ROLES.STOCK_CLERK, ROLES.STORE_CLERK];
   }
   if (actorRole === ROLES.WAREHOUSE_SUPERVISOR) {
     return [ROLES.RECEIVING_CLERK, ROLES.PICKER, ROLES.INVENTORY_CONTROLLER, ROLES.WAREHOUSE_WORKER];
@@ -205,11 +216,12 @@ export const PERMISSIONS = {
   viewFinance: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.ACCOUNTANT, ROLES.ADMIN],
   manageFinance: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.ACCOUNTANT, ROLES.ADMIN],
 
-  manageUsers: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.STORE_SUPERVISOR, ROLES.WAREHOUSE_SUPERVISOR, ROLES.ADMIN],
+  manageUsers: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.STORE_MANAGER, ROLES.STORE_SUPERVISOR, ROLES.WAREHOUSE_SUPERVISOR, ROLES.ADMIN],
   viewSettings: [
     ROLES.BUSINESS_OWNER,
     ROLES.MANAGER,
     ROLES.ACCOUNTANT,
+    ROLES.STORE_MANAGER,
     ROLES.STORE_SUPERVISOR,
     ROLES.WAREHOUSE_SUPERVISOR,
     ROLES.ADMIN

@@ -4,7 +4,7 @@ import { useToast } from '../../context/ToastContext';
 import { staffApi } from '../../services/staffApi';
 import InviteUserModal from '../../components/settings/InviteUserModal';
 import StaffTableActions from '../../components/settings/StaffTableActions';
-import { canModifyStaff, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../../utils/permissions';
+import { canModifyStaff, effectiveRole, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../../utils/permissions';
 import ViewStaffModal from '../../components/settings/ViewStaffModal';
 import EditStaffModal from '../../components/settings/EditStaffModal';
 import DeleteStaffConfirmModal from '../../components/settings/DeleteStaffConfirmModal';
@@ -100,7 +100,7 @@ export default function UsersStaffPage() {
             i.status === 'pending' && i.role !== 'Individual Seller' && i.role !== 'Viewer'
         )
       );
-      const allowed = rolesAssignableBy(user?.role);
+      const allowed = rolesAssignableBy(effectiveRole(user));
       setRoles(
         (rolesRes.data.data || []).filter(
           (r) => r !== 'Individual Seller' && r !== 'Viewer' && (!allowed || allowed.includes(r))

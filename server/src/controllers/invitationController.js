@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import Business from '../models/Business.js';
 import StaffInvitation from '../models/StaffInvitation.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
-import { INVITABLE_ROLES, ROLES, PERMISSIONS, HIDDEN_STAFF_ROLES, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
+import { INVITABLE_ROLES, ROLES, PERMISSIONS, HIDDEN_STAFF_ROLES, isStoreScopedRole, isStoreStaffLead, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
 import { normalizeIdentifier } from '../utils/tokens.js';
 import {
   generateInviteToken,
@@ -119,9 +119,9 @@ export const listInvitations = asyncHandler(async (req, res) => {
   let data = invites
     .map((inv) => formatInvite(inv, inv.invitedBy, storeMap, warehouseMap))
     .filter((inv) => !HIDDEN_STAFF_ROLES.includes(inv.role));
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     const storeId = actorStoreId(req);
-    const allowed = new Set(rolesAssignableBy(ROLES.STORE_SUPERVISOR));
+    const allowed = new Set(rolesAssignableBy(req.businessRole));
     data = data.filter((inv) => allowed.has(inv.role) && String(inv.assignedStoreId) === String(storeId));
   }
   if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
@@ -174,7 +174,7 @@ export const createInvitation = asyncHandler(async (req, res) => {
   const inviter = await resolveInviter(req);
 
   let storeForRole = isStoreScopedRole(role) ? assignedStoreId : '';
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     storeForRole = actorStoreId(req);
   }
   assertCanAssignStaffRole(req.businessRole, role, {
@@ -263,7 +263,7 @@ export const updateInvitation = asyncHandler(async (req, res) => {
     status: 'pending'
   });
   if (!invitation) throw new ApiError(404, 'Pending invitation not found');
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     assertCanAssignStaffRole(req.businessRole, invitation.role, {
       actorStoreId: actorStoreId(req),
       targetStoreId: invitation.assignedStoreId
@@ -277,7 +277,7 @@ export const updateInvitation = asyncHandler(async (req, res) => {
   }
   invitation.role = role;
   let storeForRole = isStoreScopedRole(role) ? (assignedStoreId ?? invitation.assignedStoreId) : '';
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) storeForRole = actorStoreId(req);
+  if (isStoreStaffLead(req.businessRole)) storeForRole = actorStoreId(req);
   assertCanAssignStaffRole(req.businessRole, role, {
     actorStoreId: actorStoreId(req),
     targetStoreId: storeForRole
@@ -313,7 +313,7 @@ export const revokeInvitation = asyncHandler(async (req, res) => {
     status: 'pending'
   });
   if (!invitation) throw new ApiError(404, 'Pending invitation not found');
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     assertCanAssignStaffRole(req.businessRole, invitation.role, {
       actorStoreId: actorStoreId(req),
       targetStoreId: invitation.assignedStoreId
@@ -338,7 +338,7 @@ export const resendInvitation = asyncHandler(async (req, res) => {
     status: 'pending'
   });
   if (!invitation) throw new ApiError(404, 'Pending invitation not found');
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     assertCanAssignStaffRole(req.businessRole, invitation.role, {
       actorStoreId: actorStoreId(req),
       targetStoreId: invitation.assignedStoreId

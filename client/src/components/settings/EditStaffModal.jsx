@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { storesApi } from '../../services/posApi';
 import { warehousesApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { STORE_SUPERVISOR_ROLE, isStoreScopedRole, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
+import { effectiveRole, isStoreScopedRole, isStoreStaffLead, isWarehouseScopedRole, shippingRoleHint, storeRoleHint, warehouseRoleHint } from '../../utils/permissions';
 
 function warehouseKey(wh) {
   return String(wh._id || wh.id || '');
@@ -10,7 +10,7 @@ function warehouseKey(wh) {
 
 export default function EditStaffModal({ open, record, type, roles, onClose, onSave, saving }) {
   const { user } = useAuth();
-  const lockedStoreId = user?.role === STORE_SUPERVISOR_ROLE ? user.assignedStoreId || '' : '';
+  const lockedStoreId = isStoreStaffLead(effectiveRole(user)) ? user.assignedStoreId || '' : '';
   const [form, setForm] = useState({
     name: '',
     role: '',

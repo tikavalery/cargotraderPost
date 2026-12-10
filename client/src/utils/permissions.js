@@ -84,8 +84,8 @@ export const PERMISSIONS = {
   manageSales: ['Business Owner', 'Manager', 'Store Clerk', 'Cashier', 'Store Manager', 'Individual Seller', 'Admin'],
   viewFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
   manageFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
-  manageUsers: ['Business Owner', 'Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin'],
-  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Supervisor', 'Warehouse Supervisor', 'Admin']
+  manageUsers: ['Business Owner', 'Manager', 'Store Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin'],
+  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin']
 };
 
 export const STORE_CLERK_ROLE = 'Store Clerk';
@@ -178,9 +178,16 @@ export function storeRoleHome(role) {
   return '';
 }
 
+export function isStoreStaffLead(role) {
+  return role === STORE_SUPERVISOR_ROLE || role === STORE_MANAGER_ROLE;
+}
+
 export function rolesAssignableBy(actorRole) {
   if (actorRole === STORE_SUPERVISOR_ROLE) {
     return [CASHIER_ROLE, STOCK_CLERK_ROLE, STORE_CLERK_ROLE];
+  }
+  if (actorRole === STORE_MANAGER_ROLE) {
+    return [STORE_SUPERVISOR_ROLE, CASHIER_ROLE, STOCK_CLERK_ROLE, STORE_CLERK_ROLE];
   }
   if (actorRole === WAREHOUSE_SUPERVISOR_ROLE) {
     return [RECEIVING_CLERK_ROLE, PICKER_ROLE, INVENTORY_CONTROLLER_ROLE, WAREHOUSE_WORKER_ROLE];
@@ -257,7 +264,9 @@ export function storeRoleHint(role) {
   if (role === STORE_SUPERVISOR_ROLE) {
     return 'Supervisors manage cashiers, stock clerks, and store clerks, and can view this store’s reports.';
   }
-  if (role === STORE_MANAGER_ROLE) return 'Store managers run sales, inventory, and reports for this store only.';
+  if (role === STORE_MANAGER_ROLE) {
+    return 'Store managers run this store’s sales, inventory, and reports, and can invite the supervisor and floor staff for this store.';
+  }
   if (role === STORE_CLERK_ROLE) return 'Clerks only see inventory and POS for this store.';
   return '';
 }
@@ -276,10 +285,11 @@ export function warehouseRoleHint(role) {
 
 export function canModifyStaff(row, currentUser) {
   if (row?.role === 'Business Owner') return false;
+  const actorRole = effectiveRole(currentUser);
   const selfLocked =
-    currentUser?.role === MANAGER_ROLE ||
-    currentUser?.role === STORE_SUPERVISOR_ROLE ||
-    currentUser?.role === WAREHOUSE_SUPERVISOR_ROLE;
+    actorRole === MANAGER_ROLE ||
+    isStoreStaffLead(actorRole) ||
+    actorRole === WAREHOUSE_SUPERVISOR_ROLE;
   if (selfLocked && row?.id && currentUser?.id && String(row.id) === String(currentUser.id)) {
     return false;
   }

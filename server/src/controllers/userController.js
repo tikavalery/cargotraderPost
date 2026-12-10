@@ -2,7 +2,7 @@ import User from '../models/User.js';
 import Business from '../models/Business.js';
 import Store from '../models/Store.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
-import { INVITABLE_ROLES, ROLES, HIDDEN_STAFF_ROLES, isStoreScopedRole, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
+import { INVITABLE_ROLES, ROLES, HIDDEN_STAFF_ROLES, isStoreScopedRole, isStoreStaffLead, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
 import { normalizeCurrency, isValidCurrency } from '../constants/currencies.js';
 import { actorStoreId, actorWarehouseIds, assertCanAssignStaffRole, assertCanModifyStaffTarget } from '../utils/staffAccess.js';
 import { storeDisplayName, validateClerkStoreAssignment } from '../utils/clerkScope.js';
@@ -50,9 +50,9 @@ export const listUsers = asyncHandler(async (req, res) => {
   let data = users
     .map((u) => formatUserRecord(u, req.businessId, storeMap, warehouseMap))
     .filter((u) => !HIDDEN_STAFF_ROLES.includes(u.role));
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     const storeId = actorStoreId(req);
-    const allowed = new Set(rolesAssignableBy(ROLES.STORE_SUPERVISOR));
+    const allowed = new Set(rolesAssignableBy(req.businessRole));
     data = data.filter((u) => allowed.has(u.role) && String(u.assignedStoreId) === String(storeId));
   }
   if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
@@ -93,7 +93,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   }
 
   const supervisorStoreId = actorStoreId(req);
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
     assertCanAssignStaffRole(req.businessRole, current?.role, {
       actorStoreId: supervisorStoreId,
@@ -142,7 +142,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   }
 
   if (isStoreScopedRole(nextRole)) {
-    if (req.businessRole === ROLES.STORE_SUPERVISOR) nextStoreId = supervisorStoreId;
+    if (isStoreStaffLead(req.businessRole)) nextStoreId = supervisorStoreId;
     nextStoreId = await validateClerkStoreAssignment(req.businessId, nextRole, nextStoreId);
     nextWarehouseIds = [];
   } else if (isWarehouseScopedRole(nextRole)) {
@@ -202,7 +202,7 @@ export const deleteUser = asyncHandler(async (req, res) => {
   if (String(user._id) === String(req.userDoc._id)) {
     throw new ApiError(400, 'You cannot remove your own account');
   }
-  if (req.businessRole === ROLES.STORE_SUPERVISOR) {
+  if (isStoreStaffLead(req.businessRole)) {
     const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
     assertCanAssignStaffRole(req.businessRole, current?.role, {
       actorStoreId: actorStoreId(req),
