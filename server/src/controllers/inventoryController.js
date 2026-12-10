@@ -27,7 +27,8 @@ import {
   sortActivityRows,
   activityFacets
 } from '../utils/inventoryActivityLog.js';
-import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames } from '../utils/clerkScope.js';
+import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
+import { matchesStoreLocation } from '../utils/posHelpers.js';
 import { isStoreScopedRole } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
@@ -279,7 +280,31 @@ async function attachActivityItems(businessId, rows) {
   return rows;
 }
 
+function activityBelongsToStore(row, store) {
+  if (!store) return true;
+  if (row.storeId && String(row.storeId) === String(store.storeId)) return true;
+  const label = String(row.locationName || row.locationLabel || row.location || '').trim();
+  if (!label) return false;
+  if (matchesStoreLocation(label, store.storeId, store)) return true;
+  const name = String(store.name || '').trim().toLowerCase();
+  return Boolean(name) && label.toLowerCase().includes(name);
+}
+
 export const listActivityLog = asyncHandler(async (req, res) => {
+  const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
+  const clerkStore = isStoreScopedRole(req.businessRole)
+    ? await loadAssignedStore(req.businessId, assignedStoreId)
+    : null;
+  if (isStoreScopedRole(req.businessRole) && !clerkStore) {
+    return res.json({
+      ok: true,
+      data: [],
+      summary: { total: 0, inbound: 0, outbound: 0, net: 0 },
+      facets: { users: [], items: [] },
+      pagination: { page: 1, pageSize: 25, total: 0, pages: 1 }
+    });
+  }
+
   const type = String(req.query.type || 'all').toLowerCase();
   const locationKind = String(req.query.locationKind || 'all').toLowerCase();
   const action = String(req.query.action || 'all').trim().toLowerCase();
@@ -301,15 +326,20 @@ export const listActivityLog = asyncHandler(async (req, res) => {
   const fetchLimit = 500;
 
   const [whLogs, storeLogs, purchases, warehouses, stores] = await Promise.all([
-    locationKind === 'store'
+    locationKind === 'store' && !clerkStore
       ? Promise.resolve([])
       : WarehouseLog.find({ business: req.businessId, ...typeFilter, ...sourceFilter })
           .sort({ createdAt: -1 })
           .limit(fetchLimit)
           .lean(),
-    locationKind === 'warehouse'
+    locationKind === 'warehouse' && !clerkStore
       ? Promise.resolve([])
-      : StoreLog.find({ business: req.businessId, ...typeFilter, ...sourceFilter })
+      : StoreLog.find({
+          business: req.businessId,
+          ...(clerkStore ? { storeId: clerkStore.storeId } : {}),
+          ...typeFilter,
+          ...sourceFilter
+        })
           .sort({ createdAt: -1 })
           .limit(fetchLimit)
           .lean(),
@@ -493,9 +523,10 @@ export const listActivityLog = asyncHandler(async (req, res) => {
       if (l._purchaseSynthetic && purchaseLoggedKeys.has(l._descKey)) return false;
       // Synthetic purchase rows only cover receives (inbound)
       if (l._purchaseSynthetic && type === 'outbound') return false;
-      if (locationKind === 'warehouse' && l.locationKind !== 'warehouse') return false;
-      if (locationKind === 'store' && l.locationKind !== 'store') return false;
-      if (locationKind === 'shipment' && l.locationKind !== 'shipment') return false;
+      if (!clerkStore && locationKind === 'warehouse' && l.locationKind !== 'warehouse') return false;
+      if (!clerkStore && locationKind === 'store' && l.locationKind !== 'store') return false;
+      if (!clerkStore && locationKind === 'shipment' && l.locationKind !== 'shipment') return false;
+      if (clerkStore && !activityBelongsToStore(l, clerkStore)) return false;
       return true;
     });
 

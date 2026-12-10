@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import { inventoryItemsApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import { printActivityLogReport } from '../../utils/activityLogExport';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
@@ -139,6 +140,8 @@ export default function InventoryActivityLogPage() {
   const t = useT();
   const locale = useLocale();
   const { user: authUser } = useAuth();
+  const { isStoreScoped, assignedStoreName } = usePermissions();
+  const storeLogLabel = assignedStoreName || 'Your store';
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
   const [facets, setFacets] = useState({ users: [], items: [] });
@@ -462,18 +465,24 @@ export default function InventoryActivityLogPage() {
                   </button>
                 ))}
               </div>
-              <select
-                className="filter-select"
-                value={locationKind}
-                onChange={(e) => setLocationKind(e.target.value)}
-                aria-label={t('Location type')}
-              >
-                {LOCATION_FILTERS.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {t(f.label)}
-                  </option>
-                ))}
-              </select>
+              {isStoreScoped ? (
+                <span className="filter-select" aria-label={t('Location type')}>
+                  {storeLogLabel}
+                </span>
+              ) : (
+                <select
+                  className="filter-select"
+                  value={locationKind}
+                  onChange={(e) => setLocationKind(e.target.value)}
+                  aria-label={t('Location type')}
+                >
+                  {LOCATION_FILTERS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {t(f.label)}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 

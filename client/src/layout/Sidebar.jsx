@@ -68,6 +68,9 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const showShipping = canAccessShipping && hasFeature('shipping');
   const showStores = canViewStores && hasFeature('pos');
   const { stores: storeNav } = useStores({ lite: true, enabled: showStores });
+  const visibleStores = isStoreScoped
+    ? storeNav.filter((store) => user?.assignedStoreId && (store.storeId || store.id) === user.assignedStoreId)
+    : storeNav;
   const planName = t(plan?.name || 'Free');
 
   return (
@@ -243,9 +246,9 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <i className="fas fa-store" /> {t('All Stores')}
               </NavLink>
             )}
-            {storeNav.length > 0 && (
+            {visibleStores.length > 0 && (
               <div className="sub-sub-nav">
-                {storeNav.map((store) => {
+                {visibleStores.map((store) => {
                   const id = store.storeId || store.id;
                   if (!id) return null;
                   const openStore = new URLSearchParams(location.search).get('store');
