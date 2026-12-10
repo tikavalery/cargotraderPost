@@ -84,27 +84,10 @@ export default function WarehousesPage() {
   const [detailPage, setDetailPage] = useState(1);
   const [detailPageSize, setDetailPageSize] = useState(25);
 
-  const filtered = useMemo(() => {
-    let list = warehouses.map((w) => ({ ...w, selectId: w.id }));
-    if (warehouseCtx?.isWarehouseWorker && warehouseCtx?.warehouseId) {
-      list = list.filter((w) => warehouseMatches(w, warehouseCtx.warehouseId));
-    }
-    return list;
-  }, [warehouses, warehouseCtx?.isWarehouseWorker, warehouseCtx?.warehouseId]);
-
-  useEffect(() => {
-    if (!warehouseCtx?.isWarehouseWorker || !warehouseCtx?.warehouseId || !detailOpen) return;
-    const match = warehouses.find((w) => warehouseMatches(w, warehouseCtx.warehouseId));
-    if (match && selectedId !== match.id) {
-      setSelectedId(match.id);
-    }
-  }, [
-    warehouseCtx?.isWarehouseWorker,
-    warehouseCtx?.warehouseId,
-    warehouses,
-    detailOpen,
-    selectedId
-  ]);
+  const filtered = useMemo(
+    () => warehouses.map((w) => ({ ...w, selectId: w.id })),
+    [warehouses]
+  );
 
   useEffect(() => {
     const id = setTimeout(() => setDetailSearchDebounced(detailSearch.trim()), 300);
@@ -164,6 +147,7 @@ export default function WarehousesPage() {
     setDetailPageSize(25);
     setDetailOpen(true);
     openedStockRef.current = id;
+    if (warehouseCtx?.canSwitch) warehouseCtx.setWarehouseId(id);
     const next = new URLSearchParams(searchParams);
     if (next.get('stock') !== id) {
       next.set('stock', id);
@@ -197,7 +181,28 @@ export default function WarehousesPage() {
     }
     setSelectedId(match.id);
     setDetailOpen(true);
-  }, [stockParam, warehouses]);
+    if (warehouseCtx?.canSwitch) warehouseCtx.setWarehouseId(match.id);
+  }, [stockParam, warehouses, warehouseCtx?.canSwitch, warehouseCtx?.setWarehouseId]);
+
+  useEffect(() => {
+    const onWarehouseChanged = (event) => {
+      if (!detailOpen) return;
+      const id = event.detail?.warehouseId;
+      if (!id) return;
+      const match = warehouses.find((w) => warehouseMatches(w, id));
+      if (!match) return;
+      setSelectedId(match.id);
+      const key = match.warehouseId || match.id;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (next.get('stock') === key) return prev;
+        next.set('stock', key);
+        return next;
+      }, { replace: true });
+    };
+    window.addEventListener('afritrade:warehouse-changed', onWarehouseChanged);
+    return () => window.removeEventListener('afritrade:warehouse-changed', onWarehouseChanged);
+  }, [detailOpen, warehouses, setSearchParams]);
 
   const handleAdd = async (form) => {
     if (atWarehouseLimit) {
@@ -352,7 +357,7 @@ export default function WarehousesPage() {
 
         <WarehouseLimitBanner />
 
-        <WarehouseWorkerNotice />
+        <WarehouseWorkerNotice showViewing={false} />
         <AccountantReadOnlyNotice module="warehouses" />
 
         {loading && <p style={{ color: 'var(--text-light)' }}><i className="fas fa-spinner fa-spin" /> {t('Loading warehouses…')}</p>}

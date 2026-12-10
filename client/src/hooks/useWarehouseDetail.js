@@ -64,6 +64,13 @@ export function useWarehouseDetail(warehouseId, {
   }, [warehouseId, category, group, sort, search, page, limit, paginated]);
 
   useEffect(() => {
+    setWarehouse(null);
+    setStock([]);
+    setGroups([]);
+    setLogs([]);
+  }, [warehouseId]);
+
+  useEffect(() => {
     load();
   }, [load]);
 

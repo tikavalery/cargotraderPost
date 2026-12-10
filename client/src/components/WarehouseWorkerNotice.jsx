@@ -3,7 +3,7 @@ import { useWarehouseWorker } from '../context/WarehouseWorkerContext';
 import { useT } from '../i18n/LanguageContext';
 
 /** Shown when a warehouse worker has no warehouses assigned yet. */
-export default function WarehouseWorkerNotice() {
+export default function WarehouseWorkerNotice({ showViewing = true }) {
   const t = useT();
   const { isWarehouseWorker, assignedWarehouseIds, warehouseScopeMessage } = usePermissions();
   const ctx = useWarehouseWorker();
@@ -34,8 +34,11 @@ export default function WarehouseWorkerNotice() {
   }
 
   const activeName = ctx?.activeWarehouse?.name;
+  if (ctx?.canSwitch) {
+    if (!showViewing || !activeName) return null;
+  }
   const message = ctx?.canSwitch && activeName
-    ? t('Viewing stock for {name}. Switch warehouses from the top navbar.', { name: activeName })
+    ? t('Viewing stock for {name}.', { name: activeName })
     : warehouseScopeMessage;
 
   if (!message) return null;

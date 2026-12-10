@@ -59,12 +59,19 @@ export function WarehouseWorkerProvider({ children }) {
         setWarehouses(scoped);
 
         let preferred = '';
+        const stockFromUrl = (() => {
+          try {
+            return new URLSearchParams(window.location.search).get('stock') || '';
+          } catch {
+            return '';
+          }
+        })();
         if (locked) preferred = assignedIds[0];
         else {
           try {
-            preferred = warehouseId || localStorage.getItem(STORAGE_KEY) || assignedIds[0];
+            preferred = stockFromUrl || warehouseId || localStorage.getItem(STORAGE_KEY) || assignedIds[0];
           } catch {
-            preferred = warehouseId || assignedIds[0];
+            preferred = stockFromUrl || warehouseId || assignedIds[0];
           }
         }
         const match = scoped.find((w) => warehouseMatches(w, preferred));
@@ -107,6 +114,7 @@ export function WarehouseWorkerProvider({ children }) {
       const wh = warehouses.find((w) => warehouseMatches(w, id));
       if (!wh) return;
       const key = warehouseKey(wh);
+      if (String(warehouseId) === key) return;
       setWarehouseIdState(key);
       try {
         localStorage.setItem(STORAGE_KEY, key);
@@ -117,7 +125,7 @@ export function WarehouseWorkerProvider({ children }) {
         new CustomEvent('afritrade:warehouse-changed', { detail: { warehouseId: key } })
       );
     },
-    [canSwitch, warehouses]
+    [canSwitch, warehouses, warehouseId]
   );
 
   const activeWarehouse = useMemo(() => {

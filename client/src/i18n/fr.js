@@ -456,6 +456,7 @@ const fr = {
     'Le propriétaire de l’entreprise doit vous assigner au moins un entrepôt sous',
   'Settings → Users & Staff': 'Paramètres → Utilisateurs et personnel',
   'before you can view inventory.': 'avant que vous puissiez voir l’inventaire.',
+  'Viewing stock for {name}.': 'Affichage du stock pour {name}.',
   'Viewing stock for {name}. Switch warehouses from the top navbar.':
     'Affichage du stock pour {name}. Changez d’entrepôt depuis la barre de navigation.',
   Expense: 'Dépense',
