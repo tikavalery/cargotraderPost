@@ -234,8 +234,7 @@ export default function BulkItemPhotosSection({
                 <i className={`fas ${matching ? 'fa-spinner fa-spin' : 'fa-link'}`} />
                 <span className="pur-ai-chrome-label">{matching ? 'Matching…' : 'Match to lines'}</span>
               </button>
-          ) : (
-            {canViewPricing ? (
+          ) : canViewPricing ? (
             <Link
               to="/pricing"
               state={{ upgradeFeature: 'purchaseAiFill' }}
@@ -245,12 +244,11 @@ export default function BulkItemPhotosSection({
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </Link>
-            ) : (
+          ) : (
             <span className="pur-ai-btn pur-ai-btn-analyze" title="Ask the business owner or a manager to change the plan">
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </span>
-            )}
           )}
         </div>
       </div>

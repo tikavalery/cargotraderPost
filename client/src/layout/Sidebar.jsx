@@ -178,6 +178,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
           </NavLink>
         )}
         {canViewInventory && (
+        <>
         <NavLink
           to="/inventory/items"
           className={() => `nav-item${inventoryActive ? ' active' : ''}`}
@@ -208,6 +209,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             </NavLink>
           </div>
         )}
+        </>
         )}
 
         <div className="nav-section-label"><i className="fas fa-shopping-bag" /> <span>{t('Commerce')}</span></div>

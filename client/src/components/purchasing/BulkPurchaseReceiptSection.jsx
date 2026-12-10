@@ -168,8 +168,7 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
                 <i className={`fas ${analyzing ? 'fa-spinner fa-spin' : 'fa-robot'}`} />
                 <span className="pur-ai-chrome-label">{analyzing ? 'Reading…' : 'Read Receipt'}</span>
               </button>
-          ) : (
-            {canViewPricing ? (
+          ) : canViewPricing ? (
             <Link
               to="/pricing"
               state={{ upgradeFeature: 'purchaseAiFill' }}
@@ -179,12 +178,11 @@ export default function BulkPurchaseReceiptSection({ photos = [], onPhotosChange
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </Link>
-            ) : (
+          ) : (
             <span className="pur-ai-btn pur-ai-btn-analyze" title="Ask the business owner or a manager to change the plan">
               <i className="fas fa-lock" />
               <span className="pur-ai-chrome-label">Unlock AI</span>
             </span>
-            )}
           )}
         </div>
       </div>
