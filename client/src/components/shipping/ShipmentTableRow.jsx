@@ -168,6 +168,7 @@ export default function ShipmentTableRow({
   refreshingLocationId,
   selectable = false,
   pickerMode = false,
+  hideLandedCost = false,
   selected = false,
   onToggleSelect
 }) {
@@ -261,7 +262,7 @@ export default function ShipmentTableRow({
         )}
       </Td>
       )}
-      {!pickerMode && (
+      {!pickerMode && !hideLandedCost && (
       <Td label="Landed Cost" className="cost-cell">
         {shipmentLandedCostLabel(s)}
       </Td>

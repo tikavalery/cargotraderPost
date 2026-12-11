@@ -7,11 +7,25 @@ export function isPickerRole(role) {
   return role === ROLES.PICKER;
 }
 
-export async function pickerWarehouses(req) {
-  if (!isPickerRole(req.businessRole)) return null;
+export function isWarehouseSupervisorRole(role) {
+  return role === ROLES.WAREHOUSE_SUPERVISOR;
+}
+
+export function isShipmentScopedRole(role) {
+  return isPickerRole(role) || isWarehouseSupervisorRole(role);
+}
+
+/** Warehouses that limit this user's shipment view. Null means the role is not warehouse-scoped. */
+export async function shipmentScopeWarehouses(req) {
+  if (!isShipmentScopedRole(req.businessRole)) return null;
   const ids = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole) || [];
   if (!ids.length) return [];
   return loadAssignedWarehouses(req.businessId, ids);
+}
+
+export async function pickerWarehouses(req) {
+  if (!isPickerRole(req.businessRole)) return null;
+  return shipmentScopeWarehouses(req);
 }
 
 export function shipmentMatchesPickerWarehouses(doc, warehouses) {
@@ -80,6 +94,37 @@ const PICKER_HIDDEN_FIELDS = [
 
 const PICKING_DONE = new Set(['Arrived', 'Completed', 'Cancelled', 'Delivered']);
 
+const SUPERVISOR_HIDDEN_FIELDS = [
+  'landedCostUsd',
+  'landedCostXaf',
+  'goodsCost',
+  'shippingCost',
+  'dutiesCost',
+  'clearingCost',
+  'salesRevenue',
+  'insurancePct',
+  'dutyPct',
+  'vatPct'
+];
+
+export function stripSupervisorShipment(row) {
+  if (!row) return row;
+  const next = { ...row };
+  for (const key of SUPERVISOR_HIDDEN_FIELDS) delete next[key];
+  if (next.tracking && typeof next.tracking === 'object') {
+    const tracking = { ...next.tracking };
+    delete tracking.landedCostSheet;
+    next.tracking = tracking;
+  }
+  return next;
+}
+
+export function presentShipmentRow(role, row) {
+  if (isPickerRole(role)) return stripPickerShipment(row);
+  if (isWarehouseSupervisorRole(role)) return stripSupervisorShipment(row);
+  return row;
+}
+
 export function stripPickerShipment(row) {
   if (!row) return row;
   const next = { ...row };
@@ -105,7 +150,7 @@ export function stripPickerItem(row, picks = {}) {
 }
 
 export async function assertPickerShipment(req, doc) {
-  const warehouses = await pickerWarehouses(req);
+  const warehouses = await shipmentScopeWarehouses(req);
   if (warehouses === null) return;
   if (shipmentMatchesPickerWarehouses(doc, warehouses)) return;
   const ids = (warehouses || []).map((wh) => wh._id);

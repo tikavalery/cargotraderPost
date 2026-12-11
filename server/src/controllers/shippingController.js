@@ -53,10 +53,11 @@ import { isCloudinaryConfigured } from '../config/cloudinary.js';
 import {
   assertPickerShipment,
   isPickerRole,
+  isWarehouseSupervisorRole,
   pickerShipmentClause,
-  pickerWarehouses,
-  stripPickerItem,
-  stripPickerShipment
+  presentShipmentRow,
+  shipmentScopeWarehouses,
+  stripPickerItem
 } from '../utils/pickerShipmentScope.js';
 
 async function resolveDocumentFileUrl(businessId, fileUrl, fileName) {
@@ -138,7 +139,7 @@ export const listShipments = asyncHandler(async (req, res) => {
     filter.shipmentId = new RegExp(String(req.query.year));
   }
   Object.assign(filter, buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest', 'container']));
-  const pickerScope = await pickerWarehouses(req);
+  const pickerScope = await shipmentScopeWarehouses(req);
   if (pickerScope && !pickerScope.length) {
     return res.json({
       ok: true,
@@ -163,11 +164,10 @@ export const listShipments = asyncHandler(async (req, res) => {
   ]);
 
   await applyLiveItemCounts(req.businessId, docs);
-  const present = (row) => (pickerScope ? stripPickerShipment(row) : row);
 
   res.json({
     ok: true,
-    shipments: docs.map((doc) => present(formatShipmentRow(doc))),
+    shipments: docs.map((doc) => presentShipmentRow(req.businessRole, formatShipmentRow(doc))),
     pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
     facets: {
       carriers: sortedLabels(carriers),
@@ -181,7 +181,7 @@ export const getShipment = asyncHandler(async (req, res) => {
   await assertPickerShipment(req, doc);
   await applyLiveItemCounts(req.businessId, [doc]);
   const row = formatShipmentRow(doc);
-  res.json({ ok: true, data: isPickerRole(req.businessRole) ? stripPickerShipment(row) : row });
+  res.json({ ok: true, data: presentShipmentRow(req.businessRole, row) });
 });
 
 export const listShipmentItems = asyncHandler(async (req, res) => {
@@ -189,12 +189,13 @@ export const listShipmentItems = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   await assertPickerShipment(req, doc);
   const picker = isPickerRole(req.businessRole);
+  const hideGoodsTotal = picker || isWarehouseSupervisorRole(req.businessRole);
   const picks = doc.tracking?.picks || {};
   let data = await getShipmentItems(req.businessId, doc);
   if (picker) data = data.map((row) => stripPickerItem(row, picks));
 
   // Full-shipment purchase cost (all lines), independent of table filters/pagination
-  const goodsCostXaf = picker
+  const goodsCostXaf = hideGoodsTotal
     ? 0
     : data.reduce(
     (sum, row) => sum + (Number(row.qty) || 0) * (Number(row.purchasePrice) || 0),
@@ -629,7 +630,11 @@ export const patchCosts = asyncHandler(async (req, res) => {
 
 /** Landed cost worksheet: per-item editable costs + extra fees (XAF). */
 export const getLandedCostSheet = asyncHandler(async (req, res) => {
+  if (isWarehouseSupervisorRole(req.businessRole)) {
+    throw new ApiError(403, 'Landed cost is not available for this role');
+  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
   await applyLiveItemCounts(req.businessId, [doc]);
   const items = await getShipmentItems(req.businessId, doc);
   const saved = readLandedCostSheet(doc);
@@ -784,7 +789,7 @@ export const confirmShipmentPick = asyncHandler(async (req, res) => {
 
 export const getStats = asyncHandler(async (req, res) => {
   const businessId = req.businessId;
-  const pickerScope = await pickerWarehouses(req);
+  const pickerScope = await shipmentScopeWarehouses(req);
   const scope = pickerScope ? await pickerShipmentClause(req.businessId, pickerScope) : null;
   if (pickerScope && !scope) {
     return res.json({
@@ -842,9 +847,49 @@ export const getStats = asyncHandler(async (req, res) => {
   res.json({ ok: true, ...buildStatsFromCounts(active, completed) });
 });
 
+async function allowedShipmentIds(req) {
+  const warehouses = await shipmentScopeWarehouses(req);
+  if (warehouses === null) return null;
+  if (!warehouses.length) return [];
+  const clause = await pickerShipmentClause(req.businessId, warehouses);
+  if (!clause) return [];
+  const docs = await Shipment.find({ business: req.businessId, ...clause }).select('shipmentId').lean();
+  return [...new Set(docs.map((doc) => String(doc.shipmentId || '')).filter(Boolean))];
+}
+
+async function assertDocumentInScope(req, doc) {
+  const ids = await allowedShipmentIds(req);
+  if (ids === null) return;
+  if (!ids.includes(String(doc?.shipmentId || ''))) {
+    throw new ApiError(403, 'This document is outside your assigned warehouses');
+  }
+}
+
 export const listDocuments = asyncHandler(async (req, res) => {
   const filter = { business: req.businessId };
-  if (req.query.shipmentId) filter.shipmentId = req.query.shipmentId;
+  const allowedIds = await allowedShipmentIds(req);
+  if (allowedIds && !allowedIds.length) {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
+    return res.json({
+      ok: true,
+      documents: [],
+      total: 0,
+      pagination: { page, pageSize: limit, total: 0, pages: 1 }
+    });
+  }
+  if (allowedIds) {
+    const requested = String(req.query.shipmentId || '').trim();
+    if (requested && !allowedIds.includes(requested)) {
+      filter.shipmentId = { $in: [] };
+    } else if (requested) {
+      filter.shipmentId = requested;
+    } else {
+      filter.shipmentId = { $in: allowedIds };
+    }
+  } else if (req.query.shipmentId) {
+    filter.shipmentId = req.query.shipmentId;
+  }
   if (req.query.type && req.query.type !== 'all') filter.type = req.query.type;
   if (req.query.status && req.query.status !== 'all' && req.query.status !== 'All') {
     filter.status = req.query.status;
@@ -990,6 +1035,7 @@ export const downloadDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  await assertDocumentInScope(req, doc);
   if (!doc.fileUrl) throw new ApiError(404, 'This document has no file attached');
 
   const inline = String(req.query.inline || '') === '1';
@@ -1026,6 +1072,7 @@ export const getDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  await assertDocumentInScope(req, doc);
   res.json({ ok: true, data: formatDocumentRow(doc) });
 });
 
@@ -1091,7 +1138,8 @@ export const deleteDocument = asyncHandler(async (req, res) => {
 
 export const listShippingActivity = asyncHandler(async (req, res) => {
   await backfillShippingActivity(req.businessId);
-  const result = await queryShippingActivity(req.businessId, req.query);
+  const shipmentIds = await allowedShipmentIds(req);
+  const result = await queryShippingActivity(req.businessId, req.query, { shipmentIds });
   res.json({ ok: true, ...result });
 });
 
@@ -1114,9 +1162,10 @@ export const trackingStatus = asyncHandler(async (req, res) => {
 /** Live carrier tracking timeline + history. */
 export const getTracking = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
   const data = await getShipmentTracking(req.businessId, doc.shipmentId);
   await applyLiveItemCounts(req.businessId, [doc]);
-  res.json({ ok: true, ...data, shipment: formatShipmentRow(doc) });
+  res.json({ ok: true, ...data, shipment: presentShipmentRow(req.businessRole, formatShipmentRow(doc)) });
 });
 
 /** Force a carrier poll (mock advances one stage for MVP demos). */

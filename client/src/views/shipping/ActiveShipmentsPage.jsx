@@ -36,8 +36,10 @@ export default function ActiveShipmentsPage() {
     canReceiveWarehouse,
     canViewCost,
     isOperationsReadOnly,
-    isPicker
+    isPicker,
+    isWarehouseSupervisor
   } = usePermissions();
+  const showLandedCost = !isPicker && !isWarehouseSupervisor;
   const canPrepare = canPrepareShipments || canManageShipments;
   const canOperate = canOperateShipments || canManageShipments;
   const canEditShipment = canPrepare || canOperate;
@@ -339,7 +341,8 @@ export default function ActiveShipmentsPage() {
       return;
     }
     const ok = exportShipmentsCsv(filtered, {
-      filename: `shipments-${filtered.length}.csv`
+      filename: `shipments-${filtered.length}.csv`,
+      includeLandedCost: showLandedCost
     });
     if (ok) showToast(`Exported ${filtered.length} shipment(s)`, 'success');
   };
@@ -349,7 +352,7 @@ export default function ActiveShipmentsPage() {
       showToast('No shipments to print');
       return;
     }
-    const ok = printShipmentsReport(selectableShipments, { title: 'Shipments Report' });
+    const ok = printShipmentsReport(selectableShipments, { title: 'Shipments Report', includeLandedCost: showLandedCost });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 
@@ -441,7 +444,8 @@ export default function ActiveShipmentsPage() {
       return;
     }
     const ok = exportShipmentsCsv(rows, {
-      filename: `shipments-selected-${rows.length}.csv`
+      filename: `shipments-selected-${rows.length}.csv`,
+      includeLandedCost: showLandedCost
     });
     if (ok) showToast(`Exported ${rows.length} selected shipment(s)`, 'success');
   };
@@ -452,7 +456,7 @@ export default function ActiveShipmentsPage() {
       showToast('Select shipments to print');
       return;
     }
-    const ok = printShipmentsReport(rows, { title: 'Selected Shipments' });
+    const ok = printShipmentsReport(rows, { title: 'Selected Shipments', includeLandedCost: showLandedCost });
     if (!ok) showToast('Allow pop-ups to print documents');
   };
 
@@ -688,10 +692,11 @@ export default function ActiveShipmentsPage() {
             onDelete={canManageShipments ? handleDelete : undefined}
             onStart={canOperate ? handleStart : undefined}
             onCancel={canOperate ? handleCancelShipment : undefined}
-            onRefreshLocation={isPicker ? undefined : handleRefreshLocation}
+            onRefreshLocation={isPicker || isWarehouseSupervisor ? undefined : handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
             selectable={!isPicker}
             pickerMode={isPicker}
+            hideLandedCost={!showLandedCost}
             selection={selection}
             bulkBar={bulkBar}
           />

@@ -68,7 +68,8 @@ export default function ShipmentDetailModal({
   showToast
 }) {
   const t = useT();
-  const { canPrepareShipments, isPicker } = usePermissions();
+  const { canPrepareShipments, isPicker, isWarehouseSupervisor } = usePermissions();
+  const showLandedCost = canViewCost && !isWarehouseSupervisor;
   const [pickBusyId, setPickBusyId] = useState('');
   const allowMove = canMoveStock ?? !readOnly;
   const [items, setItems] = useState([]);
@@ -257,7 +258,9 @@ export default function ShipmentDetailModal({
   };
 
   const handlePrintPackingList = (rows = selection.count ? selection.selectedRows : stockRows) => {
-    const ok = printPackingList(shipment, rows.length ? rows : items);
+    const ok = printPackingList(shipment, rows.length ? rows : items, {
+      includeLandedCost: showLandedCost
+    });
     if (!ok) showToast?.('Allow pop-ups to print the packing list');
     else showToast?.('Packing list opened for printing', 'success');
   };
@@ -349,13 +352,13 @@ export default function ShipmentDetailModal({
               </div>
             </div>
             <div className="fw-modal-summary-center">
-              {canViewCost && (
+              {showLandedCost && (
                 <div className="fw-modal-stat">
                   <div className="fw-modal-stat-val">{formatXaf(displayGoodsCost)}</div>
                   <div className="fw-modal-stat-label">Cost of Goods</div>
                 </div>
               )}
-              {!isPicker && (
+              {showLandedCost && !isPicker && (
               <div className="fw-modal-stat">
                 <div className="fw-modal-stat-val">{landedCostDisplay}</div>
                 <div className="fw-modal-stat-label">Landed Cost</div>
@@ -403,7 +406,7 @@ export default function ShipmentDetailModal({
                 <i className="fas fa-cube" /> Individual Items
                 <span className="tab-count">{totalItems}</span>
               </button>
-              {canViewCost && (
+              {showLandedCost && (
                 <button
                   type="button"
                   className={`fw-tab-btn${activeTab === 'landed' ? ' active' : ''}`}
@@ -543,7 +546,7 @@ export default function ShipmentDetailModal({
               showToast={showToast}
               showUploadButton
             />
-          ) : activeTab === 'landed' ? (
+          ) : activeTab === 'landed' && showLandedCost ? (
             <ShipmentLandedCostTab
               shipmentId={shipmentId}
               open={open && activeTab === 'landed'}
@@ -726,7 +729,7 @@ export default function ShipmentDetailModal({
             )}
         </div>
 
-        {activeTab === 'landed' && canViewCost && worksheetTotals && (
+        {activeTab === 'landed' && showLandedCost && worksheetTotals && (
           <div className="ship-lc-summary ship-lc-summary-dock" aria-label="Landed cost summary">
             <div className="ship-lc-sum-item">
               <span className="ship-lc-sum-label">Goods</span>

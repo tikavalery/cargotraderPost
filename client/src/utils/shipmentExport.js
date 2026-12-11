@@ -94,7 +94,7 @@ function openPrintWindow(title, bodyHtml) {
 }
 
 /** Export shipment list rows as Excel-compatible CSV. */
-export function exportShipmentsCsv(rows = [], { filename } = {}) {
+export function exportShipmentsCsv(rows = [], { filename, includeLandedCost = true } = {}) {
   if (!rows.length) return false;
   const headers = [
     'Shipment ID',
@@ -108,7 +108,7 @@ export function exportShipmentsCsv(rows = [], { filename } = {}) {
     'ETA',
     'Items',
     'Weight',
-    'Landed Cost (USD)',
+    ...(includeLandedCost ? ['Landed Cost (USD)'] : []),
     'Tracking/Container',
     'Warehouse',
     'Updated',
@@ -128,7 +128,7 @@ export function exportShipmentsCsv(rows = [], { filename } = {}) {
       s.eta || '',
       s.items ?? '',
       s.weight || '',
-      shipmentLandedCostLabel(s),
+      ...(includeLandedCost ? [shipmentLandedCostLabel(s)] : []),
       s.container || s.trackingNumber || '',
       s.warehouseName || '',
       s.updated || '',
@@ -148,7 +148,7 @@ export function exportShipmentItemsCsv(items = [], { filename, includeCost = tru
 }
 
 /** Print a packing list for a shipment and its cargo items. */
-export function printPackingList(shipment, items = []) {
+export function printPackingList(shipment, items = [], { includeLandedCost = true } = {}) {
   if (!shipment) return false;
   const shipmentId = shipment.shipmentId || shipment.id || 'Shipment';
   const totalUnits = items.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
@@ -178,7 +178,7 @@ export function printPackingList(shipment, items = []) {
        <div><strong>ETA:</strong> ${escapeHtml(shipment.eta || '—')}</div>
        <div><strong>Tracking:</strong> ${escapeHtml(shipment.container || shipment.trackingNumber || '—')}</div>
        <div><strong>Weight:</strong> ${escapeHtml(shipment.weight || '—')}</div>
-       <div><strong>Landed Cost:</strong> ${escapeHtml(shipmentLandedCostLabel(shipment))}</div>
+       ${includeLandedCost ? `<div><strong>Landed Cost:</strong> ${escapeHtml(shipmentLandedCostLabel(shipment))}</div>` : ''}
        <div><strong>Warehouse:</strong> ${escapeHtml(shipment.warehouseName || '—')}</div>
      </div>
      <div class="kpi">
@@ -209,7 +209,7 @@ export function printPackingList(shipment, items = []) {
 }
 
 /** Print a summary report of shipments (list page). */
-export function printShipmentsReport(rows = [], { title = 'Shipments Report' } = {}) {
+export function printShipmentsReport(rows = [], { title = 'Shipments Report', includeLandedCost = true } = {}) {
   if (!rows.length) return false;
   const totalCost = rows.reduce((sum, row) => sum + shipmentLandedCostXaf(row), 0);
   const totalItems = rows.reduce((sum, row) => sum + (Number(row.items) || 0), 0);
@@ -223,7 +223,7 @@ export function printShipmentsReport(rows = [], { title = 'Shipments Report' } =
         <td>${escapeHtml(s.status || '')}</td>
         <td>${escapeHtml(s.currentLocation || [s.currentCity, s.currentCountry].filter(Boolean).join(', ') || '—')}</td>
         <td>${escapeHtml(s.eta || '')}</td>
-        <td>${escapeHtml(shipmentLandedCostLabel(s))}</td>
+        ${includeLandedCost ? `<td>${escapeHtml(shipmentLandedCostLabel(s))}</td>` : ''}
       </tr>`
     )
     .join('');
@@ -235,7 +235,7 @@ export function printShipmentsReport(rows = [], { title = 'Shipments Report' } =
      <div class="kpi">
        <div><strong>${rows.length}</strong><span>Shipments</span></div>
        <div><strong>${totalItems}</strong><span>Items</span></div>
-       <div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>Landed cost</span></div>
+       ${includeLandedCost ? `<div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>Landed cost</span></div>` : ''}
      </div>
      <table>
        <thead>
@@ -247,7 +247,7 @@ export function printShipmentsReport(rows = [], { title = 'Shipments Report' } =
            <th>Status</th>
            <th>Location</th>
            <th>ETA</th>
-           <th>Landed Cost</th>
+           ${includeLandedCost ? '<th>Landed Cost</th>' : ''}
          </tr>
        </thead>
        <tbody>${bodyRows}</tbody>

@@ -246,9 +246,13 @@ export function formatShippingActivity(row) {
   };
 }
 
-export async function queryShippingActivity(businessId, query = {}) {
+export async function queryShippingActivity(businessId, query = {}, { shipmentIds = null } = {}) {
   const rows = await ShippingActivity.find({ business: businessId }).lean();
-  const all = (rows || []).map(formatShippingActivity);
+  let all = (rows || []).map(formatShippingActivity);
+  if (Array.isArray(shipmentIds)) {
+    const allowed = new Set(shipmentIds.map((id) => String(id)));
+    all = all.filter((row) => allowed.has(String(row.shipmentId || '')));
+  }
   const facets = {
     users: [...new Set(all.map((row) => row.user).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     shipments: [...new Set(all.map((row) => row.shipmentId).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
