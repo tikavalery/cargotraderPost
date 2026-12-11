@@ -24,28 +24,33 @@ import { exportShipmentItemsCsv, printPackingList } from '../../utils/shipmentEx
 import ShipmentLandedCostTab from './ShipmentLandedCostTab';
 import ShipmentDocumentsPanel from './ShipmentDocumentsPanel';
 
-function PickQtyControl({ row, busy, onConfirm }) {
+function PickQtyCells({ row, busy, onConfirm }) {
   const [qty, setQty] = useState(String(row.pickedQty || row.qty || ''));
+  const stop = (e) => e.stopPropagation();
   return (
-    <div className="ship-pick-qty" onClick={(e) => e.stopPropagation()}>
-      <input
-        type="number"
-        min="1"
-        max={row.qty || undefined}
-        value={qty}
-        onChange={(e) => setQty(e.target.value)}
-        aria-label={`Quantity picked for ${row.name || row.sku || 'item'}`}
-        style={{ width: 72, marginRight: 8 }}
-      />
-      <button
-        type="button"
-        className="btn-ghost"
-        disabled={busy}
-        onClick={() => onConfirm(row, qty)}
-      >
-        {row.pickConfirmed ? 'Update' : 'Mark picked'}
-      </button>
-    </div>
+    <>
+      <Td label="Picked" onClick={stop}>
+        <input
+          type="number"
+          min="1"
+          max={row.qty || undefined}
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+          aria-label={`Quantity picked for ${row.name || row.sku || 'item'}`}
+          style={{ width: 72 }}
+        />
+      </Td>
+      <Td label="" hideLabel className="at-card-actions" onClick={stop}>
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={busy}
+          onClick={() => onConfirm(row, qty)}
+        >
+          {row.pickConfirmed ? 'Update' : 'Mark picked'}
+        </button>
+      </Td>
+    </>
   );
 }
 
@@ -620,6 +625,7 @@ export default function ShipmentDetailModal({
                         {canViewCost && <col className="wh-stock-col-price" />}
                         {!isPicker && <col className="wh-stock-col-date" />}
                         {isPicker && <col className="wh-stock-col-date" />}
+                        {isPicker && <col className="wh-stock-col-actions" />}
                         <col className="wh-stock-col-actions" />
                       </colgroup>
                       <thead>
@@ -642,13 +648,14 @@ export default function ShipmentDetailModal({
                           {canViewCost && <th>Target Price</th>}
                           {!isPicker && <th>Purchased</th>}
                           {isPicker && <th>Picked</th>}
+                          {isPicker && <th />}
                           <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {!stockRows.length && (
                           <tr>
-                            <td colSpan={isPicker ? 8 : (canViewCost ? 10 : 8)} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                            <td colSpan={isPicker ? 9 : (canViewCost ? 10 : 8)} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                               {pagination.total > 0 || category || searchDebounced
                                 ? 'No items match your filters'
                                 : 'No inventory items on this shipment yet. Transfer stock from Warehouses and choose Shipping as the destination.'}
@@ -679,13 +686,11 @@ export default function ShipmentDetailModal({
                               {canViewCost && <Td label="Target Price" className="val-cell">{formatXaf(row.targetPrice)}</Td>}
                               {!isPicker && <Td label="Purchased">{row.purchaseDate || '—'}</Td>}
                               {isPicker && (
-                                <Td label="Picked">
-                                  <PickQtyControl
-                                    row={row}
-                                    busy={pickBusyId === (row._id || row.id)}
-                                    onConfirm={confirmPick}
-                                  />
-                                </Td>
+                                <PickQtyCells
+                                  row={row}
+                                  busy={pickBusyId === (row._id || row.id)}
+                                  onConfirm={confirmPick}
+                                />
                               )}
                               <Td label="Actions" className="at-card-actions" onClick={(e) => e.stopPropagation()}>
                                 <button type="button" className="btn-action-icon" title="View" onClick={() => setViewItem(row)}>
