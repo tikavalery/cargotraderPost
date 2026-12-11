@@ -23,6 +23,8 @@ import {
   recordQuantityAdjustment,
   INVENTORY_STOCK_SOURCES,
   EXTRA_ACTIVITY_SOURCES,
+  SHIPPING_ACTIVITY_SOURCES,
+  isShippingInventoryMovement,
   decorateActivityRow,
   filterActivityRows,
   sortActivityRows,
@@ -363,6 +365,16 @@ export const listActivityLog = asyncHandler(async (req, res) => {
   );
   const wantAll = req.query.all === '1' || req.query.all === 'true';
   const extraSources = EXTRA_ACTIVITY_SOURCES[action];
+  const shippingCoordinator = req.businessRole === ROLES.SHIPPING_COORDINATOR;
+  const coordinatorSources = shippingCoordinator
+    ? extraSources?.some((source) => source.toLowerCase() === 'shipping')
+      ? ['Shipping', 'Shipment']
+      : extraSources
+        ? extraSources.filter((source) =>
+            SHIPPING_ACTIVITY_SOURCES.some((allowed) => allowed.toLowerCase() === source.toLowerCase())
+          )
+        : SHIPPING_ACTIVITY_SOURCES
+    : null;
 
   const typeFilter =
     type === 'inbound' || type === 'outbound' ? { type } : {};
@@ -370,9 +382,9 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     ? WAREHOUSE_WORKER_SOURCES.filter((source) => !isStoreCommerceSource(source))
     : null;
   const sourceFilter = {
-    source: { $in: extraSources || workerSourceList || INVENTORY_STOCK_SOURCES }
+    source: { $in: coordinatorSources || extraSources || workerSourceList || INVENTORY_STOCK_SOURCES }
   };
-  const includePurchases = !extraSources && (type === 'all' || type === 'inbound');
+  const includePurchases = !shippingCoordinator && !extraSources && (type === 'all' || type === 'inbound');
   const workerNames = (workerWarehouses || []).map((wh) => String(wh.name || '').trim()).filter(Boolean);
   const skipWarehouseLogs = !workerScoped && !clerkStore && locationKind === 'store';
   const skipStoreLogs = workerScoped || (!clerkStore && locationKind === 'warehouse');
@@ -592,10 +604,11 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     })
   ]
     .filter((l) => {
+      if (shippingCoordinator && !isShippingInventoryMovement(l)) return false;
       if (!extraSources && workerWarehouses && !WAREHOUSE_WORKER_SOURCES.some(
         (source) => source.toLowerCase() === String(l.source || '').trim().toLowerCase()
       )) return false;
-      if (!extraSources && !workerWarehouses && !isInventoryStockLog(l)) return false;
+      if (!shippingCoordinator && !extraSources && !workerWarehouses && !isInventoryStockLog(l)) return false;
       // Prefer real WarehouseLog/StoreLog rows when both exist for the same purchase text
       if (l._purchaseSynthetic && purchaseLoggedKeys.has(l._descKey)) return false;
       // Synthetic purchase rows only cover receives (inbound)

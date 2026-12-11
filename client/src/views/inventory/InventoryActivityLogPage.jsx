@@ -143,6 +143,8 @@ export default function InventoryActivityLogPage() {
   const t = useT();
   const locale = useLocale();
   const { user: authUser } = useAuth();
+  const { role } = usePermissions();
+  const shippingLogOnly = role === 'Shipping Coordinator';
   const { isStoreScoped, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
   const storeLogLabel = assignedStoreName || 'Your store';
   const warehouseLogLabel = assignedWarehousesLabel || 'Your warehouses';
@@ -329,7 +331,9 @@ export default function InventoryActivityLogPage() {
 
   const emptyHint = filtersActive
     ? t('No movements match your filters.')
-    : t('No stock movements yet. Purchases, sales, deletes, and returns that change on-hand inventory appear here.');
+    : shippingLogOnly
+      ? t('No shipping movements yet. Items added to or removed from a shipment, goods received from a shipment, and shipment transfers appear here.')
+      : t('No stock movements yet. Purchases, sales, deletes, and returns that change on-hand inventory appear here.');
 
   const exportCsv = async () => {
     setExporting(true);
@@ -419,7 +423,9 @@ export default function InventoryActivityLogPage() {
               <div>
                 <h1>{t('Inbound / Outbound Log')}</h1>
                 <p className="page-sub page-chrome-dense-hide">
-                  {t(
+                  {shippingLogOnly
+                    ? t('Shipping movements only. Items added to or removed from a shipment, goods received from a shipment, and warehouse transfers tied to a shipment.')
+                    : t(
                     'Inbound: stock entering inventory (purchases, qty increases, returns). Outbound: stock leaving (sales, deletes, qty decreases). Transfers, adjustments, and shipping show up when you filter by that action.'
                   )}
                 </p>

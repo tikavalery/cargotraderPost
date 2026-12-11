@@ -154,6 +154,32 @@ export const EXTRA_ACTIVITY_SOURCES = {
   shipping: ['Shipping']
 };
 
+/** Sources a shipping coordinator may see. Transfer rows are narrowed further by description. */
+export const SHIPPING_ACTIVITY_SOURCES = [
+  'Shipment',
+  'Shipping',
+  'Transfer',
+  'Warehouse Transfer',
+  'Store Transfer'
+];
+
+const STORE_SALE_SOURCES = new Set(['pos', 'pos sale', 'sale', 'sales return', 'return']);
+
+/** Inventory movements caused by shipping: load, unload, receipt, and shipment transfers. */
+export function isShippingInventoryMovement(row) {
+  const source = String(row?.source || '').trim().toLowerCase();
+  const desc = String(row?.desc || '');
+  const place = `${row?.locationName || ''} ${row?.locationLabel || ''} ${row?.location || ''}`;
+  if (row?._purchaseSynthetic || source === 'purchase') return false;
+  if (STORE_SALE_SOURCES.has(source)) return false;
+  if (/^sold\b/i.test(desc)) return false;
+  const mentionsShipment = /\bshp-\d{4}-/i.test(desc) || /\bshipment\b/i.test(desc) || /\bon transit\b/i.test(`${desc} ${place}`);
+  if (/\breturned\b/i.test(desc) && !mentionsShipment) return false;
+  if (String(row?.locationKind || '').toLowerCase() === 'shipment') return true;
+  if (source === 'shipment' || source === 'shipping') return true;
+  return mentionsShipment;
+}
+
 export function parseMovementFields(desc) {
   const text = String(desc || '');
   const purchase = text.match(/\b(PUR-[A-Za-z0-9-]+)\b/i);
