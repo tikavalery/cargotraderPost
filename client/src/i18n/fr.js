@@ -19,8 +19,8 @@ const fr = {
   'Inbound / Outbound Log': 'Journal entrées/sorties',
   'Inbound: stock entering inventory (purchases, qty increases, returns). Outbound: stock leaving (sales, deletes, qty decreases). Transfers, adjustments, and shipping show up when you filter by that action.':
     'Entrées : stock qui entre en inventaire (achats, hausses de quantité, retours). Sorties : stock qui quitte (ventes, suppressions, baisses de quantité). Les transferts, ajustements et expéditions apparaissent quand vous filtrez par cette action.',
-  'Shipping movements only. Items added to or removed from a shipment, goods received from a shipment, and warehouse transfers tied to a shipment.':
-    'Mouvements d’expédition seulement. Articles ajoutés ou retirés d’une expédition, marchandises reçues d’une expédition, et transferts d’entrepôt liés à une expédition.',
+  'Shipping movements only. Items added to or removed from a shipment, goods received into a warehouse from a shipment, and warehouse transfers tied to a shipment. Store sales and store receipts stay hidden.':
+    'Mouvements d’expédition seulement. Articles ajoutés ou retirés d’une expédition, marchandises reçues dans un entrepôt depuis une expédition, et transferts d’entrepôt liés à une expédition. Les ventes et réceptions en magasin restent masquées.',
   'No shipping movements yet. Items added to or removed from a shipment, goods received from a shipment, and shipment transfers appear here.':
     'Aucun mouvement d’expédition pour le moment. Les articles ajoutés ou retirés d’une expédition, les réceptions d’expédition et les transferts liés à une expédition apparaissent ici.',
   'Search description, user, source, location…': 'Rechercher description, utilisateur, source, lieu…',

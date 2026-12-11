@@ -171,6 +171,7 @@ export function isShippingInventoryMovement(row) {
   const desc = String(row?.desc || '');
   const place = `${row?.locationName || ''} ${row?.locationLabel || ''} ${row?.location || ''}`;
   if (row?._purchaseSynthetic || source === 'purchase') return false;
+  if (row?.storeId || String(row?.locationKind || '').toLowerCase() === 'store') return false;
   if (STORE_SALE_SOURCES.has(source)) return false;
   if (/^sold\b/i.test(desc)) return false;
   const mentionsShipment = /\bshp-\d{4}-/i.test(desc) || /\bshipment\b/i.test(desc) || /\bon transit\b/i.test(`${desc} ${place}`);

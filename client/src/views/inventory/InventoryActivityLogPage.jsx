@@ -424,7 +424,7 @@ export default function InventoryActivityLogPage() {
                 <h1>{t('Inbound / Outbound Log')}</h1>
                 <p className="page-sub page-chrome-dense-hide">
                   {shippingLogOnly
-                    ? t('Shipping movements only. Items added to or removed from a shipment, goods received from a shipment, and warehouse transfers tied to a shipment.')
+                    ? t('Shipping movements only. Items added to or removed from a shipment, goods received into a warehouse from a shipment, and warehouse transfers tied to a shipment. Store sales and store receipts stay hidden.')
                     : t(
                     'Inbound: stock entering inventory (purchases, qty increases, returns). Outbound: stock leaving (sales, deletes, qty decreases). Transfers, adjustments, and shipping show up when you filter by that action.'
                   )}

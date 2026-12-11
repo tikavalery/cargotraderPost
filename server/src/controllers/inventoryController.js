@@ -387,7 +387,7 @@ export const listActivityLog = asyncHandler(async (req, res) => {
   const includePurchases = !shippingCoordinator && !extraSources && (type === 'all' || type === 'inbound');
   const workerNames = (workerWarehouses || []).map((wh) => String(wh.name || '').trim()).filter(Boolean);
   const skipWarehouseLogs = !workerScoped && !clerkStore && locationKind === 'store';
-  const skipStoreLogs = workerScoped || (!clerkStore && locationKind === 'warehouse');
+  const skipStoreLogs = shippingCoordinator || workerScoped || (!clerkStore && locationKind === 'warehouse');
   const warehouseLogQuery = { business: req.businessId, ...typeFilter, ...sourceFilter };
   if (workerScoped) {
     warehouseLogQuery.$or = [{ warehouse: { $in: workerWarehouses.map((wh) => wh._id) } }];
