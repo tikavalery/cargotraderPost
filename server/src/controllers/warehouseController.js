@@ -56,6 +56,7 @@ import {
   canAccessAllWarehouses
 } from '../utils/warehouseScope.js';
 import { assertPickerShipment, isWarehouseManagerRole } from '../utils/pickerShipmentScope.js';
+import { recordQuantityAdjustment } from '../utils/inventoryActivityLog.js';
 
 function whFilter(businessId, id) {
   const clauses = [{ warehouseId: id }];
@@ -316,7 +317,9 @@ export const updateStock = asyncHandler(async (req, res) => {
   if (!existing) throw new ApiError(404, 'Item not found');
 
   const body = { ...req.body };
+  const requestedQty = body.qty;
   // Qty must not change via edit — use transfers, sales, returns, or write-offs.
+  // Inventory controllers may correct the count and the change is written to the activity log.
   delete body.qty;
   delete body.business;
   const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
@@ -345,6 +348,12 @@ export const updateStock = asyncHandler(async (req, res) => {
 
   stampNameSnapshots(body, existing.toObject());
   Object.assign(existing, body);
+  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && requestedQty != null && requestedQty !== '') {
+    await recordQuantityAdjustment(existing, {
+      nextQty: requestedQty,
+      userName: req.userDoc?.name || req.userDoc?.email || 'System'
+    });
+  }
   await existing.save();
 
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {

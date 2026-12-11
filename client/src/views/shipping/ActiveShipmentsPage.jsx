@@ -38,9 +38,10 @@ export default function ActiveShipmentsPage() {
     isOperationsReadOnly,
     isPicker,
     isWarehouseSupervisor,
-    isWarehouseManager
+    isWarehouseManager,
+    isInventoryController
   } = usePermissions();
-  const showLandedCost = !isPicker && !isWarehouseSupervisor;
+  const showLandedCost = !isPicker && !isWarehouseSupervisor && !isInventoryController;
   const canPrepare = canPrepareShipments || canManageShipments;
   const canOperate = canOperateShipments || canManageShipments;
   const canEditShipment = canPrepare || canOperate;
@@ -693,7 +694,7 @@ export default function ActiveShipmentsPage() {
             onDelete={canManageShipments ? handleDelete : undefined}
             onStart={canOperate ? handleStart : undefined}
             onCancel={canOperate ? handleCancelShipment : undefined}
-            onRefreshLocation={isPicker || isWarehouseSupervisor || isWarehouseManager ? undefined : handleRefreshLocation}
+            onRefreshLocation={isPicker || isWarehouseSupervisor || isWarehouseManager || isInventoryController ? undefined : handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
             selectable={!isPicker}
             pickerMode={isPicker}
@@ -750,6 +751,7 @@ export default function ActiveShipmentsPage() {
       <NewShipmentModal
         open={Boolean(editShipment) && canEditShipment}
         shipment={editShipment}
+        trackingOnly={canOperate && !canPrepare}
         onClose={() => setEditShipment(null)}
         onUpdated={handleUpdated}
         showToast={showToast}

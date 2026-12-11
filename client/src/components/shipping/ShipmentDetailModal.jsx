@@ -69,9 +69,9 @@ export default function ShipmentDetailModal({
   showToast
 }) {
   const t = useT();
-  const { canPrepareShipments, isPicker, isWarehouseSupervisor, isWarehouseManager } = usePermissions();
-  const showLandedCost = canViewCost && !isWarehouseSupervisor;
-  const landedCostReadOnly = readOnly || isWarehouseManager;
+  const { canPrepareShipments, canUploadShipmentDocuments, isPicker, isWarehouseSupervisor, isWarehouseManager, isInventoryController } = usePermissions();
+  const showLandedCost = canViewCost && !isWarehouseSupervisor && !isInventoryController;
+  const landedCostReadOnly = (readOnly && !canPrepareShipments) || isWarehouseManager;
   const canLoadItems = (isWarehouseManager || canPrepareShipments) && !completed;
   const [pickBusyId, setPickBusyId] = useState('');
   const allowMove = canMoveStock ?? !readOnly;
@@ -127,7 +127,7 @@ export default function ShipmentDetailModal({
         if (!completed) onShipmentUpdated?.(next);
       }
     };
-    const readOnlyTracking = isWarehouseSupervisor || isWarehouseManager;
+    const readOnlyTracking = isWarehouseSupervisor || isWarehouseManager || isInventoryController;
     const request = readOnlyTracking
       ? shippingApi.getTracking(shipmentId)
       : shippingApi.refreshTracking(shipmentId, { advanceMock: false });
@@ -138,7 +138,7 @@ export default function ShipmentDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [open, shipmentId, completed, isPicker, isWarehouseSupervisor, isWarehouseManager]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, shipmentId, completed, isPicker, isWarehouseSupervisor, isWarehouseManager, isInventoryController]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
@@ -424,7 +424,7 @@ export default function ShipmentDetailModal({
                   <i className="fas fa-calculator" /> Landed Cost
                 </button>
               )}
-              {!isPicker && (
+              {!isPicker && !isInventoryController && (
               <button
                 type="button"
                 className={`fw-tab-btn${activeTab === 'documents' ? ' active' : ''}`}
@@ -556,13 +556,13 @@ export default function ShipmentDetailModal({
               )}
             </div>
           )}
-          {!isPicker && activeTab === 'documents' ? (
+          {!isPicker && !isInventoryController && activeTab === 'documents' ? (
             <ShipmentDocumentsPanel
               shipmentId={shipmentId}
               lockShipment
               shipment={displayShipment}
               embedded
-              readOnly={(readOnly && !canPrepareShipments && !isWarehouseManager) || completed}
+              readOnly={(readOnly && !canPrepareShipments && !isWarehouseManager && !canUploadShipmentDocuments) || completed}
               showToast={showToast}
               showUploadButton
             />

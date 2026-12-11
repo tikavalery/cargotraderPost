@@ -349,6 +349,12 @@ function shipmentEditDetails(before, doc) {
   if (String(before.eta || '') !== String(doc.eta || '')) {
     bits.push(`ETA ${before.eta || '—'} → ${doc.eta || '—'}`);
   }
+  const locBefore = [before.currentCity, before.currentCountry].filter(Boolean).join(', ');
+  const locAfter = [doc.currentCity, doc.currentCountry].filter(Boolean).join(', ');
+  if (locBefore !== locAfter) bits.push(`Location ${locBefore || '—'} → ${locAfter || '—'}`);
+  if (String(before.carrierNotes || '') !== String(doc.tracking?.carrierNotes || '')) {
+    bits.push('Carrier notes updated');
+  }
   return bits.join(' · ');
 }
 
@@ -361,37 +367,60 @@ export const updateShipment = asyncHandler(async (req, res) => {
     carrier: doc.carrier,
     container: doc.container,
     trackingNumber: doc.trackingNumber,
-    eta: doc.eta
+    eta: doc.eta,
+    currentCity: doc.currentCity,
+    currentCountry: doc.currentCountry,
+    carrierNotes: String(doc.tracking?.carrierNotes || '')
   };
   const canOperate = (PERMISSIONS.operateShipments || []).includes(req.businessRole)
     || (PERMISSIONS.manageShipments || []).includes(req.businessRole);
-  const canManageCosts = (PERMISSIONS.manageShipments || []).includes(req.businessRole);
+  const canEditCore = (PERMISSIONS.prepareShipments || []).includes(req.businessRole)
+    || (PERMISSIONS.manageShipments || []).includes(req.businessRole);
+  const canManageCosts = canEditCore;
   if (req.body.status && req.body.status !== prevStatus && !canOperate) {
     throw new ApiError(403, 'You cannot change shipment status');
   }
-  const fields = [
-    'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
-    'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
-    'warehouseId', 'warehouseName', 'baleCount', 'individualCount'
-  ];
-  if (canManageCosts) {
-    fields.push('goodsCost', 'shippingCost', 'dutiesCost', 'landedCostUsd', 'mode');
-  }
-  fields.forEach((f) => {
-    if (req.body[f] != null) doc[f] = req.body[f];
-  });
+  if (canEditCore) {
+    const fields = [
+      'origin', 'originFlag', 'originCountry', 'dest', 'destFlag', 'destCountry',
+      'carrier', 'shippingMethod', 'container', 'trackingNumber', 'eta', 'weight',
+      'warehouseId', 'warehouseName', 'baleCount', 'individualCount'
+    ];
+    if (canManageCosts) {
+      fields.push('goodsCost', 'shippingCost', 'dutiesCost', 'landedCostUsd', 'mode');
+    }
+    fields.forEach((f) => {
+      if (req.body[f] != null) doc[f] = req.body[f];
+    });
 
-  if (req.body.originCountry) {
-    doc.originCountry = req.body.originCountry;
-    if (req.body.originFlag) doc.originFlag = req.body.originFlag;
+    if (req.body.originCountry) {
+      doc.originCountry = req.body.originCountry;
+      if (req.body.originFlag) doc.originFlag = req.body.originFlag;
+    }
+    if (req.body.destCountry) {
+      doc.destCountry = req.body.destCountry;
+      if (req.body.destFlag) doc.destFlag = req.body.destFlag;
+    }
+    if (req.body.container != null) {
+      doc.container = req.body.container;
+      doc.trackingNumber = req.body.trackingNumber ?? req.body.container;
+    }
+  } else if (req.body.eta != null) {
+    doc.eta = req.body.eta;
   }
-  if (req.body.destCountry) {
-    doc.destCountry = req.body.destCountry;
-    if (req.body.destFlag) doc.destFlag = req.body.destFlag;
+
+  if (req.body.currentCity != null) doc.currentCity = String(req.body.currentCity || '').trim();
+  if (req.body.currentCountry != null) doc.currentCountry = String(req.body.currentCountry || '').trim();
+  if (
+    (req.body.currentCity != null || req.body.currentCountry != null)
+    && (doc.currentCity !== before.currentCity || doc.currentCountry !== before.currentCountry)
+  ) {
+    doc.lastLocationUpdate = new Date();
   }
-  if (req.body.container != null) {
-    doc.container = req.body.container;
-    doc.trackingNumber = req.body.trackingNumber ?? req.body.container;
+  if (req.body.carrierNotes != null) {
+    const tracking = { ...(doc.tracking?.toObject?.() || doc.tracking || {}) };
+    tracking.carrierNotes = String(req.body.carrierNotes || '').trim();
+    doc.tracking = tracking;
   }
 
   const goodsUsd = canManageCosts ? (req.body.goodsCostUsd ?? req.body.goodsValue) : null;
@@ -635,7 +664,7 @@ export const patchCosts = asyncHandler(async (req, res) => {
 
 /** Landed cost worksheet: per-item editable costs + extra fees (XAF). */
 export const getLandedCostSheet = asyncHandler(async (req, res) => {
-  if (isWarehouseSupervisorRole(req.businessRole)) {
+  if (hidesShipmentCosts(req.businessRole)) {
     throw new ApiError(403, 'Landed cost is not available for this role');
   }
   const doc = await findShipment(req.businessId, req.params.shipmentId);

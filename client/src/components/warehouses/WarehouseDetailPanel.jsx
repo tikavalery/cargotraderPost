@@ -65,7 +65,7 @@ export default function WarehouseDetailPanel({
 }) {
   const translate = useT();
   const locale = useLocale();
-  const { canViewCost } = usePermissions();
+  const { canViewCost, canManageInventory } = usePermissions();
   const sortOptions = inventorySortOptions({ includeCost: canViewCost });
   const { groups: catalogGroups } = useInventoryMeta();
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -318,7 +318,7 @@ export default function WarehouseDetailPanel({
                           ))}
                         </select>
                       </label>
-                      {!readOnly && (
+                      {canManageInventory && (
                         <button
                           type="button"
                           className="btn-secondary inv-manage-groups-btn"
@@ -579,7 +579,7 @@ export default function WarehouseDetailPanel({
         warehouseName={wh?.name}
         item={editItem}
         groups={groupOptions}
-        onManageGroups={readOnly ? undefined : () => setGroupsOpen(true)}
+        onManageGroups={canManageInventory ? () => setGroupsOpen(true) : undefined}
         onClose={() => { setItemFormOpen(false); setEditItem(null); }}
         onSave={saveStockItem}
         saving={itemSaving}

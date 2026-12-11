@@ -171,6 +171,7 @@ export function formatShipmentRow(doc) {
     trackingDemo: String(o.tracking?.mode || o.tracking?.provider || 'mock') === 'mock'
       || String(o.tracking?.mode || '') === 'demo',
     cancellationReason: String(o.tracking?.cancellationReason || ''),
+    carrierNotes: String(o.tracking?.carrierNotes || ''),
     currentCity: o.currentCity || '',
     currentCountry: o.currentCountry || '',
     lastLocationUpdate: o.lastLocationUpdate || null,

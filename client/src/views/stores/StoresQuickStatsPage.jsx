@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePosStore } from '../../context/PosStoreContext';
 import { useStores } from '../../hooks/useStores';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useT } from '../../i18n/LanguageContext';
 import { posApi, storesApi } from '../../services/posApi';
 import QuickStatsShell from '../../components/common/QuickStatsShell';
@@ -77,6 +78,7 @@ async function loadMatchingTransactions(query) {
 
 export default function StoresQuickStatsPage() {
   const t = useT();
+  const { isInventoryController } = usePermissions();
   const { user } = useAuth();
   const { stores: posStores, storeId: lockedStoreId, storeLocked } = usePosStore();
   const { stores, meta, loading: storesLoading } = useStores();
@@ -105,6 +107,13 @@ export default function StoresQuickStatsPage() {
   }, [storeLocked, lockedStoreId]);
 
   useEffect(() => {
+    if (isInventoryController) {
+      setTransactions([]);
+      setTxTotalCount(0);
+      setCashiers([]);
+      setTxLoading(false);
+      return undefined;
+    }
     let cancelled = false;
     const query = txnListQuery({
       storeId: scopedStoreId,
@@ -137,7 +146,7 @@ export default function StoresQuickStatsPage() {
         if (!cancelled) setTxLoading(false);
       });
     return () => { cancelled = true; };
-  }, [scopedStoreId, status, payment, cashier, category, sort, datePreset, customFrom, customTo]);
+  }, [isInventoryController, scopedStoreId, status, payment, cashier, category, sort, datePreset, customFrom, customTo]);
 
   useEffect(() => {
     if (!cashier || !cashiers.length) return;
@@ -164,7 +173,9 @@ export default function StoresQuickStatsPage() {
       }
       setEnrichLoading(true);
       try {
-        const todayResults = await Promise.all(
+        const todayResults = isInventoryController
+          ? []
+          : await Promise.all(
           storeIds.map((id) =>
             posApi.todayStats(id)
               .then((r) => r.data?.data || r.data || {})
@@ -196,7 +207,7 @@ export default function StoresQuickStatsPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [scopedStores, category]);
+  }, [isInventoryController, scopedStores, category]);
 
   const visibleTransactions = useMemo(
     () => (category ? transactions.filter((row) => txnMatchesCategory(row, category)) : transactions),
@@ -407,9 +418,18 @@ export default function StoresQuickStatsPage() {
     }
   ];
 
+  const visibleSections = isInventoryController
+    ? [{
+      label: 'Shelf inventory',
+      kpis: (sections[0]?.kpis || []).filter((kpi) => kpi.label === 'Stores' || kpi.label === 'Shelf Inventory')
+    }]
+    : sections;
+
   const toolbar = (
     <div className="qs-filters">
       <div className="inv-activity-filters">
+        {!isInventoryController && (
+        <>
         <select
           className="filter-select"
           value={datePreset}
@@ -442,6 +462,8 @@ export default function StoresQuickStatsPage() {
             />
           </>
         )}
+        </>
+        )}
         {!storeLocked && (
           <select
             className="filter-select"
@@ -460,6 +482,8 @@ export default function StoresQuickStatsPage() {
             ))}
           </select>
         )}
+        {!isInventoryController && (
+        <>
         <select
           className="filter-select"
           value={status}
@@ -484,6 +508,8 @@ export default function StoresQuickStatsPage() {
             </option>
           ))}
         </select>
+        </>
+        )}
         <select
           className="filter-select"
           value={category}
@@ -492,6 +518,8 @@ export default function StoresQuickStatsPage() {
         >
           <CategoryFilterOptions allLabel="All categories" />
         </select>
+        {!isInventoryController && (
+        <>
         <select
           className="filter-select"
           value={cashier}
@@ -518,6 +546,8 @@ export default function StoresQuickStatsPage() {
             ))}
           </select>
         </label>
+        </>
+        )}
         <button
           type="button"
           className="inv-activity-chip-clear"
@@ -544,8 +574,8 @@ export default function StoresQuickStatsPage() {
 
   return (
     <QuickStatsShell
-      title="Stores & Sales Quick Stats"
-      subtitle={`${businessName} · POS, inventory & returns`}
+      title={isInventoryController ? 'Store inventory' : 'Stores & Sales Quick Stats'}
+      subtitle={isInventoryController ? `${businessName} · shelf inventory` : `${businessName} · POS, inventory & returns`}
       breadcrumbs={[
         { label: 'CargoTrader', to: '/dashboard' },
         { label: 'Stores', to: '/stores' },
@@ -554,17 +584,26 @@ export default function StoresQuickStatsPage() {
       backTo="/stores"
       backLabel="Back to Stores"
       loading={loading}
-      sections={sections}
+      sections={visibleSections}
       exportFilename="stores-quick-stats.csv"
       toolbar={toolbar}
       reportNote={reportNote}
       hint={
         <>
           {filtersActive ? `${t('Showing filtered store and sales stats.')} ` : null}
+          {isInventoryController ? (
+            <>
+              Shelf counts for the stores you can open.{' '}
+              <Link to="/stores/inventory" style={{ color: 'var(--primary)', fontWeight: 600 }}>Store Inventory</Link>
+            </>
+          ) : (
+            <>
           Connected to stores, POS transactions, returns, and shelf inventory.{' '}
           <Link to="/stores/transactions" style={{ color: 'var(--primary)', fontWeight: 600 }}>Transactions</Link>
           {' · '}
           <Link to="/stores/inventory" style={{ color: 'var(--primary)', fontWeight: 600 }}>Store Inventory</Link>
+            </>
+          )}
         </>
       }
     />

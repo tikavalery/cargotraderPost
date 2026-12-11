@@ -10,13 +10,23 @@ router.use(protect, attachUser, businessContext, requireBusiness, uploadRateLimi
 const canUpload = authorizeAnyPermission(
   'managePurchases',
   'manageInventory',
+  'adjustInventory',
   'manageShipments',
   'manageSales',
   'manageShipmentDocuments'
 );
+const canUploadDocument = authorizeAnyPermission(
+  'managePurchases',
+  'manageInventory',
+  'adjustInventory',
+  'manageShipments',
+  'manageSales',
+  'manageShipmentDocuments',
+  'uploadShipmentDocuments'
+);
 
 router.post('/photos', canUpload, ctrl.uploadPhotos);
-router.post('/document', canUpload, ctrl.uploadDocument);
+router.post('/document', canUploadDocument, ctrl.uploadDocument);
 router.post('/migrate-photos', canUpload, ctrl.migratePhotos);
 router.post('/migrate-legacy', canUpload, ctrl.migrateLegacyMedia);
 

@@ -8,6 +8,7 @@ import { useToast } from '../../../context/ToastContext';
 import { useCurrency } from '../../../context/CurrencyContext';
 import { fromXaf, toXaf } from '../../../constants/financeConstants';
 import { useT } from '../../../i18n/LanguageContext';
+import { usePermissions } from '../../../hooks/usePermissions';
 
 const emptyForm = () => ({
   name: '',
@@ -36,6 +37,7 @@ export default function AddEditItemModal({
   onManageGroups
 }) {
   const t = useT();
+  const { isInventoryController } = usePermissions();
   const { currency } = useCurrency();
   const { showToast } = useToast();
   const [form, setForm] = useState(emptyForm());
@@ -110,7 +112,8 @@ export default function AddEditItemModal({
       };
       delete payload.sku;
       if (mode === 'edit') {
-        delete payload.qty;
+        if (!isInventoryController) delete payload.qty;
+        else payload.qty = Math.max(0, Math.floor(Number(form.qty) || 0));
         delete payload.purchaseValue;
         payload.purchasePrice = toXaf(Number(form.purchasePrice) || 0, currency);
       } else {
@@ -207,11 +210,11 @@ export default function AddEditItemModal({
               min="0"
               value={form.qty}
               onChange={set('qty')}
-              disabled={isEdit}
-              readOnly={isEdit}
-              title={isEdit ? 'Quantity cannot be edited here — use transfers or sales' : undefined}
+              disabled={isEdit && !isInventoryController}
+              readOnly={isEdit && !isInventoryController}
+              title={isEdit && !isInventoryController ? 'Quantity cannot be edited here — use transfers or sales' : undefined}
             />
-            {isEdit && (
+            {isEdit && !isInventoryController && (
               <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
                 {t('Quantity is locked to protect stock and financial values. Adjust stock via transfers or sales.')}
               </p>

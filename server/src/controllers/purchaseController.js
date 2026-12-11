@@ -432,7 +432,8 @@ function withSupplierStats(suppliers, countMap, { includeValue = true } = {}) {
 }
 
 function hideSupplierMoney(req) {
-  return req.businessRole === ROLES.WAREHOUSE_SUPERVISOR;
+  return req.businessRole === ROLES.WAREHOUSE_SUPERVISOR
+    || req.businessRole === ROLES.INVENTORY_CONTROLLER;
 }
 
 function supplierSortKey(req) {

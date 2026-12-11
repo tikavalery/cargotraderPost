@@ -20,6 +20,7 @@ import {
 import {
   isInventoryStockLog,
   logItemActivity,
+  recordQuantityAdjustment,
   INVENTORY_STOCK_SOURCES,
   EXTRA_ACTIVITY_SOURCES,
   decorateActivityRow,
@@ -29,7 +30,7 @@ import {
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
 import { matchesStoreLocation } from '../utils/posHelpers.js';
-import { isStoreScopedRole } from '../constants/roles.js';
+import { isStoreScopedRole, ROLES } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
   buildWarehouseItemScopeFilter,
@@ -870,7 +871,9 @@ export const updateLoose = asyncHandler(async (req, res) => {
 
   const body = { ...req.body };
   delete body.business;
+  const requestedQty = body.qty;
   // Qty must not change via edit — use purchases, transfers, sales, returns, or write-offs.
+  // Inventory controllers may correct the count and the change is written to the activity log.
   delete body.qty;
   const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
     ? Math.round(Number(body.purchasePrice) || 0)
@@ -924,6 +927,13 @@ export const updateLoose = asyncHandler(async (req, res) => {
     } else {
       existing[key] = body[key];
     }
+  }
+
+  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && requestedQty != null && requestedQty !== '') {
+    await recordQuantityAdjustment(existing, {
+      nextQty: requestedQty,
+      userName: req.userDoc?.name || req.userDoc?.email || 'System'
+    });
   }
 
   await existing.save();

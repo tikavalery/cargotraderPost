@@ -59,8 +59,10 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<ClerkHomeRedirect><DashboardPage /></ClerkHomeRedirect>} />
-        <Route path="/inventory/items" element={<IndividualItemsPage />} />
-        <Route path="/inventory/activity-log" element={<InventoryActivityLogPage />} />
+        <Route element={<PermissionRoute permission="viewInventory" redirectTo="/dashboard" />}>
+          <Route path="/inventory/items" element={<IndividualItemsPage />} />
+          <Route path="/inventory/activity-log" element={<InventoryActivityLogPage />} />
+        </Route>
         <Route path="/inventory/quick-stats" element={<Navigate to="/inventory/items" replace />} />
         <Route path="/inventory/individual-items" element={<Navigate to="/inventory/items" replace />} />
         <Route path="/inventory/grouped-items" element={<Navigate to="/inventory/items" replace />} />
@@ -99,6 +101,8 @@ export default function App() {
         </Route>
         <Route element={<PermissionRoute permission="viewShipmentOffice" redirectTo="/shipping" />}>
           <Route path="/shipping/documents" element={<ShippingDocumentsPage />} />
+        </Route>
+        <Route element={<PermissionRoute permission="viewShippingActivity" redirectTo="/shipping" />}>
           <Route path="/shipping/activity-log" element={<ShippingActivityLogPage />} />
         </Route>
         </Route>
@@ -113,7 +117,9 @@ export default function App() {
           <Route element={<PermissionRoute permission="viewStores" redirectTo="/inventory/items" />}>
             <Route path="/stores" element={<StoresPage />} />
             <Route path="/stores/inventory" element={<StoreInventoryPage />} />
+          <Route element={<PermissionRoute permission="viewStoreTransactions" redirectTo="/stores" />}>
             <Route path="/stores/transactions" element={<TransactionsPage />} />
+          </Route>
             <Route path="/stores/quick-stats" element={<StoresQuickStatsPage />} />
             <Route path="/stores/:storeId" element={<StoreDetailPage />} />
           </Route>

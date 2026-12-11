@@ -30,7 +30,7 @@ import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 
 export default function IndividualItemsPage() {
-  const { inventoryReadOnly, canViewCost } = usePermissions();
+  const { inventoryReadOnly, canManageInventory, canViewCost } = usePermissions();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const { search, setSearch } = useSyncedSearch();
@@ -188,7 +188,7 @@ export default function IndividualItemsPage() {
     }
 
     if (action === 'manage-groups') {
-      if (inventoryReadOnly) return;
+      if (!canManageInventory) return;
       setGroupsOpen(true);
       return;
     }
@@ -215,6 +215,7 @@ export default function IndividualItemsPage() {
       return;
     }
     if (action === 'bulk-delete') {
+      if (!canManageInventory) return;
       if (!window.confirm(`Delete ${selection.count} selected item(s)? This cannot be undone.`)) return;
       inventoryItemsApi
         .bulkDelete([...selection.selected])

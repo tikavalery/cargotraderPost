@@ -145,8 +145,15 @@ export function warehouseLooseStockClause() {
   };
 }
 
+function isStoreShelfItem(item) {
+  if (!item) return false;
+  if (String(item.storeId || '').trim()) return true;
+  return String(item.status || '') === 'In Store';
+}
+
 /** Throws if a warehouse worker accesses inventory outside their assignment. */
 export async function assertWorkerItemAccess(req, item) {
+  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && isStoreShelfItem(item)) return;
   const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
   if (whIds === null) return;
   if (!whIds.length) {

@@ -9,6 +9,7 @@ router.use(protect, attachUser, businessContext, requireBusiness);
 
 const viewAuth = authorizeAnyPermission('manageInventory', 'viewWarehouses');
 const manageAuth = authorizePermission('manageInventory');
+const adjustAuth = authorizeAnyPermission('manageInventory', 'adjustInventory');
 
 router.get('/kpis', viewAuth, ctrl.getKpis);
 router.get('/', viewAuth, ctrl.listWarehouses);
@@ -18,7 +19,7 @@ router.get('/:warehouseId/logs', viewAuth, ctrl.getLogs);
 
 router.post(
   '/transfer',
-  authorizeAnyPermission('manageInventory', 'manageSales', 'manageStoreStock', 'receiveWarehouse', 'pickWarehouse', 'prepareShipments'),
+  authorizeAnyPermission('manageInventory', 'adjustInventory', 'manageSales', 'manageStoreStock', 'receiveWarehouse', 'pickWarehouse', 'prepareShipments'),
   ctrl.transferStock
 );
 router.post('/', authorizePermission('manageWarehouses'), enforceWarehouseLimit, ctrl.createWarehouse);
@@ -30,8 +31,8 @@ router.post(
   enforceInventoryLimit,
   ctrl.addStock
 );
-router.put('/:warehouseId/stock/:itemId', manageAuth, ctrl.updateStock);
+router.put('/:warehouseId/stock/:itemId', adjustAuth, ctrl.updateStock);
 router.delete('/:warehouseId/stock/:itemId', manageAuth, ctrl.deleteStock);
-router.post('/:warehouseId/write-offs', manageAuth, ctrl.writeOffStock);
+router.post('/:warehouseId/write-offs', adjustAuth, ctrl.writeOffStock);
 
 export default router;

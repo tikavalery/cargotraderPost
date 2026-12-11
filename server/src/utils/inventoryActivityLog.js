@@ -279,6 +279,28 @@ export function activityFacets(rows) {
   return { users, items: items.slice(0, 300) };
 }
 
+/** Count correction for an inventory controller. Returns true when qty changed. */
+export async function recordQuantityAdjustment(item, { nextQty, userName } = {}) {
+  if (!item) return false;
+  const prev = Math.max(0, Math.floor(Number(item.qty) || 0));
+  const next = Math.max(0, Math.floor(Number(nextQty)));
+  if (!Number.isFinite(next) || next === prev) return false;
+  item.qty = next;
+  const unitPurchase = Number(item.purchasePrice) || 0;
+  const unitTarget = Number(item.targetPrice ?? item.priceXaf) || 0;
+  if (unitPurchase) item.purchaseValue = Math.round(unitPurchase * next);
+  if (unitTarget) item.value = Math.round(unitTarget * next);
+  const delta = next - prev;
+  await logItemActivity(item, {
+    type: delta > 0 ? 'inbound' : 'outbound',
+    qty: Math.abs(delta),
+    desc: `Stock count adjusted ${prev} → ${next} for ${item.name || item.sku || 'item'}`,
+    source: 'Inventory',
+    userName: userName || 'System'
+  });
+  return true;
+}
+
 /** Convenience: log from an Item document (delete / adjust). */
 export async function logItemActivity(item, { type, qty, desc, source, userName, date } = {}) {
   if (!item) return null;

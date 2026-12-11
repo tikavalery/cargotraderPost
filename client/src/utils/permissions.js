@@ -11,6 +11,8 @@ export const PERMISSIONS = {
     'Warehouse Supervisor',
     'Warehouse Manager',
     'Inventory Controller',
+    'Shipping Clerk',
+    'Shipping Coordinator',
     'Store Clerk',
     'Cashier',
     'Stock Clerk',
@@ -20,7 +22,15 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
-  manageInventory: ['Business Owner', 'Manager', 'Warehouse Worker', 'Warehouse Manager', 'Inventory Controller', 'Admin'],
+  manageInventory: ['Business Owner', 'Manager', 'Warehouse Worker', 'Warehouse Manager', 'Admin'],
+  adjustInventory: [
+    'Business Owner',
+    'Manager',
+    'Warehouse Worker',
+    'Warehouse Manager',
+    'Inventory Controller',
+    'Admin'
+  ],
   receiveWarehouse: ['Business Owner', 'Manager', 'Receiving Clerk', 'Warehouse Manager', 'Admin'],
   pickWarehouse: ['Business Owner', 'Manager', 'Picker', 'Warehouse Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
@@ -31,12 +41,14 @@ export const PERMISSIONS = {
     'Warehouse Supervisor',
     'Warehouse Manager',
     'Inventory Controller',
+    'Shipping Clerk',
+    'Shipping Coordinator',
     'Accountant',
     'Admin',
     'Viewer'
   ],
-  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Supervisor', 'Admin', 'Viewer'],
-  viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Supervisor', 'Inventory Controller', 'Admin', 'Viewer'],
+  viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Inventory Controller', 'Admin', 'Viewer'],
   managePurchases: ['Business Owner', 'Manager', 'Admin'],
   viewWarehouses: [
     'Business Owner',
@@ -49,6 +61,7 @@ export const PERMISSIONS = {
     'Warehouse Manager',
     'Inventory Controller',
     'Shipping Clerk',
+    'Shipping Coordinator',
     'Admin',
     'Viewer'
   ],
@@ -61,6 +74,7 @@ export const PERMISSIONS = {
     'Picker',
     'Warehouse Supervisor',
     'Warehouse Manager',
+    'Inventory Controller',
     'Shipping Clerk',
     'Shipping Coordinator',
     'Admin',
@@ -77,8 +91,20 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
+  viewShippingActivity: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Inventory Controller',
+    'Shipping Clerk',
+    'Shipping Coordinator',
+    'Admin',
+    'Viewer'
+  ],
   prepareShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Admin'],
-  operateShipments: ['Business Owner', 'Manager', 'Shipping Coordinator', 'Admin'],
+  operateShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Shipping Coordinator', 'Admin'],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],
   manageShipmentDocuments: [
     'Business Owner',
@@ -87,7 +113,28 @@ export const PERMISSIONS = {
     'Warehouse Manager',
     'Admin'
   ],
+  uploadShipmentDocuments: [
+    'Business Owner',
+    'Manager',
+    'Shipping Clerk',
+    'Shipping Coordinator',
+    'Warehouse Manager',
+    'Admin'
+  ],
   viewStores: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Inventory Controller',
+    'Store Clerk',
+    'Cashier',
+    'Stock Clerk',
+    'Store Supervisor',
+    'Store Manager',
+    'Individual Seller',
+    'Admin'
+  ],
+  viewStoreTransactions: [
     'Business Owner',
     'Manager',
     'Accountant',
@@ -276,10 +323,10 @@ export function shippingRoleHome(role) {
 
 export function shippingRoleHint(role) {
   if (role === SHIPPING_CLERK_ROLE) {
-    return 'Shipping clerks create shipments, add items, upload documents, and update route, carrier, and tracking details.';
+    return 'Shipping clerks create and edit shipments, add and remove items, manage documents and landed costs, and cancel shipments. They cannot delete a shipment.';
   }
   if (role === SHIPPING_COORDINATOR_ROLE) {
-    return 'Shipping coordinators track active shipments, update status, handle delays, and work with carriers.';
+    return 'Shipping coordinators update status, location, ETA, and carrier notes, upload documents, and cancel shipments. They cannot create, delete, or change items and costs.';
   }
   return '';
 }

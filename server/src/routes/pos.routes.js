@@ -9,20 +9,21 @@ const router = Router();
 router.use(protect, attachUser, businessContext, requireBusiness);
 
 const viewAuth = authorizeAnyPermission('manageSales', 'viewStores');
+const salesViewAuth = authorizeAnyPermission('manageSales', 'viewStoreTransactions');
 const manageAuth = authorizePermission('manageSales');
 
-router.get('/customers', viewAuth, ctrl.listCustomers);
-router.get('/transactions', viewAuth, ctrl.listTransactions);
-router.get('/transactions/:transactionId/returnable', viewAuth, ctrl.getReturnableTransaction);
-router.get('/transactions/:transactionId/receipt', viewAuth, ctrl.getTransactionReceipt);
-router.get('/transactions/:transactionId', viewAuth, ctrl.getTransaction);
-router.get('/sales-returns', viewAuth, ctrl.listSalesReturns);
-router.get('/sales-returns/:returnId', viewAuth, ctrl.getSalesReturn);
+router.get('/customers', salesViewAuth, ctrl.listCustomers);
+router.get('/transactions', salesViewAuth, ctrl.listTransactions);
+router.get('/transactions/:transactionId/returnable', salesViewAuth, ctrl.getReturnableTransaction);
+router.get('/transactions/:transactionId/receipt', salesViewAuth, ctrl.getTransactionReceipt);
+router.get('/transactions/:transactionId', salesViewAuth, ctrl.getTransaction);
+router.get('/sales-returns', salesViewAuth, ctrl.listSalesReturns);
+router.get('/sales-returns/:returnId', salesViewAuth, ctrl.getSalesReturn);
 router.delete('/sales-returns/:returnId', manageAuth, ctrl.deleteSalesReturn);
 router.get('/held', viewAuth, ctrl.listHeld);
 router.get('/held/:heldId/resume', viewAuth, ctrl.resumeHeld);
 router.get('/register', viewAuth, ctrl.getRegister);
-router.get('/stats/today', viewAuth, ctrl.todayStats);
+router.get('/stats/today', salesViewAuth, ctrl.todayStats);
 
 router.get('/mobile-money/status/:txRef', manageAuth, momoCtrl.getMobileMoneyPaymentStatus);
 router.post('/promo/validate', manageAuth, ctrl.validatePromo);

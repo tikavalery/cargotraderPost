@@ -119,8 +119,8 @@ export default function ShippingActivityLogPage() {
   const t = useT();
   const locale = useLocale();
   const { user: authUser } = useAuth();
-  const { isWarehouseManager, isWarehouseSupervisor } = usePermissions();
-  const warehouseScopedLog = isWarehouseManager || isWarehouseSupervisor;
+  const { isWarehouseManager, isWarehouseSupervisor, isInventoryController } = usePermissions();
+  const warehouseScopedLog = isWarehouseManager || isWarehouseSupervisor || isInventoryController;
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
   const [facets, setFacets] = useState({ users: [], shipments: [], statuses: [] });

@@ -58,13 +58,17 @@ function shipmentToForm(shipment) {
     weight: shipment.weight === '—' ? '' : shipment.weight || '',
     status: shipment.status || 'In Transit',
     warehouseId: shipment.warehouseId || '',
-    warehouseName: shipment.warehouseName || ''
+    warehouseName: shipment.warehouseName || '',
+    currentCity: shipment.currentCity || '',
+    currentCountry: shipment.currentCountry || '',
+    carrierNotes: shipment.carrierNotes || ''
   };
 }
 
 export default function NewShipmentModal({
   open,
   shipment,
+  trackingOnly = false,
   onClose,
   onCreated,
   onUpdated,
@@ -129,6 +133,7 @@ export default function NewShipmentModal({
   };
 
   const buildPayload = (status = form.status) => ({
+    ...(trackingOnly ? {} : {
     origin: form.origin,
     originFlag: FLAG_MAP[form.originCountry] || '🇨🇳',
     originCountry: form.originCountry,
@@ -145,6 +150,13 @@ export default function NewShipmentModal({
     statusNote: status === 'In Transit' && (shipment?.status === 'Draft' || !isEdit) ? 'Shipment started' : undefined,
     warehouseId: form.warehouseId,
     warehouseName: form.warehouseName
+    }),
+    eta: form.eta,
+    status,
+    statusNote: status === 'In Transit' && (shipment?.status === 'Draft' || !isEdit) ? 'Shipment started' : undefined,
+    currentCity: form.currentCity,
+    currentCountry: form.currentCountry,
+    carrierNotes: form.carrierNotes
   });
 
   const handleSubmit = async (event, intent) => {
@@ -212,10 +224,12 @@ export default function NewShipmentModal({
           <div className="ship-modal-header">
             <div className="ship-modal-header-text">
               <div className="ship-modal-title" id="ship-modal-title">
-                {isEdit ? 'Edit Shipment' : 'Create New Shipment'}
+                {trackingOnly ? 'Update Tracking' : isEdit ? 'Edit Shipment' : 'Create New Shipment'}
               </div>
               <div className="ship-modal-sub">
-                {isEdit
+                {trackingOnly
+                  ? 'Update status, location, ETA, and carrier notes'
+                  : isEdit
                   ? 'Update freight details, status, and delivery information'
                   : 'Register international freight for tracking'}
               </div>
@@ -224,7 +238,7 @@ export default function NewShipmentModal({
               <i className="fas fa-times" />
             </button>
           </div>
-          <form className="ship-modal-form" onSubmit={(event) => handleSubmit(event, isDraftRecord ? 'draft' : 'save')}>
+          <form className="ship-modal-form" onSubmit={(event) => handleSubmit(event, !trackingOnly && isDraftRecord ? 'draft' : 'save')}>
             <div className="ship-modal-body">
               <label className="form-label" htmlFor="ship-form-id">Shipment ID</label>
               <input
@@ -242,7 +256,7 @@ export default function NewShipmentModal({
               <div className="form-grid-2">
                 <div>
                   <label className="form-label" htmlFor="ship-form-origin">Origin City</label>
-                  <input id="ship-form-origin" className="form-input" value={form.origin} onChange={set('origin')} />
+                  <input id="ship-form-origin" className="form-input" value={form.origin} onChange={set('origin')} readOnly={trackingOnly} disabled={trackingOnly} />
                 </div>
                 <div>
                   <label className="form-label" htmlFor="ship-form-origin-country">Origin Country</label>
@@ -252,13 +266,15 @@ export default function NewShipmentModal({
                     value={form.originCountry}
                     onChange={set('originCountry')}
                     placeholder="e.g. China"
+                    readOnly={trackingOnly}
+                    disabled={trackingOnly}
                   />
                 </div>
               </div>
               <div className="form-grid-2">
                 <div>
                   <label className="form-label" htmlFor="ship-form-dest">Destination City</label>
-                  <input id="ship-form-dest" className="form-input" value={form.dest} onChange={set('dest')} />
+                  <input id="ship-form-dest" className="form-input" value={form.dest} onChange={set('dest')} readOnly={trackingOnly} disabled={trackingOnly} />
                 </div>
                 <div>
                   <label className="form-label" htmlFor="ship-form-dest-country">Destination Country</label>
@@ -268,11 +284,13 @@ export default function NewShipmentModal({
                     value={form.destCountry}
                     onChange={set('destCountry')}
                     placeholder="e.g. Cameroon"
+                    readOnly={trackingOnly}
+                    disabled={trackingOnly}
                   />
                 </div>
               </div>
 
-              {isEdit && !isDraftRecord && (
+              {isEdit && (!isDraftRecord || trackingOnly) && (
                 <div>
                   <label className="form-label" htmlFor="ship-form-status">Status</label>
                   <select id="ship-form-status" className="form-input" value={form.status} onChange={set('status')}>
@@ -291,7 +309,11 @@ export default function NewShipmentModal({
                     key={m.id}
                     type="button"
                     className={`method-chip${form.shippingMethod === m.id ? ' active' : ''}`}
-                    onClick={() => setForm((f) => ({ ...f, shippingMethod: m.id }))}
+                    disabled={trackingOnly}
+                    onClick={() => {
+                      if (trackingOnly) return;
+                      setForm((f) => ({ ...f, shippingMethod: m.id }));
+                    }}
                   >
                     <i className={`fas ${m.icon}`} /> {m.label}
                   </button>
@@ -300,11 +322,11 @@ export default function NewShipmentModal({
               <div className="form-grid-2">
                 <div>
                   <label className="form-label" htmlFor="ship-form-carrier">Carrier</label>
-                  <input id="ship-form-carrier" className="form-input" placeholder="COSCO, MSC…" value={form.carrier} onChange={set('carrier')} />
+                  <input id="ship-form-carrier" className="form-input" placeholder="COSCO, MSC…" value={form.carrier} onChange={set('carrier')} readOnly={trackingOnly} disabled={trackingOnly} />
                 </div>
                 <div>
                   <label className="form-label" htmlFor="ship-form-tracking">Container / Tracking</label>
-                  <input id="ship-form-tracking" className="form-input" value={form.container} onChange={set('container')} />
+                  <input id="ship-form-tracking" className="form-input" value={form.container} onChange={set('container')} readOnly={trackingOnly} disabled={trackingOnly} />
                 </div>
               </div>
               <div>
@@ -321,8 +343,28 @@ export default function NewShipmentModal({
                   placeholder="e.g. 142 kg or 2.4 MT"
                   value={form.weight}
                   onChange={set('weight')}
+                  readOnly={trackingOnly}
+                  disabled={trackingOnly}
                 />
               </div>
+              {trackingOnly && (
+                <>
+                  <div className="form-grid-2">
+                    <div>
+                      <label className="form-label" htmlFor="ship-form-city">Current city</label>
+                      <input id="ship-form-city" className="form-input" value={form.currentCity || ''} onChange={set('currentCity')} />
+                    </div>
+                    <div>
+                      <label className="form-label" htmlFor="ship-form-country">Current country</label>
+                      <input id="ship-form-country" className="form-input" value={form.currentCountry || ''} onChange={set('currentCountry')} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="form-label" htmlFor="ship-form-notes">Carrier notes</label>
+                    <textarea id="ship-form-notes" className="form-input" rows={3} value={form.carrierNotes || ''} onChange={set('carrierNotes')} />
+                  </div>
+                </>
+              )}
 
               {isEdit && isCompletedStatus && (
                 <div>
@@ -332,6 +374,7 @@ export default function NewShipmentModal({
                     className="form-input"
                     value={form.warehouseId}
                     onChange={(e) => handleWarehousePick(e.target.value)}
+                    disabled={trackingOnly}
                   >
                     <option value="">— Select warehouse —</option>
                     {warehouses.map((w) => (
@@ -344,7 +387,7 @@ export default function NewShipmentModal({
             </div>
             <div className="ship-modal-footer">
               <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
-              {isDraftRecord ? (
+              {isDraftRecord && !trackingOnly ? (
                 <>
                   <button
                     type="button"

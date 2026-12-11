@@ -31,8 +31,9 @@ export default function ShipmentDocumentsPanel({
   showUploadButton = false
 }) {
   const t = useT();
-  const { canManageShipments, canPrepareShipments, canManageShipmentDocuments } = usePermissions();
+  const { canManageShipments, canPrepareShipments, canManageShipmentDocuments, canUploadShipmentDocuments } = usePermissions();
   const canEdit = (canManageShipments || canPrepareShipments) && !readOnly;
+  const canUploadDocs = (canEdit || canUploadShipmentDocuments) && !readOnly;
   const canDeleteDocs = (canEdit || canManageShipmentDocuments) && !readOnly;
   const { search: globalSearch } = useSyncedSearch();
   const { shipments: listedShipments } = useShipments({ mode: '', limit: 100 });
@@ -244,7 +245,7 @@ export default function ShipmentDocumentsPanel({
           </div>
         )}
         <div className="page-header-right">
-          {showUploadButton && canDeleteDocs && (
+          {showUploadButton && canUploadDocs && (
             <button type="button" className="btn-primary-orange ship-upload-nav-btn" onClick={openUpload}>
               <i className="fas fa-plus" aria-hidden />
               <span className="ship-upload-nav-label">Upload Document</span>

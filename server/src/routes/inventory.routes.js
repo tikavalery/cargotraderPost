@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect, attachUser, businessContext, requireBusiness } from '../middleware/auth.js';
-import { authorizePermission } from '../middleware/rbac.js';
+import { authorizePermission, authorizeAnyPermission } from '../middleware/rbac.js';
 import { enforceInventoryLimit } from '../middleware/planLimits.js';
 import { redactCostResponse } from '../middleware/redactCost.js';
 import { checkWarehouseAccess } from '../middleware/checkWarehouseAccess.js';
@@ -22,8 +22,9 @@ router.get('/items', authorizePermission('viewInventory'), ctrl.listLoose);
 router.get('/items/scan/:code', authorizePermission('viewInventory'), ctrl.scanItem);
 router.get('/items/:id', authorizePermission('viewInventory'), ctrl.getLooseOne);
 router.post('/items', authorizePermission('manageInventory'), enforceInventoryLimit, ctrl.createLoose);
-router.put('/items/:id', authorizePermission('manageInventory'), ctrl.updateLoose);
-router.patch('/items/bulk', authorizePermission('manageInventory'), ctrl.bulkUpdateLoose);
+const adjustAuth = authorizeAnyPermission('manageInventory', 'adjustInventory');
+router.put('/items/:id', adjustAuth, ctrl.updateLoose);
+router.patch('/items/bulk', adjustAuth, ctrl.bulkUpdateLoose);
 router.delete('/items', authorizePermission('manageInventory'), ctrl.bulkDeleteLoose);
 router.delete('/items/:id', authorizePermission('manageInventory'), ctrl.removeLoose);
 

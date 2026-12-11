@@ -15,12 +15,16 @@ export function isWarehouseManagerRole(role) {
   return role === ROLES.WAREHOUSE_MANAGER;
 }
 
+export function isInventoryControllerRole(role) {
+  return role === ROLES.INVENTORY_CONTROLLER;
+}
+
 export function hidesShipmentCosts(role) {
-  return isPickerRole(role) || isWarehouseSupervisorRole(role);
+  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isInventoryControllerRole(role);
 }
 
 export function isShipmentScopedRole(role) {
-  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isWarehouseManagerRole(role);
+  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isWarehouseManagerRole(role) || isInventoryControllerRole(role);
 }
 
 /** Warehouses that limit this user's shipment view. Null means the role is not warehouse-scoped. */
@@ -129,7 +133,7 @@ export function stripSupervisorShipment(row) {
 
 export function presentShipmentRow(role, row) {
   if (isPickerRole(role)) return stripPickerShipment(row);
-  if (isWarehouseSupervisorRole(role)) return stripSupervisorShipment(row);
+  if (isWarehouseSupervisorRole(role) || isInventoryControllerRole(role)) return stripSupervisorShipment(row);
   return row;
 }
 

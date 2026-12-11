@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { usePermissions } from '../../hooks/usePermissions';
 import AppShell from '../../layout/AppShell';
 import { useT } from '../../i18n/LanguageContext';
 import { storesApi } from '../../services/posApi';
 
 export default function StoreDetailPage() {
   const t = useT();
+  const { isInventoryController } = usePermissions();
   const { storeId } = useParams();
   const [store, setStore] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -36,6 +38,7 @@ export default function StoreDetailPage() {
 
   const employees = Array.isArray(store?.employees) ? store.employees : [];
   const address = store?.streetAddress || store?.address || '—';
+  if (isInventoryController) return <Navigate to="/stores" replace />;
 
   return (
     <AppShell

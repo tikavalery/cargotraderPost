@@ -4,6 +4,7 @@ import { normalizeCategory } from '../../constants/categories';
 import { fromXaf, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useT } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../hooks/usePermissions';
 
 const EMPTY = {
   name: '',
@@ -29,6 +30,7 @@ export default function WarehouseStockItemModal({
   saving
 }) {
   const t = useT();
+  const { isInventoryController } = usePermissions();
   const { currency } = useCurrency();
   const [form, setForm] = useState(EMPTY);
   const isEdit = Boolean(item);
@@ -89,7 +91,8 @@ export default function WarehouseStockItemModal({
             delete payload.sku;
             // Qty and purchase cost must not change via stock edit — use proper flows.
             if (isEdit) {
-              delete payload.qty;
+              if (!isInventoryController) delete payload.qty;
+              else payload.qty = Math.max(0, Math.floor(Number(form.qty) || 0));
               delete payload.purchaseValue;
               payload.purchasePrice = toXaf(form.purchasePrice, currency);
             } else {
@@ -155,11 +158,11 @@ export default function WarehouseStockItemModal({
                   className="form-input"
                   value={form.qty}
                   onChange={set('qty')}
-                  disabled={isEdit}
-                  readOnly={isEdit}
-                  title={isEdit ? 'Quantity cannot be edited here — use transfers, sales, or returns' : undefined}
+                  disabled={isEdit && !isInventoryController}
+                  readOnly={isEdit && !isInventoryController}
+                  title={isEdit && !isInventoryController ? 'Quantity cannot be edited here — use transfers, sales, or returns' : undefined}
                 />
-                {isEdit && (
+                {isEdit && !isInventoryController && (
                   <p style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
                     {t('Quantity is locked. Adjust stock via transfers, sales, or returns.')}
                   </p>

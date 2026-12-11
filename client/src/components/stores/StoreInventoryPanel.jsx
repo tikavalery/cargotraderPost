@@ -24,6 +24,8 @@ import TablePagination from '../common/TablePagination';
 import StockBulkSelectionBar from '../common/StockBulkSelectionBar';
 import StoreInventoryLog from './StoreInventoryLog';
 import StoreWriteOffModal from './StoreWriteOffModal';
+import AddEditItemModal from '../inventory/modals/AddEditItemModal';
+import { inventoryItemsApi } from '../../api';
 
 const TAB_DEFS = [
   { id: 'stock', label: 'Stock List', icon: 'fa-boxes' },
@@ -41,8 +43,10 @@ export default function StoreInventoryPanel({
 }) {
   const t = useT();
   const { showToast } = useToast();
-  const { canViewCost } = usePermissions();
+  const { canViewCost, canManageSales, isInventoryController } = usePermissions();
   const [tab, setTab] = useState('stock');
+  const [editItem, setEditItem] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState('updated-desc');
   const [stockSearch, setStockSearch] = useState('');
@@ -169,7 +173,7 @@ export default function StoreInventoryPanel({
     .filter((row) => row.id);
 
   const handleWriteOff = async ({ reason, note, lines }) => {
-    if (!canDelete || !storeId) return;
+    if ((!canDelete && !isInventoryController) || !storeId) return;
     setWriteOffSaving(true);
     try {
       const res = await storesApi.writeOff(storeId, { reason, note, lines });
@@ -279,6 +283,7 @@ export default function StoreInventoryPanel({
             <i className="fas fa-store" />
             <span className="store-inv-chrome-label">All Stores</span>
           </Link>
+          {canManageSales && (
           <Link
             to={storeId ? `/stores/pos?store=${encodeURIComponent(storeId)}` : '/stores/pos'}
             className="btn-add store-inv-banner-nav"
@@ -288,6 +293,7 @@ export default function StoreInventoryPanel({
             <i className="fas fa-cash-register" />
             <span className="store-inv-chrome-label">Open POS</span>
           </Link>
+          )}
         </div>
       </div>
 
@@ -370,7 +376,7 @@ export default function StoreInventoryPanel({
                 shortLabel: 'Write off',
                 onClick: () => setWriteOffOpen(true),
                 danger: true,
-                hidden: !canDelete
+                hidden: !canDelete && !isInventoryController
               }
             ]}
           />
@@ -496,6 +502,16 @@ export default function StoreInventoryPanel({
                             <i className="fas fa-exchange-alt" />
                           </button>
                         )}
+                        {isInventoryController && (
+                          <button
+                            type="button"
+                            className="btn-action-icon edit"
+                            title="Adjust quantity"
+                            onClick={() => setEditItem(row)}
+                          >
+                            <i className="fas fa-pen" />
+                          </button>
+                        )}
                       </Td>
                     </tr>
                   );
@@ -524,6 +540,30 @@ export default function StoreInventoryPanel({
           <StoreInventoryLog logs={logs} loading={logsLoading} storeName={store.name} />
         )}
       </div>
+      <AddEditItemModal
+        open={Boolean(editItem)}
+        mode="edit"
+        item={editItem}
+        locations={editItem?.location ? [editItem.location] : []}
+        suppliers={[]}
+        onClose={() => { if (!editSaving) setEditItem(null); }}
+        onSave={async (payload) => {
+          const id = editItem?._id || editItem?.id;
+          if (!id) return;
+          setEditSaving(true);
+          try {
+            await inventoryItemsApi.update(id, payload);
+            showToast(t('Quantity updated'), 'success');
+            setEditItem(null);
+            emitInventoryChanged();
+            await refetch?.();
+          } catch (err) {
+            showToast(err.response?.data?.message || t('Could not update the item'));
+          } finally {
+            setEditSaving(false);
+          }
+        }}
+      />
       <StoreWriteOffModal
         open={writeOffOpen}
         lines={writeOffLines}

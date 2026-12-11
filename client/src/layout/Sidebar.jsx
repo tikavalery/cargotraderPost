@@ -22,6 +22,8 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     canManageShipments,
     canViewShipments,
     canViewShipmentOffice,
+    canViewShippingActivity,
+    canViewStoreTransactions,
     canAccessShipping,
     canViewWarehouses,
     canAccessWarehouses,
@@ -284,9 +286,11 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <i className="fas fa-cash-register" /> {t('POS Terminal')}
               </NavLink>
             )}
+            {canViewStoreTransactions && (
             <NavLink to="/stores/transactions" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-receipt" /> {t('Transactions')}
             </NavLink>
+            )}
             {(!isStoreScoped || role === 'Store Supervisor' || role === 'Store Manager') && (
               <NavLink to="/stores/quick-stats" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                 <i className="fas fa-chart-bar" /> {t('Quick Stats')}
@@ -405,7 +409,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                     <i className="fas fa-folder-open" /> {t('Documents')}
                   </NavLink>
                 )}
-                {canViewShipmentOffice && (
+                {canViewShippingActivity && (
                   <NavLink to="/shipping/activity-log" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                     <i className="fas fa-history" /> {t('Activity Log')}
                   </NavLink>

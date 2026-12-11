@@ -84,7 +84,7 @@ function csvEscape(value) {
 }
 
 function LinkedDesc({ log }) {
-  const { canViewPurchases } = usePermissions();
+  const { canViewPurchases, canManagePurchases } = usePermissions();
   const desc = String(log.desc || '');
   const tokens = [];
   if (log.itemName) tokens.push({ text: log.itemName, kind: 'item' });
@@ -123,7 +123,9 @@ function LinkedDesc({ log }) {
         <Link
           key={`pur-${i}`}
           className="log-link"
-          to={`/purchasing/new?edit=${encodeURIComponent(log.purchaseId)}`}
+          to={canManagePurchases
+            ? `/purchasing/new?edit=${encodeURIComponent(log.purchaseId)}`
+            : '/purchasing/all'}
         >
           {label}
         </Link>

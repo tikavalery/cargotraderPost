@@ -36,7 +36,7 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, inventoryReadOnly, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
+  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
   const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
 
@@ -120,7 +120,7 @@ export default function ItemsTable({
         onSort={onSort}
         onScan={onScan}
         onClearScanFilter={onClearScanFilter}
-        onManageGroups={inventoryReadOnly ? undefined : () => onRowClick('manage-groups')}
+        onManageGroups={canManageInventory ? () => onRowClick('manage-groups') : undefined}
       />
       <ScanFilterBanner label={scanFilterLabel} onClear={onClearScanFilter} />
       <div className="inv-bulk-bar">
@@ -176,6 +176,7 @@ export default function ItemsTable({
                   <i className="fas fa-pen" />
                   <span className="inv-chrome-label">Edit</span>
                 </button>
+                {canManageInventory && (
                 <button
                   type="button"
                   className="btn-bulk-delete"
@@ -186,6 +187,7 @@ export default function ItemsTable({
                   <i className="fas fa-trash" />
                   <span className="inv-chrome-label">Delete Selected</span>
                 </button>
+                )}
               </>
             )}
           </div>
@@ -250,6 +252,7 @@ export default function ItemsTable({
                 <i className="fas fa-pen" aria-hidden="true" />
                 <span className="inv-mobile-bulk-label">Edit</span>
               </button>
+              {canManageInventory && (
               <button
                 type="button"
                 className="btn-bulk-delete"
@@ -260,6 +263,7 @@ export default function ItemsTable({
                 <i className="fas fa-trash" aria-hidden="true" />
                 <span className="inv-mobile-bulk-label">Delete</span>
               </button>
+              )}
             </>
           )}
         </div>

@@ -59,13 +59,18 @@ export function usePermissions() {
     canViewWarehouses: can(role, 'viewWarehouses'),
     canViewShipments: can(role, 'viewShipments'),
     canViewShipmentOffice: can(role, 'viewShipmentOffice'),
+    canViewShippingActivity: can(role, 'viewShippingActivity'),
+    canViewStoreTransactions: can(role, 'viewStoreTransactions'),
+    canAdjustInventory: can(role, 'adjustInventory'),
     isPicker: role === 'Picker',
     isWarehouseSupervisor: role === 'Warehouse Supervisor',
     isWarehouseManager: role === 'Warehouse Manager',
+    isInventoryController: role === 'Inventory Controller',
     canManageShipments: can(role, 'manageShipments'),
     canPrepareShipments: can(role, 'prepareShipments'),
     canOperateShipments: can(role, 'operateShipments'),
     canManageShipmentDocuments: can(role, 'manageShipmentDocuments'),
+    canUploadShipmentDocuments: can(role, 'uploadShipmentDocuments'),
     canViewFinance: can(role, 'viewFinance'),
     canManageFinance: can(role, 'manageFinance'),
     canManageUsers: canManageStaffPage(user) || can(role, 'manageUsers'),
@@ -79,6 +84,6 @@ export function usePermissions() {
     canAccessWarehouses: canAny(role, ['viewWarehouses', 'manageInventory']),
     canAccessShipping: canAny(role, ['viewShipments', 'manageShipments']),
     canManageStoreStock: can(role, 'manageStoreStock'),
-    inventoryReadOnly: isOperationsReadOnly(role) || !canManageInventory(role)
+    inventoryReadOnly: isOperationsReadOnly(role) || (!canManageInventory(role) && !can(role, 'adjustInventory'))
   };
 }

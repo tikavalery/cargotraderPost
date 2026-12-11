@@ -39,7 +39,7 @@ export default function SuppliersPage() {
   const t = useT();
   const { search, setSearch } = useSyncedSearch();
   const { showToast } = useToast();
-  const { canManagePurchases, isOperationsReadOnly, isWarehouseSupervisor } = usePermissions();
+  const { canManagePurchases, isOperationsReadOnly, isWarehouseSupervisor, isInventoryController } = usePermissions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [searchDebounced, setSearchDebounced] = useState('');
@@ -77,7 +77,7 @@ export default function SuppliersPage() {
 
   const selection = useSupplierSelection(suppliers);
   const canManage = canManagePurchases && !isOperationsReadOnly;
-  const showSupplierTotals = !isWarehouseSupervisor;
+  const showSupplierTotals = !isWarehouseSupervisor && !isInventoryController;
   const sortOptions = SUPPLIER_SORT_OPTIONS.filter(
     (opt) => showSupplierTotals || !String(opt.value).startsWith('value-')
   );
