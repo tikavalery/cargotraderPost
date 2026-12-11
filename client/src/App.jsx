@@ -95,9 +95,11 @@ export default function App() {
         <Route element={<PermissionRoute permission="viewShipments" redirectTo="/dashboard" />}>
           <Route path="/shipping" element={<ActiveShipmentsPage />} />
           <Route path="/shipping/completed" element={<Navigate to="/shipping" replace />} />
+          <Route path="/shipping/quick-stats" element={<Navigate to="/shipping" replace />} />
+        </Route>
+        <Route element={<PermissionRoute permission="viewShipmentOffice" redirectTo="/shipping" />}>
           <Route path="/shipping/documents" element={<ShippingDocumentsPage />} />
           <Route path="/shipping/activity-log" element={<ShippingActivityLogPage />} />
-          <Route path="/shipping/quick-stats" element={<Navigate to="/shipping" replace />} />
         </Route>
         </Route>
         <Route element={<PlanGate feature="pos" />}>

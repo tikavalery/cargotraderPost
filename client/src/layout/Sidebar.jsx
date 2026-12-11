@@ -21,6 +21,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
     canViewFinance,
     canManageShipments,
     canViewShipments,
+    canViewShipmentOffice,
     canAccessShipping,
     canViewWarehouses,
     canAccessWarehouses,
@@ -399,12 +400,16 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <NavLink to="/shipping" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`} end>
                   <i className="fas fa-ship" /> {t('Shipments')}
                 </NavLink>
-                <NavLink to="/shipping/documents" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
-                  <i className="fas fa-folder-open" /> {t('Documents')}
-                </NavLink>
-                <NavLink to="/shipping/activity-log" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
-                  <i className="fas fa-history" /> {t('Activity Log')}
-                </NavLink>
+                {canViewShipmentOffice && (
+                  <NavLink to="/shipping/documents" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                    <i className="fas fa-folder-open" /> {t('Documents')}
+                  </NavLink>
+                )}
+                {canViewShipmentOffice && (
+                  <NavLink to="/shipping/activity-log" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
+                    <i className="fas fa-history" /> {t('Activity Log')}
+                  </NavLink>
+                )}
               </div>
             )}
           </>

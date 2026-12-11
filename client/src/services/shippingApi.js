@@ -4,6 +4,7 @@ export const shippingApi = {
   list: (params) => api.get('/shipping/shipments', { params }),
   get: (id) => api.get(`/shipping/shipments/${id}`),
   getItems: (id, params) => api.get(`/shipping/shipments/${id}/items`, { params }),
+  confirmPick: (id, data) => api.post(`/shipping/shipments/${id}/picks`, data),
   getLandedCost: (id) => api.get(`/shipping/shipments/${id}/landed-cost`),
   saveLandedCost: (id, data) => api.put(`/shipping/shipments/${id}/landed-cost`, data),
   create: (data) => api.post('/shipping/shipments', data),

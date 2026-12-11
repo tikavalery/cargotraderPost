@@ -1,4 +1,5 @@
 import Shipment from '../models/Shipment.js';
+import Item from '../models/Item.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { PERMISSIONS } from '../constants/roles.js';
@@ -49,6 +50,14 @@ import {
 import { trackingConnection } from '../services/tracking/carrierFactory.js';
 import { uploadDocumentBuffer, parseDataUrl, fetchRemoteFileBuffer, formatBytes } from '../services/cloudinaryUpload.service.js';
 import { isCloudinaryConfigured } from '../config/cloudinary.js';
+import {
+  assertPickerShipment,
+  isPickerRole,
+  pickerShipmentClause,
+  pickerWarehouses,
+  stripPickerItem,
+  stripPickerShipment
+} from '../utils/pickerShipmentScope.js';
 
 async function resolveDocumentFileUrl(businessId, fileUrl, fileName) {
   if (!fileUrl || typeof fileUrl !== 'string') return { fileUrl: '', fileName, fileSize: undefined };
@@ -129,6 +138,22 @@ export const listShipments = asyncHandler(async (req, res) => {
     filter.shipmentId = new RegExp(String(req.query.year));
   }
   Object.assign(filter, buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest', 'container']));
+  const pickerScope = await pickerWarehouses(req);
+  if (pickerScope && !pickerScope.length) {
+    return res.json({
+      ok: true,
+      shipments: [],
+      pagination: { page, limit, total: 0, pages: 1 },
+      facets: { carriers: [], destinations: [] }
+    });
+  }
+  if (pickerScope) {
+    const clause = await pickerShipmentClause(req.businessId, pickerScope);
+    if (clause) {
+      filter.$and = [...(filter.$and || []), clause];
+      scope.$and = [...(scope.$and || []), clause];
+    }
+  }
 
   const [docs, total, carriers, destinations] = await Promise.all([
     Shipment.find(filter).sort(shipmentListSort(req.query.sort)).skip(skip).limit(limit),
@@ -138,10 +163,11 @@ export const listShipments = asyncHandler(async (req, res) => {
   ]);
 
   await applyLiveItemCounts(req.businessId, docs);
+  const present = (row) => (pickerScope ? stripPickerShipment(row) : row);
 
   res.json({
     ok: true,
-    shipments: docs.map(formatShipmentRow),
+    shipments: docs.map((doc) => present(formatShipmentRow(doc))),
     pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
     facets: {
       carriers: sortedLabels(carriers),
@@ -152,17 +178,25 @@ export const listShipments = asyncHandler(async (req, res) => {
 
 export const getShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
   await applyLiveItemCounts(req.businessId, [doc]);
-  res.json({ ok: true, data: formatShipmentRow(doc) });
+  const row = formatShipmentRow(doc);
+  res.json({ ok: true, data: isPickerRole(req.businessRole) ? stripPickerShipment(row) : row });
 });
 
 export const listShipmentItems = asyncHandler(async (req, res) => {
   await repairCanonicalCategories(req.businessId);
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
+  const picker = isPickerRole(req.businessRole);
+  const picks = doc.tracking?.picks || {};
   let data = await getShipmentItems(req.businessId, doc);
+  if (picker) data = data.map((row) => stripPickerItem(row, picks));
 
   // Full-shipment purchase cost (all lines), independent of table filters/pagination
-  const goodsCostXaf = data.reduce(
+  const goodsCostXaf = picker
+    ? 0
+    : data.reduce(
     (sum, row) => sum + (Number(row.qty) || 0) * (Number(row.purchasePrice) || 0),
     0
   );
@@ -702,11 +736,79 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
   });
 });
 
+export const confirmShipmentPick = asyncHandler(async (req, res) => {
+  const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
+  const itemKey = String(req.body.itemId || '').trim();
+  const qty = Math.max(0, Number(req.body.qty) || 0);
+  if (!itemKey) throw new ApiError(400, 'Item is required');
+  const itemFilter = { business: req.businessId, shipment: doc._id };
+  let item = await Item.findOne({ ...itemFilter, itemId: itemKey });
+  if (!item) item = await Item.findOne({ ...itemFilter, sku: itemKey });
+  if (!item) item = await Item.findOne({ ...itemFilter, _id: itemKey });
+  if (!item) throw new ApiError(404, 'Item is not on this shipment');
+  const available = Math.max(0, Number(item.qty) || 0);
+  if (!qty || qty > available) {
+    throw new ApiError(400, `Enter a picked quantity from 1 to ${available}`);
+  }
+  const tracking = { ...(doc.tracking || {}) };
+  const picks = { ...(tracking.picks || {}) };
+  picks[String(item._id)] = {
+    qty,
+    by: shippingActor(req),
+    at: new Date().toISOString()
+  };
+  tracking.picks = picks;
+  doc.tracking = tracking;
+  if (typeof doc.markModified === 'function') doc.markModified('tracking');
+  await doc.save();
+  await logShippingActivity({
+    businessId: req.businessId,
+    shipmentId: doc.shipmentId,
+    action: 'picked',
+    desc: `Picked ${qty}× ${item.name || item.sku || 'item'} on ${doc.shipmentId}`,
+    details: item.sku || '',
+    route: shipmentRoute(doc),
+    status: doc.status,
+    userName: shippingActor(req),
+    eventKey: `picked:${doc._id}:${item._id}:${qty}:${Date.now()}`
+  });
+  res.json({
+    ok: true,
+    data: stripPickerItem(
+      { _id: String(item._id), id: item.itemId, qty: available, name: item.name, sku: item.sku },
+      picks
+    )
+  });
+});
+
 export const getStats = asyncHandler(async (req, res) => {
   const businessId = req.businessId;
+  const pickerScope = await pickerWarehouses(req);
+  const scope = pickerScope ? await pickerShipmentClause(req.businessId, pickerScope) : null;
+  if (pickerScope && !scope) {
+    return res.json({
+      ok: true,
+      activeCount: 0,
+      completedCount: 0,
+      routeCount: 0,
+      inTransit: 0,
+      atCustoms: 0,
+      arrived: 0,
+      delayed: 0,
+      inTransitValueUsd: 0,
+      avgLandedCostUsd: 0,
+      onTimePct: 0,
+      completedValueUsd: 0,
+      avgDeliveryDays: 0,
+      itemsOffloaded: 0,
+      statusSummary: '0 in transit, 0 customs, 0 arrived, 0 delayed'
+    });
+  }
+  const warehouseScope = scope || {};
   const [activeRows, completedRows] = await Promise.all([
-    Shipment.find({ business: businessId, mode: 'active' }).lean(),
-    Shipment.find({ business: businessId, mode: 'completed' }).lean()
+    Shipment.find({ business: businessId, mode: 'active', ...warehouseScope }).lean(),
+    Shipment.find({ business: businessId, mode: 'completed', ...warehouseScope }).lean()
   ]);
 
   const activeAgg = [
@@ -716,13 +818,17 @@ export const getStats = asyncHandler(async (req, res) => {
       atCustoms: activeRows.filter((s) => s.status === 'At Customs').length,
       arrived: activeRows.filter((s) => s.status === 'Arrived').length,
       delayed: activeRows.filter((s) => s.status === 'Delayed').length,
-      valueUsd: activeRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0)
+      valueUsd: pickerScope
+        ? 0
+        : activeRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0)
     }
   ];
   const completedAgg = [
     {
       count: completedRows.length,
-      valueUsd: completedRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0),
+      valueUsd: pickerScope
+        ? 0
+        : completedRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0),
       itemsOffloaded: completedRows.reduce((s, r) => s + (r.items || 0), 0)
     }
   ];

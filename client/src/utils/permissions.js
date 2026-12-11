@@ -66,6 +66,17 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
+  viewShipmentOffice: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Warehouse Supervisor',
+    'Warehouse Manager',
+    'Shipping Clerk',
+    'Shipping Coordinator',
+    'Admin',
+    'Viewer'
+  ],
   prepareShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Admin'],
   operateShipments: ['Business Owner', 'Manager', 'Shipping Coordinator', 'Admin'],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],

@@ -35,7 +35,8 @@ export default function ActiveShipmentsPage() {
     canManageInventory,
     canReceiveWarehouse,
     canViewCost,
-    isOperationsReadOnly
+    isOperationsReadOnly,
+    isPicker
   } = usePermissions();
   const canPrepare = canPrepareShipments || canManageShipments;
   const canOperate = canOperateShipments || canManageShipments;
@@ -567,7 +568,7 @@ export default function ActiveShipmentsPage() {
     <>
       <AppShell
         className="app-shell--shipping"
-        searchPlaceholder={t('Search by tracking number, shipment ID…')}
+        searchPlaceholder={t(isPicker ? 'Search by shipment ID…' : 'Search by tracking number, shipment ID…')}
         breadcrumbs={[
           { label: 'CargoTrader', to: '/dashboard' },
           { label: 'Shipping', to: '/shipping' },
@@ -596,6 +597,7 @@ export default function ActiveShipmentsPage() {
                   <span className="ship-chrome-label">{t('New Shipment')}</span>
                 </button>
               )}
+              {!isPicker && (
               <button
                 type="button"
                 className="btn-ghost"
@@ -606,6 +608,8 @@ export default function ActiveShipmentsPage() {
                 <i className="fas fa-print" />
                 <span className="ship-chrome-label">{t('Print Docs')}</span>
               </button>
+              )}
+              {!isPicker && (
               <button
                 type="button"
                 className="btn-ghost"
@@ -616,16 +620,19 @@ export default function ActiveShipmentsPage() {
                 <i className="fas fa-file-excel" />
                 <span className="ship-chrome-label">{t('Export Shipments')}</span>
               </button>
+              )}
             </div>
           </div>
 
           <AccountantReadOnlyNotice module="shipping" />
 
+          {!isPicker && (
           <TrackingConnectBar
             canManage={canOperate}
             busy={demoRunning}
             onCheck={handleRunTrackingDemo}
           />
+          )}
 
           <PlanLimitBanner
             feature="shipments"
@@ -635,7 +642,7 @@ export default function ActiveShipmentsPage() {
             planId={planId}
           />
 
-          {delayedCount > 0 && !alertDismissed && (
+          {!isPicker && delayedCount > 0 && !alertDismissed && (
             <div className="alert-banner">
               <i className="fas fa-exclamation-triangle alert-icon" />
               <span className="alert-banner-text">
@@ -663,6 +670,7 @@ export default function ActiveShipmentsPage() {
             onCarrier={setCarrierFilter}
             onDestination={setDestFilter}
             onSort={setSort}
+            hideCarrier={isPicker}
             onClear={() => {
               setStatusFilter('');
               setCarrierFilter('');
@@ -680,9 +688,10 @@ export default function ActiveShipmentsPage() {
             onDelete={canManageShipments ? handleDelete : undefined}
             onStart={canOperate ? handleStart : undefined}
             onCancel={canOperate ? handleCancelShipment : undefined}
-            onRefreshLocation={handleRefreshLocation}
+            onRefreshLocation={isPicker ? undefined : handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
-            selectable
+            selectable={!isPicker}
+            pickerMode={isPicker}
             selection={selection}
             bulkBar={bulkBar}
           />

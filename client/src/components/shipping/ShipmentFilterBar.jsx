@@ -21,7 +21,8 @@ export default function ShipmentFilterBar({
   onDestination,
   onSort,
   onClear,
-  chipActive = false
+  chipActive = false,
+  hideCarrier = false
 }) {
   const t = useT();
   const { search, setSearch } = useSyncedSearch();
@@ -52,6 +53,7 @@ export default function ShipmentFilterBar({
           onChange={(e) => setSearch?.(e.target.value)}
         />
       </div>
+      {!hideCarrier && (
       <select
         className="filter-select"
         value={carrier}
@@ -66,6 +68,7 @@ export default function ShipmentFilterBar({
           <option key={name} value={name}>{name}</option>
         ))}
       </select>
+      )}
       <select
         className="filter-select"
         value={destination}

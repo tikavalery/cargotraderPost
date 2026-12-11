@@ -7,7 +7,7 @@ import * as ctrl from '../controllers/shipmentController.js';
 const router = Router();
 router.use(protect, attachUser, businessContext, requireBusiness);
 
-const viewAuth = authorizePermission('viewShipments');
+const viewAuth = authorizePermission('viewShipmentOffice');
 const manageAuth = authorizePermission('manageShipments');
 
 router.get('/', viewAuth, ctrl.list);

@@ -8,25 +8,28 @@ const router = Router();
 router.use(protect, attachUser, businessContext, requireBusiness);
 
 const viewAuth = authorizePermission('viewShipments');
+const officeAuth = authorizePermission('viewShipmentOffice');
 const manageAuth = authorizePermission('manageShipments');
 const prepareAuth = authorizeAnyPermission('manageShipments', 'prepareShipments');
 const operateAuth = authorizeAnyPermission('manageShipments', 'operateShipments');
 const updateAuth = authorizeAnyPermission('manageShipments', 'prepareShipments', 'operateShipments');
+const pickAuth = authorizeAnyPermission('pickWarehouse', 'manageShipments', 'prepareShipments');
 
 router.get('/stats', viewAuth, ctrl.getStats);
-router.get('/activity', viewAuth, ctrl.listShippingActivity);
-router.get('/tracking/status', viewAuth, ctrl.trackingStatus);
-router.get('/shipments/next-id', viewAuth, ctrl.nextId);
+router.get('/activity', officeAuth, ctrl.listShippingActivity);
+router.get('/tracking/status', officeAuth, ctrl.trackingStatus);
+router.get('/shipments/next-id', officeAuth, ctrl.nextId);
 router.get('/shipments', viewAuth, ctrl.listShipments);
 router.get('/shipments/:shipmentId', viewAuth, ctrl.getShipment);
 router.get('/shipments/:shipmentId/items', viewAuth, ctrl.listShipmentItems);
-router.get('/shipments/:shipmentId/landed-cost', viewAuth, ctrl.getLandedCostSheet);
+router.post('/shipments/:shipmentId/picks', pickAuth, requirePlanFeature('shipping'), ctrl.confirmShipmentPick);
+router.get('/shipments/:shipmentId/landed-cost', officeAuth, ctrl.getLandedCostSheet);
 router.put('/shipments/:shipmentId/landed-cost', manageAuth, requirePlanFeature('shipping'), ctrl.saveLandedCostSheet);
-router.get('/shipments/:shipmentId/tracking', viewAuth, ctrl.getTracking);
+router.get('/shipments/:shipmentId/tracking', officeAuth, ctrl.getTracking);
 router.post('/shipments/:shipmentId/tracking/refresh', operateAuth, requirePlanFeature('shipping'), ctrl.refreshTracking);
-router.get('/documents', viewAuth, ctrl.listDocuments);
-router.get('/documents/:docId/file', viewAuth, ctrl.downloadDocument);
-router.get('/documents/:docId', viewAuth, ctrl.getDocument);
+router.get('/documents', officeAuth, ctrl.listDocuments);
+router.get('/documents/:docId/file', officeAuth, ctrl.downloadDocument);
+router.get('/documents/:docId', officeAuth, ctrl.getDocument);
 
 router.post('/shipments', prepareAuth, requirePlanFeature('shipping'), enforceShipmentYearlyLimit, ctrl.createShipment);
 router.put('/shipments/:shipmentId', updateAuth, requirePlanFeature('shipping'), ctrl.updateShipment);
