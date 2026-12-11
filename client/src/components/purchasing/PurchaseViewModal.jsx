@@ -6,7 +6,7 @@ import ModalPortal from '../common/ModalPortal';
 import { normalizePurchase } from '../../utils/normalizePurchase';
 import PurchaseDetailCard from './PurchaseDetailCard';
 
-export default function PurchaseViewModal({ open, purchaseId, preview, onClose }) {
+export default function PurchaseViewModal({ open, purchaseId, preview, onClose, canEdit = false }) {
   const navigate = useNavigate();
   const [purchase, setPurchase] = useState(preview ? normalizePurchase(preview) : null);
   const [loading, setLoading] = useState(false);
@@ -65,6 +65,7 @@ export default function PurchaseViewModal({ open, purchaseId, preview, onClose }
           <button type="button" className="btn-ghost" onClick={handleClose}>
             Close
           </button>
+          {canEdit && (
           <button
             type="button"
             className="btn-primary-sm"
@@ -76,6 +77,7 @@ export default function PurchaseViewModal({ open, purchaseId, preview, onClose }
           >
             <i className="fas fa-pen" /> Edit Purchase
           </button>
+          )}
         </div>
       </div>
     </div>

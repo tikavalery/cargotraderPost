@@ -26,7 +26,9 @@ export default function PurchaseTableFooter({
         />
       ) : (
         <span className="pur-table-hint">
-          Select rows for Export Selected, Print, Edit (one at a time), or Delete
+          {onBulkEdit || onDelete
+            ? 'Select rows for Export Selected, Print, Edit (one at a time), or Delete'
+            : 'Select rows to export or print'}
         </span>
       )}
     </div>

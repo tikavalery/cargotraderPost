@@ -39,6 +39,7 @@ export default function AllPurchasesPage() {
   const supplierFilter = searchParams.get('supplier') || '';
   const { showToast } = useToast();
   const { canManagePurchases, isOperationsReadOnly } = usePermissions();
+  const canManage = canManagePurchases && !isOperationsReadOnly;
   const { search, setSearch } = useSyncedSearch();
   const { suppliers } = useSuppliers();
   const { groups: locationGroups } = useGroupedLocations();
@@ -237,7 +238,7 @@ export default function AllPurchasesPage() {
               <i className="fas fa-address-book" />
               <span className="pur-chrome-label">Suppliers</span>
             </Link>
-            {canManagePurchases ? (
+            {canManage ? (
               <Link
                 to="/purchasing/new"
                 className="btn-add"
@@ -381,9 +382,9 @@ export default function AllPurchasesPage() {
           onRowClick={openView}
           onExportSelected={handleExportSelected}
           onPrintSelected={handlePrintSelected}
-          onBulkEdit={canManagePurchases ? handleBulkEdit : undefined}
-          onBulkDelete={canManagePurchases ? handleBulkDelete : undefined}
-          readOnly={isOperationsReadOnly}
+          onBulkEdit={canManage ? handleBulkEdit : undefined}
+          onBulkDelete={canManage ? handleBulkDelete : undefined}
+          readOnly={!canManage}
         />
         <TablePagination
           page={pagination.page || page}
@@ -402,6 +403,7 @@ export default function AllPurchasesPage() {
         purchaseId={viewId}
         preview={viewPreview}
         onClose={closeView}
+        canEdit={canManage}
       />
     </AppShell>
   );
