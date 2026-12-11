@@ -32,7 +32,6 @@ import { matchesStoreLocation } from '../utils/posHelpers.js';
 import { isStoreScopedRole } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
-  getEffectiveWarehouseIds,
   buildWarehouseItemScopeFilter,
   filterItemsForWarehouseWorker,
   assertWarehouseAccess,
@@ -156,7 +155,7 @@ export const listLoose = asyncHandler(async (req, res) => {
   const filter = looseFilter(req.businessId, req.query);
 
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-  const whIds = await getEffectiveWarehouseIds(req);
+  const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
 
   if (isStoreScopedRole(req.businessRole) && !assignedStoreId) {
     return res.json({ ok: true, data: [], pagination: { page: 1, pageSize: 25, total: 0, pages: 1 } });
@@ -1123,7 +1122,7 @@ export const scanItem = asyncHandler(async (req, res) => {
 export const inventoryStats = asyncHandler(async (req, res) => {
   const filter = looseFilter(req.businessId);
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-  const whIds = await getEffectiveWarehouseIds(req);
+  const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
 
   if (assignedStoreId) {
     let data = await Item.find(filter).limit(500).lean();
@@ -1196,7 +1195,7 @@ export const inventoryStats = asyncHandler(async (req, res) => {
 
 export const listLocations = asyncHandler(async (req, res) => {
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-  const whIds = await getEffectiveWarehouseIds(req);
+  const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
 
   if (assignedStoreId) {
     const names = await clerkLocationNames(req.businessId, assignedStoreId);
@@ -1363,7 +1362,7 @@ export const transferStock = asyncHandler(async (req, res) => {
 
 export const inventorySummary = asyncHandler(async (req, res) => {
   const filter = looseFilter(req.businessId);
-  const whIds = await getEffectiveWarehouseIds(req);
+  const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
 
   if (whIds !== null) {
     if (!whIds.length) {

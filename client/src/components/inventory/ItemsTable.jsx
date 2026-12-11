@@ -5,7 +5,6 @@ import { CategoryFilterOptions, itemPurchasePrice, itemTargetPrice } from '../..
 import { categoryLabel } from '../../constants/categories';
 import { formatXaf } from '../../utils/format';
 import { usePermissions } from '../../hooks/usePermissions';
-import { useWarehouseWorker } from '../../context/WarehouseWorkerContext';
 import ItemQrButton from './ItemQrButton';
 import ItemPhotoCell from './ItemPhotoCell';
 import ScanFilterBanner from './ScanFilterBanner';
@@ -38,8 +37,6 @@ export default function ItemsTable({
 }) {
   const t = useT();
   const { canViewCost, inventoryReadOnly, assignedStoreName, isWarehouseWorker, warehouseScopeMessage, assignedWarehousesLabel } = usePermissions();
-  const warehouseCtx = useWarehouseWorker();
-  const activeWarehouseName = warehouseCtx?.activeWarehouse?.name;
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
   const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
 
@@ -54,14 +51,11 @@ export default function ItemsTable({
   }, [inventoryReadOnly, canViewCost]);
 
   const warehouseSubtitle = (() => {
-    if (activeWarehouseName) {
-      return t('Stock at {name}', { name: activeWarehouseName });
+    if (assignedWarehousesLabel) {
+      return t('Stock at {name}', { name: assignedWarehousesLabel });
     }
     if (warehouseScopeMessage) {
       return t('{scope} — warehouse stock only', { scope: warehouseScopeMessage });
-    }
-    if (assignedWarehousesLabel) {
-      return t('Stock at {name}', { name: assignedWarehousesLabel });
     }
     return t('Warehouse stock — assigned locations only');
   })();

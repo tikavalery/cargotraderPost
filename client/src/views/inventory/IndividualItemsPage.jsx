@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { inventoryItemsApi } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { useSyncedSearch } from '../../context/SearchContext';
-import { useWarehouseWorker } from '../../context/WarehouseWorkerContext';
 import { CATEGORIES } from '../../theme/inventoryConstants';
 import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import {
@@ -35,9 +34,6 @@ export default function IndividualItemsPage() {
   const { inventoryReadOnly, canViewCost } = usePermissions();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
-  const warehouseCtx = useWarehouseWorker();
-  const activeWarehouseId =
-    warehouseCtx?.isWarehouseWorker && warehouseCtx?.warehouseId ? warehouseCtx.warehouseId : '';
   const { search, setSearch } = useSyncedSearch();
   const { showToast } = useToast();
   const [category, setCategory] = useState('');
@@ -69,9 +65,9 @@ export default function IndividualItemsPage() {
   const filters = useMemo(
     () =>
       scanMatch
-        ? { search: '', category: '', location: '', group: '', sort, warehouseId: activeWarehouseId, page, pageSize }
-        : { search, category, location, group, sort, warehouseId: activeWarehouseId, page, pageSize },
-    [scanMatch, search, category, location, group, sort, activeWarehouseId, page, pageSize]
+        ? { search: '', category: '', location: '', group: '', sort, page, pageSize }
+        : { search, category, location, group, sort, page, pageSize },
+    [scanMatch, search, category, location, group, sort, page, pageSize]
   );
   const { items, pagination, loading, error, refetch } = useInventoryItems(filters);
   const { locations, suppliers, groups, reloadMeta } = useInventoryMeta();
@@ -79,7 +75,7 @@ export default function IndividualItemsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, category, location, group, sort, activeWarehouseId, scanMatch]);
+  }, [search, category, location, group, sort, scanMatch]);
 
   useEffect(() => {
     if (!canViewCost && sort.startsWith('cost-')) setSort(DEFAULT_INVENTORY_SORT);
@@ -252,7 +248,7 @@ export default function IndividualItemsPage() {
     <AppShell searchPlaceholder="Search items, SKU…">
       <div className="content inv-scroll-layout inv-items-page">
         <ClerkStoreNotice />
-        <WarehouseWorkerNotice />
+        <WarehouseWorkerNotice combined />
         <AccountantReadOnlyNotice module="inventory" />
         <InventoryLimitBanner />
         {error && (
