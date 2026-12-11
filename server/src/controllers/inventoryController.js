@@ -669,6 +669,15 @@ export const listActivityLog = asyncHandler(async (req, res) => {
 /** Catalog + every group name used on items or purchases */
 export const listItemGroups = asyncHandler(async (req, res) => {
   const named = { business: req.businessId, group: { $nin: [null, ''] } };
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const shipScope = await shippingCoordinatorItemClause(req.businessId);
+    const itemGroups = await Item.distinct('group', { ...named, $and: [shipScope] });
+    const merged = new Set(itemGroups.map((g) => String(g || '').trim()).filter(Boolean));
+    return res.json({
+      ok: true,
+      data: [...merged].sort((a, b) => a.localeCompare(b))
+    });
+  }
   const [business, itemGroups, purchaseGroups] = await Promise.all([
     Business.findById(req.businessId).select('inventoryGroups').lean(),
     Item.distinct('group', named),
@@ -1115,7 +1124,14 @@ export const scanItem = asyncHandler(async (req, res) => {
   };
   if (objectId) itemQuery.$or.push({ _id: objectId });
 
-  const candidates = await Item.find(itemQuery).limit(20).lean();
+  let candidates = await Item.find(itemQuery).limit(20).lean();
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const visible = [];
+    for (const row of candidates) {
+      if (await shippingCoordinatorCanSeeItem(req.businessId, row)) visible.push(row);
+    }
+    candidates = visible;
+  }
   let item = candidates[0] || null;
   if (candidates.length > 1) {
     const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
@@ -1466,6 +1482,11 @@ export const inventorySummary = asyncHandler(async (req, res) => {
       lowStock: 0,
       itemCount: items.length
     });
+  }
+
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const shipScope = await shippingCoordinatorItemClause(req.businessId);
+    filter.$and = [...(filter.$and || []), shipScope];
   }
 
   const items = await Item.find(filter);
