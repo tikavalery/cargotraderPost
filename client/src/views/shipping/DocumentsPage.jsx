@@ -6,7 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import ShipmentDocumentsPanel from '../../components/shipping/ShipmentDocumentsPanel';
 
 export default function DocumentsPage() {
-  const { canManageShipments } = usePermissions();
+  const { canManageShipmentDocuments } = usePermissions();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const shipmentParam = searchParams.get('shipment') || '';
@@ -23,7 +23,7 @@ export default function DocumentsPage() {
         { label: 'Documents', current: true }
       ]}
       navbarRight={
-        canManageShipments ? (
+        canManageShipmentDocuments ? (
           <button
             type="button"
             className="btn-primary-orange ship-upload-nav-btn"

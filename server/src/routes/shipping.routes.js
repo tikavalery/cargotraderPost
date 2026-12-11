@@ -11,6 +11,7 @@ const viewAuth = authorizePermission('viewShipments');
 const officeAuth = authorizePermission('viewShipmentOffice');
 const manageAuth = authorizePermission('manageShipments');
 const prepareAuth = authorizeAnyPermission('manageShipments', 'prepareShipments');
+const documentWriteAuth = authorizePermission('manageShipmentDocuments');
 const operateAuth = authorizeAnyPermission('manageShipments', 'operateShipments');
 const updateAuth = authorizeAnyPermission('manageShipments', 'prepareShipments', 'operateShipments');
 const pickAuth = authorizeAnyPermission('pickWarehouse', 'manageShipments', 'prepareShipments');
@@ -37,8 +38,8 @@ router.patch('/shipments/:shipmentId/status', operateAuth, requirePlanFeature('s
 router.post('/shipments/:shipmentId/complete', operateAuth, requirePlanFeature('shipping'), ctrl.completeShipment);
 router.patch('/shipments/:shipmentId/costs', manageAuth, requirePlanFeature('shipping'), ctrl.patchCosts);
 router.delete('/shipments/:shipmentId', manageAuth, requirePlanFeature('shipping'), ctrl.deleteShipment);
-router.post('/documents', prepareAuth, requirePlanFeature('shipping'), ctrl.createDocument);
+router.post('/documents', documentWriteAuth, requirePlanFeature('shipping'), ctrl.createDocument);
 router.put('/documents/:docId', prepareAuth, requirePlanFeature('shipping'), ctrl.updateDocument);
-router.delete('/documents/:docId', prepareAuth, ctrl.deleteDocument);
+router.delete('/documents/:docId', documentWriteAuth, ctrl.deleteDocument);
 
 export default router;

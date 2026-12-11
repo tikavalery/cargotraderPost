@@ -80,6 +80,13 @@ export const PERMISSIONS = {
   prepareShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Admin'],
   operateShipments: ['Business Owner', 'Manager', 'Shipping Coordinator', 'Admin'],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],
+  manageShipmentDocuments: [
+    'Business Owner',
+    'Manager',
+    'Shipping Clerk',
+    'Warehouse Manager',
+    'Admin'
+  ],
   viewStores: [
     'Business Owner',
     'Manager',

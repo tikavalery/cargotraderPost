@@ -11,7 +11,8 @@ const canUpload = authorizeAnyPermission(
   'managePurchases',
   'manageInventory',
   'manageShipments',
-  'manageSales'
+  'manageSales',
+  'manageShipmentDocuments'
 );
 
 router.post('/photos', canUpload, ctrl.uploadPhotos);

@@ -11,8 +11,16 @@ export function isWarehouseSupervisorRole(role) {
   return role === ROLES.WAREHOUSE_SUPERVISOR;
 }
 
-export function isShipmentScopedRole(role) {
+export function isWarehouseManagerRole(role) {
+  return role === ROLES.WAREHOUSE_MANAGER;
+}
+
+export function hidesShipmentCosts(role) {
   return isPickerRole(role) || isWarehouseSupervisorRole(role);
+}
+
+export function isShipmentScopedRole(role) {
+  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isWarehouseManagerRole(role);
 }
 
 /** Warehouses that limit this user's shipment view. Null means the role is not warehouse-scoped. */

@@ -31,8 +31,9 @@ export default function ShipmentDocumentsPanel({
   showUploadButton = false
 }) {
   const t = useT();
-  const { canManageShipments, canPrepareShipments } = usePermissions();
+  const { canManageShipments, canPrepareShipments, canManageShipmentDocuments } = usePermissions();
   const canEdit = (canManageShipments || canPrepareShipments) && !readOnly;
+  const canDeleteDocs = (canEdit || canManageShipmentDocuments) && !readOnly;
   const { search: globalSearch } = useSyncedSearch();
   const { shipments: listedShipments } = useShipments({ mode: '', limit: 100 });
   const allShipments = useMemo(() => {
@@ -161,7 +162,7 @@ export default function ShipmentDocumentsPanel({
 
   const handleDelete = async (doc) => {
     const id = doc.docId || doc.id;
-    if (!id || !canEdit) return;
+    if (!id || !canDeleteDocs) return;
     if (!window.confirm(`Delete document "${doc.name}"? This cannot be undone.`)) return;
     setDeletingId(id);
     try {
@@ -180,7 +181,7 @@ export default function ShipmentDocumentsPanel({
 
   const handleDeleteSelected = async () => {
     if (!requireSelection()) return;
-    if (!canEdit) {
+    if (!canDeleteDocs) {
       showToast?.('You do not have permission to delete documents');
       return;
     }
@@ -243,7 +244,7 @@ export default function ShipmentDocumentsPanel({
           </div>
         )}
         <div className="page-header-right">
-          {showUploadButton && canEdit && (
+          {showUploadButton && canDeleteDocs && (
             <button type="button" className="btn-primary-orange ship-upload-nav-btn" onClick={openUpload}>
               <i className="fas fa-plus" aria-hidden />
               <span className="ship-upload-nav-label">Upload Document</span>
@@ -330,7 +331,7 @@ export default function ShipmentDocumentsPanel({
               <button type="button" className="btn-bulk-inline" onClick={() => handleExportZip()} disabled={bulkBusy}>
                 <i className={`fas ${bulkBusy ? 'fa-spinner fa-spin' : 'fa-download'}`} /> Bulk Download
               </button>
-              {canEdit && (
+              {canDeleteDocs && (
                 <button type="button" className="btn-bulk-inline btn-bulk-delete" onClick={handleDeleteSelected} disabled={bulkBusy}>
                   <i className="fas fa-trash" /> Delete Selected
                 </button>
@@ -424,14 +425,14 @@ export default function ShipmentDocumentsPanel({
                         <i className="fas fa-download" aria-hidden />
                       </button>
                       {canEdit && (
-                        <>
-                          <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-edit" onClick={() => handleEdit(d)} aria-label="Edit document" title="Edit">
-                            <i className="fas fa-pen" aria-hidden />
-                          </button>
-                          <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-delete" onClick={() => handleDelete(d)} disabled={isDeleting || bulkBusy} aria-label="Delete document" title="Delete">
-                            <i className={`fas ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash'}`} aria-hidden />
-                          </button>
-                        </>
+                        <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-edit" onClick={() => handleEdit(d)} aria-label="Edit document" title="Edit">
+                          <i className="fas fa-pen" aria-hidden />
+                        </button>
+                      )}
+                      {canDeleteDocs && (
+                        <button type="button" className="tbl-btn tbl-btn-icon tbl-btn-delete" onClick={() => handleDelete(d)} disabled={isDeleting || bulkBusy} aria-label="Delete document" title="Delete">
+                          <i className={`fas ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash'}`} aria-hidden />
+                        </button>
                       )}
                     </Td>
                   </tr>
@@ -493,14 +494,14 @@ export default function ShipmentDocumentsPanel({
               <div className="ship-modal-footer">
                 <button type="button" className="btn-ghost" onClick={() => setViewDoc(null)}>Close</button>
                 {canEdit && (
-                  <>
-                    <button type="button" className="tbl-btn tbl-btn-edit" onClick={() => handleEdit(viewDoc)}>
-                      <i className="fas fa-pen" /> Edit
-                    </button>
-                    <button type="button" className="tbl-btn tbl-btn-delete" onClick={() => handleDelete(viewDoc)}>
-                      <i className="fas fa-trash" /> Delete
-                    </button>
-                  </>
+                  <button type="button" className="tbl-btn tbl-btn-edit" onClick={() => handleEdit(viewDoc)}>
+                    <i className="fas fa-pen" /> Edit
+                  </button>
+                )}
+                {canDeleteDocs && (
+                  <button type="button" className="tbl-btn tbl-btn-delete" onClick={() => handleDelete(viewDoc)}>
+                    <i className="fas fa-trash" /> Delete
+                  </button>
                 )}
                 <button type="button" className="btn-primary-green" onClick={() => handleDownloadOne(viewDoc)}>
                   <i className="fas fa-download" /> Download

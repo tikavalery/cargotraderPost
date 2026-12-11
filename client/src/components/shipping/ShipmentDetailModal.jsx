@@ -23,6 +23,7 @@ import { emitInventoryChanged } from '../../utils/inventoryEvents';
 import { exportShipmentItemsCsv, printPackingList } from '../../utils/shipmentExport';
 import ShipmentLandedCostTab from './ShipmentLandedCostTab';
 import ShipmentDocumentsPanel from './ShipmentDocumentsPanel';
+import AddShipmentItemsModal from './AddShipmentItemsModal';
 
 function PickQtyCells({ row, busy, onConfirm }) {
   const [qty, setQty] = useState(String(row.pickedQty || row.qty || ''));
@@ -68,8 +69,10 @@ export default function ShipmentDetailModal({
   showToast
 }) {
   const t = useT();
-  const { canPrepareShipments, isPicker, isWarehouseSupervisor } = usePermissions();
+  const { canPrepareShipments, isPicker, isWarehouseSupervisor, isWarehouseManager } = usePermissions();
   const showLandedCost = canViewCost && !isWarehouseSupervisor;
+  const landedCostReadOnly = readOnly || isWarehouseManager;
+  const canLoadItems = (isWarehouseManager || canPrepareShipments) && !completed;
   const [pickBusyId, setPickBusyId] = useState('');
   const allowMove = canMoveStock ?? !readOnly;
   const [items, setItems] = useState([]);
@@ -83,6 +86,7 @@ export default function ShipmentDetailModal({
   const [pageSize, setPageSize] = useState(25);
   const [viewItem, setViewItem] = useState(null);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [transferItems, setTransferItems] = useState([]);
   const [transferSaving, setTransferSaving] = useState(false);
   const [transferTick, setTransferTick] = useState(0);
@@ -123,14 +127,18 @@ export default function ShipmentDetailModal({
         if (!completed) onShipmentUpdated?.(next);
       }
     };
-    const request = shippingApi.refreshTracking(shipmentId, { advanceMock: false });
+    const readOnlyTracking = isWarehouseSupervisor || isWarehouseManager;
+    const request = readOnlyTracking
+      ? shippingApi.getTracking(shipmentId)
+      : shippingApi.refreshTracking(shipmentId, { advanceMock: false });
     request.then((res) => apply(res.data)).catch(() => {
+      if (readOnlyTracking) return;
       shippingApi.getTracking(shipmentId).then((res) => apply(res.data)).catch(() => {});
     });
     return () => {
       cancelled = true;
     };
-  }, [open, shipmentId, completed, isPicker]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, shipmentId, completed, isPicker, isWarehouseSupervisor, isWarehouseManager]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
@@ -474,6 +482,18 @@ export default function ShipmentDetailModal({
               </button>
               </>
               )}
+              {canLoadItems && (
+                <button
+                  type="button"
+                  className="btn-ghost ship-detail-action"
+                  onClick={() => setAddItemsOpen(true)}
+                  title="Add items from warehouse stock"
+                  aria-label="Add items"
+                >
+                  <i className="fas fa-plus" />
+                  <span className="ship-detail-chrome-label">Add items</span>
+                </button>
+              )}
               {allowMove && (
                 <button
                   type="button"
@@ -542,7 +562,7 @@ export default function ShipmentDetailModal({
               lockShipment
               shipment={displayShipment}
               embedded
-              readOnly={(readOnly && !canPrepareShipments) || completed}
+              readOnly={(readOnly && !canPrepareShipments && !isWarehouseManager) || completed}
               showToast={showToast}
               showUploadButton
             />
@@ -550,7 +570,7 @@ export default function ShipmentDetailModal({
             <ShipmentLandedCostTab
               shipmentId={shipmentId}
               open={open && activeTab === 'landed'}
-              readOnly={readOnly}
+              readOnly={landedCostReadOnly}
               canViewCost={canViewCost}
               showToast={showToast}
               onShipmentUpdated={(updated) => {
@@ -766,10 +786,25 @@ export default function ShipmentDetailModal({
         allWarehouses={warehouses}
         allStores={allStores}
         activeShipments={activeShipments}
-        allowedDestTypes={canMoveStock && readOnly ? ['warehouse'] : undefined}
+        allowedDestTypes={
+          isWarehouseManager || (canMoveStock && readOnly) ? ['warehouse'] : undefined
+        }
         onClose={() => setTransferOpen(false)}
         onConfirm={confirmTransfer}
         saving={transferSaving}
+      />
+
+      <AddShipmentItemsModal
+        open={addItemsOpen}
+        shipmentId={shipmentId}
+        warehouses={warehouses}
+        showToast={showToast}
+        onClose={() => setAddItemsOpen(false)}
+        onAdded={() => {
+          loadItems();
+          onItemsChanged?.();
+          emitInventoryChanged();
+        }}
       />
 
       <ViewItemModal

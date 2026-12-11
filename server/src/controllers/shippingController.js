@@ -52,7 +52,9 @@ import { uploadDocumentBuffer, parseDataUrl, fetchRemoteFileBuffer, formatBytes 
 import { isCloudinaryConfigured } from '../config/cloudinary.js';
 import {
   assertPickerShipment,
+  hidesShipmentCosts,
   isPickerRole,
+  isWarehouseManagerRole,
   isWarehouseSupervisorRole,
   pickerShipmentClause,
   presentShipmentRow,
@@ -608,6 +610,9 @@ export const completeShipment = asyncHandler(async (req, res) => {
 });
 
 export const patchCosts = asyncHandler(async (req, res) => {
+  if (isWarehouseManagerRole(req.businessRole)) {
+    throw new ApiError(403, 'Landed cost is read-only for this role');
+  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const calc = computeLandedCost({
     goods: Number(req.body.goodsValue ?? req.body.goods ?? 0),
@@ -647,7 +652,11 @@ export const getLandedCostSheet = asyncHandler(async (req, res) => {
 });
 
 export const saveLandedCostSheet = asyncHandler(async (req, res) => {
+  if (isWarehouseManagerRole(req.businessRole)) {
+    throw new ApiError(403, 'Landed cost is read-only for this role');
+  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
+  await assertPickerShipment(req, doc);
   const items = await getShipmentItems(req.businessId, doc);
   const body = req.body || {};
 
@@ -823,7 +832,7 @@ export const getStats = asyncHandler(async (req, res) => {
       atCustoms: activeRows.filter((s) => s.status === 'At Customs').length,
       arrived: activeRows.filter((s) => s.status === 'Arrived').length,
       delayed: activeRows.filter((s) => s.status === 'Delayed').length,
-      valueUsd: pickerScope
+      valueUsd: hidesShipmentCosts(req.businessRole)
         ? 0
         : activeRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0)
     }
@@ -831,7 +840,7 @@ export const getStats = asyncHandler(async (req, res) => {
   const completedAgg = [
     {
       count: completedRows.length,
-      valueUsd: pickerScope
+      valueUsd: hidesShipmentCosts(req.businessRole)
         ? 0
         : completedRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0),
       itemsOffloaded: completedRows.reduce((s, r) => s + (r.items || 0), 0)
@@ -965,10 +974,9 @@ export const createDocument = asyncHandler(async (req, res) => {
   const shipmentId = String(req.body.shipmentId || '').trim();
   if (!shipmentId) throw new ApiError(400, 'Select a shipment');
 
-  const shipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, shipmentId)).select(
-    'shipmentId origin originFlag dest destFlag'
-  );
+  const shipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, shipmentId));
   if (!shipment) throw new ApiError(404, 'Shipment not found');
+  await assertPickerShipment(req, shipment);
 
   const incomingUrl = req.body.fileUrl || '';
   if (!incomingUrl) {
@@ -1082,6 +1090,13 @@ export const updateDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  await assertDocumentInScope(req, doc);
+  const nextShipmentId = String(req.body.shipmentId || '').trim();
+  if (nextShipmentId && nextShipmentId !== String(doc.shipmentId || '')) {
+    const nextShipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, nextShipmentId));
+    if (!nextShipment) throw new ApiError(404, 'Shipment not found');
+    await assertPickerShipment(req, nextShipment);
+  }
   const before = { name: doc.name, type: doc.type, status: doc.status, shipmentId: doc.shipmentId };
 
   const fields = ['shipmentId', 'name', 'type', 'fileName', 'fileSize', 'fileUrl', 'route', 'status', 'notes'];
@@ -1117,11 +1132,13 @@ export const updateDocument = asyncHandler(async (req, res) => {
 });
 
 export const deleteDocument = asyncHandler(async (req, res) => {
-  const doc = await ShipmentDocument.findOneAndDelete({
+  const doc = await ShipmentDocument.findOne({
     business: req.businessId,
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
+  await assertDocumentInScope(req, doc);
+  await doc.deleteOne();
   await logShippingActivity({
     businessId: req.businessId,
     shipmentId: doc.shipmentId,

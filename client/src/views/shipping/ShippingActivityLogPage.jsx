@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import AppShell from '../../layout/AppShell';
 import { shippingApi } from '../../services/shippingApi';
 import { useAuth } from '../../context/AuthContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import { printShippingActivityReport } from '../../utils/activityLogExport';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
@@ -118,6 +119,8 @@ export default function ShippingActivityLogPage() {
   const t = useT();
   const locale = useLocale();
   const { user: authUser } = useAuth();
+  const { isWarehouseManager, isWarehouseSupervisor } = usePermissions();
+  const warehouseScopedLog = isWarehouseManager || isWarehouseSupervisor;
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
   const [facets, setFacets] = useState({ users: [], shipments: [], statuses: [] });
@@ -346,7 +349,9 @@ export default function ShippingActivityLogPage() {
               <div>
                 <h1>{t('Shipping Activity Log')}</h1>
                 <p className="page-sub page-chrome-dense-hide">
-                  {t('Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.')}
+                  {warehouseScopedLog
+                    ? t('Activity for shipments linked to your assigned warehouses. Log entries cannot be edited or deleted.')
+                    : t('Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.')}
                 </p>
               </div>
             </div>

@@ -55,6 +55,7 @@ import {
   assertWarehouseAccess,
   canAccessAllWarehouses
 } from '../utils/warehouseScope.js';
+import { assertPickerShipment, isWarehouseManagerRole } from '../utils/pickerShipmentScope.js';
 
 function whFilter(businessId, id) {
   const clauses = [{ warehouseId: id }];
@@ -456,6 +457,14 @@ export const transferStock = asyncHandler(async (req, res) => {
       throw new ApiError(403, 'You can only add items to a shipment or return them to a warehouse');
     }
   }
+  if (isWarehouseManagerRole(req.businessRole)) {
+    const warehouseToWarehouse = sourceType === 'warehouse' && destinationType === 'warehouse';
+    const ontoShipment = sourceType === 'warehouse' && destinationType === 'shipment';
+    const backToWarehouse = sourceType === 'shipment' && destinationType === 'warehouse';
+    if (!warehouseToWarehouse && !ontoShipment && !backToWarehouse) {
+      throw new ApiError(403, 'You can only move stock between your warehouses or between an assigned warehouse and its shipment');
+    }
+  }
 
   if (isStoreScopedRole(req.businessRole)) {
     if (sourceType === 'store') assertClerkStoreAccess(req, fromStoreId);
@@ -480,6 +489,7 @@ export const transferStock = asyncHandler(async (req, res) => {
     if (!fromShipmentId) throw new ApiError(400, 'Source shipment is required');
     fromShipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, fromShipmentId));
     if (!fromShipment) throw new ApiError(404, 'Source shipment not found');
+    await assertPickerShipment(req, fromShipment);
   } else {
     if (!fromWarehouseId) throw new ApiError(400, 'Source warehouse is required');
     fromWh = await findWarehouseScoped(req, fromWarehouseId);
@@ -508,6 +518,7 @@ export const transferStock = asyncHandler(async (req, res) => {
       mode: 'active'
     });
     if (!toShipment) throw new ApiError(404, 'Active shipment not found');
+    await assertPickerShipment(req, toShipment);
     if (fromShipment && String(fromShipment._id) === String(toShipment._id)) {
       throw new ApiError(400, 'Cannot transfer items to the same shipment');
     }

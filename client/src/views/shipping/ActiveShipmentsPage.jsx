@@ -37,7 +37,8 @@ export default function ActiveShipmentsPage() {
     canViewCost,
     isOperationsReadOnly,
     isPicker,
-    isWarehouseSupervisor
+    isWarehouseSupervisor,
+    isWarehouseManager
   } = usePermissions();
   const showLandedCost = !isPicker && !isWarehouseSupervisor;
   const canPrepare = canPrepareShipments || canManageShipments;
@@ -692,7 +693,7 @@ export default function ActiveShipmentsPage() {
             onDelete={canManageShipments ? handleDelete : undefined}
             onStart={canOperate ? handleStart : undefined}
             onCancel={canOperate ? handleCancelShipment : undefined}
-            onRefreshLocation={isPicker || isWarehouseSupervisor ? undefined : handleRefreshLocation}
+            onRefreshLocation={isPicker || isWarehouseSupervisor || isWarehouseManager ? undefined : handleRefreshLocation}
             refreshingLocationId={refreshingLocationId}
             selectable={!isPicker}
             pickerMode={isPicker}

@@ -1032,6 +1032,8 @@ const fr = {
   'Shipping Activity Log': 'Journal d’activité d’expédition',
   'Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.':
     'Créations, modifications, démarrages, changements de statut, annulations, transferts d’articles, documents, suivi et mises à jour du coût de revient de chaque expédition.',
+  'Activity for shipments linked to your assigned warehouses. Log entries cannot be edited or deleted.':
+    'Activité des expéditions liées à vos entrepôts assignés. Les entrées du journal ne peuvent pas être modifiées ni supprimées.',
   'Total Activities': 'Activités totales',
   'Shipments Created': 'Expéditions créées',
   'Status Changes': 'Changements de statut',
