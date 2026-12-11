@@ -159,7 +159,6 @@ export function printActivityLogReport({
 /** Print the filtered shipping activity log. */
 export function printShippingActivityReport({
   rows = [],
-  summary = {},
   businessName = 'CargoTrader',
   filters = '',
   sortLabel = '',
@@ -192,13 +191,6 @@ export function printShippingActivityReport({
     `<h1>${escapeHtml(heading)}</h1>
      <p class="sub">${escapeHtml(businessName)} · ${escapeHtml(generated)}</p>
      <p class="filters">${escapeHtml(tr('Filters'))}: ${escapeHtml(filters || tr('All activities'))} · ${escapeHtml(tr('Sort by'))}: ${escapeHtml(sortLabel || tr('Newest first'))}</p>
-     <div class="kpi">
-       <div><strong>${Number(summary.total) || rows.length}</strong><span>${escapeHtml(tr('Total Activities'))}</span></div>
-       <div class="in"><strong>${Number(summary.created) || 0}</strong><span>${escapeHtml(tr('Shipments Created'))}</span></div>
-       <div><strong>${Number(summary.statusChanges) || 0}</strong><span>${escapeHtml(tr('Status Changes'))}</span></div>
-       <div class="out"><strong>${Number(summary.cancellations) || 0}</strong><span>${escapeHtml(tr('Cancellations'))}</span></div>
-       <div><strong>${Number(summary.documents) || 0}</strong><span>${escapeHtml(tr('Documents Added'))}</span></div>
-     </div>
      <table>
        <thead><tr>${head}</tr></thead>
        <tbody>${body}</tbody>

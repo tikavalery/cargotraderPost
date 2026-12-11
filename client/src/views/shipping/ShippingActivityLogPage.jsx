@@ -122,7 +122,6 @@ export default function ShippingActivityLogPage() {
   const { isWarehouseManager, isWarehouseSupervisor, isInventoryController } = usePermissions();
   const warehouseScopedLog = isWarehouseManager || isWarehouseSupervisor || isInventoryController;
   const [logs, setLogs] = useState([]);
-  const [summary, setSummary] = useState({ total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
   const [facets, setFacets] = useState({ users: [], shipments: [], statuses: [] });
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
@@ -186,7 +185,6 @@ export default function ShippingActivityLogPage() {
         if (cancelled) return;
         const p = res.data?.pagination || {};
         setLogs(res.data?.data || []);
-        setSummary(res.data?.summary || { total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
         setFacets(res.data?.facets || { users: [], shipments: [], statuses: [] });
         setPagination({
           page: Number(p.page) || page,
@@ -198,7 +196,6 @@ export default function ShippingActivityLogPage() {
       .catch((err) => {
         if (cancelled) return;
         setLogs([]);
-        setSummary({ total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
         setPagination({ page: 1, pageSize, total: 0, pages: 1 });
         setError(err.response?.data?.message || t('Could not load the shipping activity log'));
       })
@@ -217,7 +214,6 @@ export default function ShippingActivityLogPage() {
         if (cancelled) return;
         const p = res.data?.pagination || {};
         setLogs(res.data?.data || []);
-        setSummary(res.data?.summary || { total: 0, created: 0, statusChanges: 0, cancellations: 0, documents: 0 });
         setFacets(res.data?.facets || { users: [], shipments: [], statuses: [] });
         setPagination({
           page: Number(p.page) || page,
@@ -324,7 +320,6 @@ export default function ShippingActivityLogPage() {
       const sortText = SORTS.find((s) => s.id === sort)?.label || 'Newest first';
       const ok = printShippingActivityReport({
         rows,
-        summary,
         businessName: authUser?.businessName || 'CargoTrader',
         filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All activities'),
         sortLabel: t(sortText),
@@ -353,29 +348,6 @@ export default function ShippingActivityLogPage() {
                     ? t('Activity for shipments linked to your assigned warehouses. Log entries cannot be edited or deleted.')
                     : t('Created, edited, started, status changes, cancellations, item transfers, documents, tracking, and landed cost updates for every shipment.')}
                 </p>
-              </div>
-            </div>
-
-            <div className="inv-activity-summary" aria-label={t('Total Activities')}>
-              <div className="inv-activity-kpi">
-                <span>{t('Total Activities')}</span>
-                <strong>{summary.total}</strong>
-              </div>
-              <div className="inv-activity-kpi inbound">
-                <span>{t('Shipments Created')}</span>
-                <strong>{summary.created}</strong>
-              </div>
-              <div className="inv-activity-kpi">
-                <span>{t('Status Changes')}</span>
-                <strong>{summary.statusChanges}</strong>
-              </div>
-              <div className="inv-activity-kpi outbound">
-                <span>{t('Cancellations')}</span>
-                <strong>{summary.cancellations}</strong>
-              </div>
-              <div className="inv-activity-kpi">
-                <span>{t('Documents Added')}</span>
-                <strong>{summary.documents}</strong>
               </div>
             </div>
 
@@ -545,7 +517,7 @@ export default function ShippingActivityLogPage() {
         <TablePagination
           page={pagination.page || page}
           pages={pagination.pages || 1}
-          total={pagination.total ?? summary.total}
+          total={pagination.total || 0}
           pageSize={pagination.pageSize || pageSize}
           onPage={setPage}
           onPageSize={(size) => {
