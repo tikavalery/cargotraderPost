@@ -1,4 +1,5 @@
 import { isValidId } from '../utils/ids.js';
+import { ROLES } from '../constants/roles.js';
 import { Purchase, Supplier } from '../models/Purchase.js';
 import Item from '../models/Item.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
@@ -416,13 +417,37 @@ function supplierStats(purchases) {
   return countMap;
 }
 
-function withSupplierStats(suppliers, countMap) {
-  return suppliers.map((supplier) =>
-    formatSupplierRecord(supplier, {
-      purchaseCount: countMap[String(supplier._id)]?.purchaseCount || 0,
-      totalPurchaseValue: countMap[String(supplier._id)]?.totalPurchaseValue || 0
-    })
-  );
+function withSupplierStats(suppliers, countMap, { includeValue = true } = {}) {
+  return suppliers.map((supplier) => {
+    const stats = {
+      purchaseCount: countMap[String(supplier._id)]?.purchaseCount || 0
+    };
+    if (includeValue) {
+      stats.totalPurchaseValue = countMap[String(supplier._id)]?.totalPurchaseValue || 0;
+    }
+    const row = formatSupplierRecord(supplier, stats);
+    if (!includeValue) delete row.totalPurchaseValue;
+    return row;
+  });
+}
+
+function hideSupplierMoney(req) {
+  return req.businessRole === ROLES.WAREHOUSE_SUPERVISOR;
+}
+
+function supplierSortKey(req) {
+  const sort = String(req.query.sort || '').trim();
+  if (hideSupplierMoney(req) && sort.startsWith('value-')) return 'name-asc';
+  return sort;
+}
+
+const PURCHASE_MONEY_KEYS = ['purchasePrice', 'purchaseValue', 'targetPrice', 'value'];
+
+function omitPurchaseMoney(row) {
+  if (!row) return row;
+  const next = { ...row };
+  for (const key of PURCHASE_MONEY_KEYS) delete next[key];
+  return next;
 }
 
 function uniqueLabels(values) {
@@ -439,6 +464,7 @@ function uniqueLabels(values) {
 export const listSuppliers = asyncHandler(async (req, res) => {
   const search = String(req.query.search || '').trim().slice(0, 80);
   const wantsPage = req.query.page != null || req.query.limit != null || req.query.pageSize != null;
+  const includeValue = !hideSupplierMoney(req);
   const purchasesForCounts = await Purchase.find({ business: req.businessId, supplier: { $ne: null } })
     .select('supplier purchaseValue')
     .lean();
@@ -450,7 +476,7 @@ export const listSuppliers = asyncHandler(async (req, res) => {
       ...buildSearchFilter(search, ['name', 'supplierId', 'address', 'city', 'country', 'email', 'phone', 'website'])
     };
     const suppliers = await Supplier.find(filter).sort({ name: 1 });
-    return res.json({ ok: true, data: withSupplierStats(suppliers, countMap) });
+    return res.json({ ok: true, data: withSupplierStats(suppliers, countMap, { includeValue }) });
   }
 
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -460,7 +486,7 @@ export const listSuppliers = asyncHandler(async (req, res) => {
   const city = String(req.query.city || '').trim().slice(0, 80);
   const activity = String(req.query.activity || '').trim();
 
-  const roster = withSupplierStats(await Supplier.find({ business: req.businessId }), countMap);
+  const roster = withSupplierStats(await Supplier.find({ business: req.businessId }), countMap, { includeValue });
   const countries = uniqueLabels(roster.map((supplier) => supplier.country));
   const cities = [];
   const citySeen = new Set();
@@ -479,7 +505,7 @@ export const listSuppliers = asyncHandler(async (req, res) => {
   if (city) rows = rows.filter((supplier) => samePlace(supplier.city, city));
   if (activity === 'active') rows = rows.filter((supplier) => supplier.purchaseCount > 0);
   if (activity === 'unused') rows = rows.filter((supplier) => !supplier.purchaseCount);
-  rows = sortSupplierRows(rows, req.query.sort);
+  rows = sortSupplierRows(rows, supplierSortKey(req));
 
   const totalCount = rows.length;
   res.json({
@@ -507,13 +533,21 @@ export const getSupplier = asyncHandler(async (req, res) => {
       .limit(5)
       .populate('supplier')
   ]);
-  const totalPurchaseValue = supplierPurchases.reduce((s, p) => s + (p.purchaseValue || 0), 0);
+  const includeValue = !hideSupplierMoney(req);
+  const totalPurchaseValue = includeValue
+    ? supplierPurchases.reduce((s, p) => s + (p.purchaseValue || 0), 0)
+    : undefined;
 
-  const recent = recentPurchases.map((p) => normalizePurchaseRecord(p, p.supplier));
+  const recent = recentPurchases.map((p) => {
+    const row = normalizePurchaseRecord(p, p.supplier);
+    return includeValue ? row : omitPurchaseMoney(row);
+  });
+  const data = formatSupplierRecord(doc, includeValue ? { purchaseCount, totalPurchaseValue } : { purchaseCount });
+  if (!includeValue) delete data.totalPurchaseValue;
 
   res.json({
     ok: true,
-    data: formatSupplierRecord(doc, { purchaseCount, totalPurchaseValue }),
+    data,
     recentPurchases: recent
   });
 });

@@ -9,7 +9,8 @@ export default function SupplierDetailModal({
   onClose,
   onEdit,
   onDelete,
-  canManage
+  canManage,
+  showValue = true
 }) {
   if (!open || !supplier) return null;
 
@@ -43,10 +44,12 @@ export default function SupplierDetailModal({
               <span className="sup-detail-label">Purchases</span>
               <strong>{supplier.purchaseCount ?? 0}</strong>
             </div>
+            {showValue && (
             <div className="sup-detail-stat">
               <span className="sup-detail-label">Total Value</span>
               <strong>{formatCurrency(supplier.totalPurchaseValue || 0)}</strong>
             </div>
+            )}
           </div>
 
           {(supplier.email || supplier.website || supplier.phone) && (
@@ -96,7 +99,7 @@ export default function SupplierDetailModal({
                   <tr>
                     <th>Item</th>
                     <th>Qty</th>
-                    <th>Value</th>
+                    {showValue && <th>Value</th>}
                     <th>Date</th>
                   </tr>
                 </thead>
@@ -108,7 +111,7 @@ export default function SupplierDetailModal({
                         <div className="sup-email">{p.purchaseId || p.id}</div>
                       </td>
                       <td>{p.quantity}</td>
-                      <td>{formatCurrency(p.purchaseValue || p.purchasePrice * p.quantity)}</td>
+                      {showValue && <td>{formatCurrency(p.purchaseValue || p.purchasePrice * p.quantity)}</td>}
                       <td>{p.purchaseDate || '—'}</td>
                     </tr>
                   ))}

@@ -21,6 +21,7 @@ export default function SuppliersTable({
   error,
   selection,
   canManage,
+  showValue = true,
   onView,
   onEdit,
   onDelete,
@@ -39,7 +40,7 @@ export default function SuppliersTable({
     count
   } = selection;
 
-  const colCount = canManage ? 8 : 7;
+  const colCount = 6 + (showValue ? 1 : 0) + (canManage ? 1 : 0);
 
   return (
     <div className="pur-table-card">
@@ -87,7 +88,7 @@ export default function SuppliersTable({
               <th>Location</th>
               <th>Contact</th>
               <th>Purchases</th>
-              <th>Total Value</th>
+              {showValue && <th>Total Value</th>}
               {canManage && <th>Actions</th>}
             </tr>
           </thead>
@@ -176,9 +177,11 @@ export default function SuppliersTable({
                         '0'
                       )}
                     </Td>
+                    {showValue && (
                     <Td label="Total Value" className="value-cell">
                       {s.totalPurchaseValue ? `$${Number(s.totalPurchaseValue).toLocaleString('en-US')}` : '—'}
                     </Td>
+                    )}
                     {canManage && (
                       <Td label="Actions" className="at-card-actions" onClick={(e) => e.stopPropagation()}>
                         <div className="sup-row-actions">
@@ -209,7 +212,9 @@ export default function SuppliersTable({
       </div>
       {count === 0 && (
         <div className="pur-table-footer">
-          <span className="pur-table-hint">Select rows for Export Selected or Delete Selected</span>
+          <span className="pur-table-hint">
+            {canManage ? 'Select rows for Export Selected or Delete Selected' : 'Select rows to export'}
+          </span>
         </div>
       )}
     </div>

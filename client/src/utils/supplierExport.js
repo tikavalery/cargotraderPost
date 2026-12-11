@@ -80,24 +80,27 @@ function openPrintWindow(title, bodyHtml) {
   return true;
 }
 
-export function suppliersExportRows(suppliers = []) {
-  return suppliers.map((s) => ({
-    ID: s.supplierId || s.id || s._id || '',
-    Name: s.name || '',
-    Address: s.address || '',
-    City: s.city || '',
-    Country: s.country || '',
-    Email: s.email || '',
-    Website: s.website || '',
-    Phone: s.phone || '',
-    Purchases: s.purchaseCount ?? 0,
-    'Total Value (XAF)': s.totalPurchaseValue || 0
-  }));
+export function suppliersExportRows(suppliers = [], { includeValue = true } = {}) {
+  return suppliers.map((s) => {
+    const row = {
+      ID: s.supplierId || s.id || s._id || '',
+      Name: s.name || '',
+      Address: s.address || '',
+      City: s.city || '',
+      Country: s.country || '',
+      Email: s.email || '',
+      Website: s.website || '',
+      Phone: s.phone || '',
+      Purchases: s.purchaseCount ?? 0
+    };
+    if (includeValue) row['Total Value (XAF)'] = s.totalPurchaseValue || 0;
+    return row;
+  });
 }
 
 /** Download suppliers as CSV (opens in Excel). */
-export function exportSuppliersCsv(suppliers, { filename } = {}) {
-  const rows = suppliersExportRows(suppliers);
+export function exportSuppliersCsv(suppliers, { filename, includeValue = true } = {}) {
+  const rows = suppliersExportRows(suppliers, { includeValue });
   if (!rows.length) return false;
 
   const headers = Object.keys(rows[0]);
@@ -111,7 +114,7 @@ export function exportSuppliersCsv(suppliers, { filename } = {}) {
 }
 
 /** Print a suppliers summary list. */
-export function printSuppliersReport(suppliers = [], { title = 'Supplier List' } = {}) {
+export function printSuppliersReport(suppliers = [], { title = 'Supplier List', includeValue = true } = {}) {
   const totalPurchases = suppliers.reduce((s, r) => s + (Number(r.purchaseCount) || 0), 0);
   const totalValue = suppliers.reduce((s, r) => s + (Number(r.totalPurchaseValue) || 0), 0);
   const withContact = suppliers.filter((r) => r.email || r.website || r.phone).length;
@@ -126,14 +129,15 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
         escapeHtml(s.email || '—'),
         escapeHtml(s.website || '—'),
         escapeHtml(s.phone || '—'),
-        s.purchaseCount ?? 0,
-        escapeHtml(formatXaf(s.totalPurchaseValue || 0))
+        s.purchaseCount ?? 0
       ];
+      if (includeValue) cells.push(escapeHtml(formatXaf(s.totalPurchaseValue || 0)));
       return `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     })
     .join('');
 
-  const head = ['ID', 'Name', 'Address', 'Location', 'Email', 'Website', 'Phone', 'Purchases', 'Total Value']
+  const head = ['ID', 'Name', 'Address', 'Location', 'Email', 'Website', 'Phone', 'Purchases']
+    .concat(includeValue ? ['Total Value'] : [])
     .map((h) => `<th>${h}</th>`)
     .join('');
 
@@ -145,11 +149,11 @@ export function printSuppliersReport(suppliers = [], { title = 'Supplier List' }
        <div><strong>${suppliers.length}</strong><span>Suppliers</span></div>
        <div><strong>${withContact}</strong><span>With contact</span></div>
        <div><strong>${totalPurchases}</strong><span>Linked purchases</span></div>
-       <div><strong>${escapeHtml(formatXaf(totalValue))}</strong><span>Total purchase value</span></div>
+       ${includeValue ? `<div><strong>${escapeHtml(formatXaf(totalValue))}</strong><span>Total purchase value</span></div>` : ''}
      </div>
      <table>
        <thead><tr>${head}</tr></thead>
-       <tbody>${rows || '<tr><td colspan="9">No suppliers</td></tr>'}</tbody>
+       <tbody>${rows || `<tr><td colspan="${includeValue ? 9 : 8}">No suppliers</td></tr>`}</tbody>
      </table>`
   );
 }

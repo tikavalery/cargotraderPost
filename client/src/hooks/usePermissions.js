@@ -60,6 +60,7 @@ export function usePermissions() {
     canViewShipments: can(role, 'viewShipments'),
     canViewShipmentOffice: can(role, 'viewShipmentOffice'),
     isPicker: role === 'Picker',
+    isWarehouseSupervisor: role === 'Warehouse Supervisor',
     canManageShipments: can(role, 'manageShipments'),
     canPrepareShipments: can(role, 'prepareShipments'),
     canOperateShipments: can(role, 'operateShipments'),

@@ -39,7 +39,7 @@ export default function SuppliersPage() {
   const t = useT();
   const { search, setSearch } = useSyncedSearch();
   const { showToast } = useToast();
-  const { canManagePurchases, isOperationsReadOnly } = usePermissions();
+  const { canManagePurchases, isOperationsReadOnly, isWarehouseSupervisor } = usePermissions();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [searchDebounced, setSearchDebounced] = useState('');
@@ -56,6 +56,10 @@ export default function SuppliersPage() {
   useEffect(() => {
     setPage(1);
   }, [searchDebounced, country, city, activity, sort]);
+
+  useEffect(() => {
+    if (!showSupplierTotals && String(sort).startsWith('value-')) setSort(DEFAULT_SUPPLIER_SORT);
+  }, [showSupplierTotals, sort]);
 
   const { suppliers, pagination, meta, loading, error, refresh } = useSuppliers({
     paginated: true,
@@ -77,6 +81,10 @@ export default function SuppliersPage() {
 
   const selection = useSupplierSelection(suppliers);
   const canManage = canManagePurchases && !isOperationsReadOnly;
+  const showSupplierTotals = !isWarehouseSupervisor;
+  const sortOptions = SUPPLIER_SORT_OPTIONS.filter(
+    (opt) => showSupplierTotals || !String(opt.value).startsWith('value-')
+  );
   const sortValue = SUPPLIER_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_SUPPLIER_SORT;
   const filtersActive =
     Boolean(country || city || activity || searchDebounced) || sortValue !== DEFAULT_SUPPLIER_SORT;
@@ -176,7 +184,8 @@ export default function SuppliersPage() {
       return;
     }
     const ok = exportSuppliersCsv(suppliers, {
-      filename: `suppliers-page-${suppliers.length}.csv`
+      filename: `suppliers-page-${suppliers.length}.csv`,
+      includeValue: showSupplierTotals
     });
     if (ok) showToast(`Exported ${suppliers.length} supplier(s)`, 'success');
   };
@@ -186,7 +195,7 @@ export default function SuppliersPage() {
       showToast('No suppliers to print');
       return;
     }
-    const ok = printSuppliersReport(suppliers, { title: 'Supplier List' });
+    const ok = printSuppliersReport(suppliers, { title: 'Supplier List', includeValue: showSupplierTotals });
     if (!ok) showToast('Allow pop-ups to print the supplier list');
   };
 
@@ -196,7 +205,8 @@ export default function SuppliersPage() {
       return;
     }
     const ok = exportSuppliersCsv(selection.selectedRows, {
-      filename: `suppliers-selected-${selection.count}.csv`
+      filename: `suppliers-selected-${selection.count}.csv`,
+      includeValue: showSupplierTotals
     });
     if (ok) showToast(`Exported ${selection.count} selected supplier(s)`, 'success');
   };
@@ -339,7 +349,7 @@ export default function SuppliersPage() {
               aria-label={t('Sort by')}
               onChange={(e) => setSort(e.target.value)}
             >
-              {SUPPLIER_SORT_OPTIONS.map((opt) => (
+              {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {t(opt.label)}
                 </option>
@@ -364,6 +374,7 @@ export default function SuppliersPage() {
           error={error}
           selection={selection}
           canManage={canManage}
+          showValue={showSupplierTotals}
           onView={openDetail}
           onEdit={openEdit}
           onDelete={handleDelete}
@@ -407,6 +418,7 @@ export default function SuppliersPage() {
         onEdit={openEdit}
         onDelete={handleDelete}
         canManage={canManage}
+        showValue={showSupplierTotals}
       />
     </AppShell>
   );
