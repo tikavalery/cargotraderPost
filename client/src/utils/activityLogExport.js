@@ -98,7 +98,6 @@ function qtyText(row) {
 /** Print the filtered, sorted inbound/outbound log in a paper-friendly window. */
 export function printActivityLogReport({
   rows = [],
-  summary = {},
   businessName = 'CargoTrader',
   filters = '',
   sortLabel = '',
@@ -110,8 +109,6 @@ export function printActivityLogReport({
   const generated = tr('Generated {when} · CargoTrader', {
     when: new Date().toLocaleString(reportLocale())
   });
-  const net = Number(summary.net) || 0;
-  const netText = `${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}`;
   const filterLine = filters || tr('All movements');
   const sortLine = sortLabel || tr('Newest first');
 
@@ -151,12 +148,6 @@ export function printActivityLogReport({
     `<h1>${escapeHtml(heading)}</h1>
      <p class="sub">${escapeHtml(businessName)} · ${escapeHtml(generated)}</p>
      <p class="filters">${escapeHtml(tr('Filters'))}: ${escapeHtml(filterLine)} · ${escapeHtml(tr('Sort by'))}: ${escapeHtml(sortLine)}</p>
-     <div class="kpi">
-       <div><strong>${Number(summary.total) || rows.length}</strong><span>${escapeHtml(tr('Shown'))}</span></div>
-       <div class="in"><strong>+${Number(summary.inbound) || 0}</strong><span>${escapeHtml(tr('Inbound'))}</span></div>
-       <div class="out"><strong>−${Number(summary.outbound) || 0}</strong><span>${escapeHtml(tr('Outbound'))}</span></div>
-       <div class="${net < 0 ? 'out' : 'in'}"><strong>${escapeHtml(netText)}</strong><span>${escapeHtml(tr('Net change'))}</span></div>
-     </div>
      <table>
        <thead><tr>${head}</tr></thead>
        <tbody>${body}</tbody>

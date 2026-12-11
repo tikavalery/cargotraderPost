@@ -329,9 +329,6 @@ export default function InventoryActivityLogPage() {
     ? t('No movements match your filters.')
     : t('No stock movements yet. Purchases, sales, deletes, and returns that change on-hand inventory appear here.');
 
-  const net = Number(summary.net) || 0;
-  const netText = `${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}`;
-
   const exportCsv = async () => {
     setExporting(true);
     try {
@@ -396,7 +393,6 @@ export default function InventoryActivityLogPage() {
       const sortText = SORTS.find((s) => s.id === sort)?.label || 'Newest first';
       const ok = printActivityLogReport({
         rows: rows.map((row) => ({ ...row, ago: logClock(row, locale) })),
-        summary: res.data?.summary || summary,
         businessName: authUser?.businessName || 'CargoTrader',
         filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All movements'),
         sortLabel: t(sortText),
@@ -425,25 +421,6 @@ export default function InventoryActivityLogPage() {
                     'Inbound: stock entering inventory (purchases, qty increases, returns). Outbound: stock leaving (sales, deletes, qty decreases). Transfers, adjustments, and shipping show up when you filter by that action.'
                   )}
                 </p>
-              </div>
-            </div>
-
-            <div className="inv-activity-summary" aria-label={t('Movement summary')}>
-              <div className="inv-activity-kpi">
-                <span>{t('Shown')}</span>
-                <strong>{summary.total}</strong>
-              </div>
-              <div className="inv-activity-kpi inbound">
-                <span>{t('Inbound')}</span>
-                <strong>+{summary.inbound}</strong>
-              </div>
-              <div className="inv-activity-kpi outbound">
-                <span>{t('Outbound')}</span>
-                <strong>−{summary.outbound}</strong>
-              </div>
-              <div className={`inv-activity-kpi net${net < 0 ? ' neg' : ''}`} title={t('Units in minus units out')}>
-                <span>{t('Net change')}</span>
-                <strong>{netText}</strong>
               </div>
             </div>
 

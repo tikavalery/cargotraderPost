@@ -178,21 +178,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   const safePage = Math.min(page, pages);
   const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  const summary = useMemo(() => {
-    const next = filtered.reduce(
-      (acc, log) => {
-        const qty = Math.abs(Number(log.qty) || 0);
-        acc.total += 1;
-        if (log.type === 'outbound') acc.outbound += qty;
-        else acc.inbound += qty;
-        return acc;
-      },
-      { total: 0, inbound: 0, outbound: 0, net: 0 }
-    );
-    next.net = next.inbound - next.outbound;
-    return next;
-  }, [filtered]);
-
   const sourceLabel = (id) => sources.find((row) => row.id === id)?.label || id;
   const dateLabel = () => {
     if (datePreset === 'custom') {
@@ -249,8 +234,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   };
 
   const filtersActive = chips.length > 0 || sort !== 'newest';
-  const net = summary.net;
-  const netText = `${net > 0 ? '+' : net < 0 ? '−' : ''}${Math.abs(net)}`;
 
   const exportCsv = () => {
     if (!filtered.length) {
@@ -300,7 +283,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
         action: row.source || '',
         purchaseId: logReference(row)
       })),
-      summary,
       businessName: storeName || 'CargoTrader',
       filters: chips.length ? chips.map((chip) => chip.label).join(' · ') : t('All movements'),
       sortLabel: t(sortText),
@@ -322,24 +304,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
           <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} title={t('Export')} aria-label={t('Export')}>
             <i className="fas fa-download" />
           </button>
-        <div className="inv-activity-summary" aria-label={t('Movement summary')}>
-          <div className="inv-activity-kpi">
-            <span>{t('Shown')}</span>
-            <strong>{summary.total}</strong>
-          </div>
-          <div className="inv-activity-kpi inbound">
-            <span>{t('Inbound')}</span>
-            <strong>+{summary.inbound}</strong>
-          </div>
-          <div className="inv-activity-kpi outbound">
-            <span>{t('Outbound')}</span>
-            <strong>−{summary.outbound}</strong>
-          </div>
-          <div className={`inv-activity-kpi net${net < 0 ? ' neg' : ''}`} title={t('Units in minus units out')}>
-            <span>{t('Net change')}</span>
-            <strong>{netText}</strong>
-          </div>
-        </div>
         </div>
       </div>
 
