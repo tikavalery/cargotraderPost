@@ -538,6 +538,8 @@ const fr = {
   'Loose stock — synced with purchases, warehouses, shipping & stores':
     'Stock libre — synchronisé avec achats, entrepôts, expéditions et magasins',
   'Warehouse stock — assigned locations only': 'Stock entrepôt — emplacements assignés uniquement',
+  'Warehouse and shipment stock. Store shelves stay hidden.':
+    'Stock d’entrepôt et d’expédition. Les rayons des magasins restent masqués.',
   '{scope} — warehouse stock only': '{scope} — stock entrepôt uniquement',
   'Stock at {name}': 'Stock à {name}',
   'Stock at {name} — search, scan, and view selling prices':

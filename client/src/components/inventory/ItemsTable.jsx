@@ -36,7 +36,7 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
+  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel, role } = usePermissions();
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
   const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
 
@@ -66,6 +66,8 @@ export default function ItemsTable({
           <p className="page-sub">
             {isWarehouseWorker
               ? warehouseSubtitle
+              : role === 'Shipping Coordinator'
+              ? t('Warehouse and shipment stock. Store shelves stay hidden.')
               : inventoryReadOnly
               ? assignedStoreName
                 ? t('Stock at {name} — search, scan, and view selling prices', { name: assignedStoreName })

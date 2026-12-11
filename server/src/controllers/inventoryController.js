@@ -41,7 +41,9 @@ import {
   isWarehouseWorkerRole,
   loadAssignedWarehouses,
   warehouseDisplayName,
-  assertWorkerItemAccess
+  assertWorkerItemAccess,
+  shippingCoordinatorItemClause,
+  shippingCoordinatorCanSeeItem
 } from '../utils/warehouseScope.js';
 import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
@@ -170,6 +172,10 @@ export const listLoose = asyncHandler(async (req, res) => {
   if (whIds?.length) {
     const whScope = await buildWarehouseItemScopeFilter(req.businessId, whIds);
     filter.$and = [...(filter.$and || []), whScope];
+  }
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const shipScope = await shippingCoordinatorItemClause(req.businessId);
+    filter.$and = [...(filter.$and || []), shipScope];
   }
 
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -820,6 +826,10 @@ export const getLooseOne = asyncHandler(async (req, res) => {
   if (whIds !== null && !whIds.length) {
     throw new ApiError(404, 'Item not found');
   }
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const visible = await shippingCoordinatorCanSeeItem(req.businessId, doc);
+    if (!visible) throw new ApiError(404, 'Item not found');
+  }
   if (assignedStoreId) {
     const scoped = await filterItemsForClerk([doc], req.businessId, assignedStoreId, req.businessRole);
     if (!scoped.length) throw new ApiError(404, 'Item not found');
@@ -1129,6 +1139,10 @@ export const scanItem = asyncHandler(async (req, res) => {
     if (whIds !== null && !whIds.length) {
       throw new ApiError(404, 'No product found for this QR code');
     }
+    if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+      const visible = await shippingCoordinatorCanSeeItem(req.businessId, item);
+      if (!visible) throw new ApiError(404, 'No product found for this QR code');
+    }
     if (assignedStoreId) {
       const scoped = await filterItemsForClerk([item], req.businessId, assignedStoreId, req.businessRole);
       if (!scoped.length) throw new ApiError(404, 'Item not available at your store');
@@ -1196,6 +1210,22 @@ export const inventoryStats = asyncHandler(async (req, res) => {
     });
   }
 
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const shipScope = await shippingCoordinatorItemClause(req.businessId);
+    const looseCount = await Item.countDocuments({
+      ...filter,
+      $and: [...(filter.$and || []), shipScope]
+    });
+    return res.json({
+      ok: true,
+      itemCount: looseCount,
+      totalRecords: looseCount,
+      looseSkus: looseCount,
+      lowStock: 0,
+      totalValue: 0
+    });
+  }
+
   const [looseCount, looseItems] = await Promise.all([
     Item.countDocuments(filter),
     Item.find(filter).select('targetPrice priceXaf qty').lean()
@@ -1219,6 +1249,35 @@ export const inventoryStats = asyncHandler(async (req, res) => {
 export const listLocations = asyncHandler(async (req, res) => {
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
+
+  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
+    const shipScope = await shippingCoordinatorItemClause(req.businessId);
+    const [warehouses, locs] = await Promise.all([
+      Warehouse.find({ business: req.businessId }).select('name _id'),
+      Item.distinct('location', {
+        business: req.businessId,
+        status: { $ne: 'Returned' },
+        qty: { $gt: 0 },
+        $and: [shipScope]
+      })
+    ]);
+    const warehouseItems = warehouses
+      .map((w) => ({ id: String(w._id), name: w.name, type: 'warehouse' }))
+      .filter((w) => w.name);
+    const warehouseNames = new Set(warehouseItems.map((w) => w.name));
+    const shipmentItems = [...new Set(locs.filter((name) => name && !warehouseNames.has(name)))]
+      .sort()
+      .map((name) => ({ name, type: 'shipment' }));
+    if (req.query.grouped === 'true') {
+      const groups = [{ label: 'Warehouses', items: warehouseItems }];
+      if (shipmentItems.length) groups.push({ label: 'Shipments', items: shipmentItems });
+      return res.json({ ok: true, groups });
+    }
+    return res.json({
+      ok: true,
+      data: [...warehouseNames, ...shipmentItems.map((row) => row.name)].sort()
+    });
+  }
 
   if (assignedStoreId) {
     const names = await clerkLocationNames(req.businessId, assignedStoreId);
