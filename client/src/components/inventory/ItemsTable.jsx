@@ -36,7 +36,7 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, inventoryReadOnly, assignedStoreName, isWarehouseWorker, warehouseScopeMessage, assignedWarehousesLabel } = usePermissions();
+  const { canViewCost, inventoryReadOnly, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
   const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
 
@@ -53,9 +53,6 @@ export default function ItemsTable({
   const warehouseSubtitle = (() => {
     if (assignedWarehousesLabel) {
       return t('Stock at {name}', { name: assignedWarehousesLabel });
-    }
-    if (warehouseScopeMessage) {
-      return t('{scope} — warehouse stock only', { scope: warehouseScopeMessage });
     }
     return t('Warehouse stock — assigned locations only');
   })();

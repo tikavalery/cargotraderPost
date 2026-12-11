@@ -357,7 +357,7 @@ export default function WarehousesPage() {
 
         <WarehouseLimitBanner />
 
-        <WarehouseWorkerNotice showViewing={false} />
+        <WarehouseWorkerNotice />
         <AccountantReadOnlyNotice module="warehouses" />
 
         {loading && <p style={{ color: 'var(--text-light)' }}><i className="fas fa-spinner fa-spin" /> {t('Loading warehouses…')}</p>}

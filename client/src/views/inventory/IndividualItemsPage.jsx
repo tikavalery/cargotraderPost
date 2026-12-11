@@ -25,7 +25,6 @@ import { filterItemsForScan } from '../../utils/scanFilter';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useT } from '../../i18n/LanguageContext';
 import ClerkStoreNotice from '../../components/ClerkStoreNotice';
-import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
@@ -248,7 +247,6 @@ export default function IndividualItemsPage() {
     <AppShell searchPlaceholder="Search items, SKU…">
       <div className="content inv-scroll-layout inv-items-page">
         <ClerkStoreNotice />
-        <WarehouseWorkerNotice combined />
         <AccountantReadOnlyNotice module="inventory" />
         <InventoryLimitBanner />
         {error && (

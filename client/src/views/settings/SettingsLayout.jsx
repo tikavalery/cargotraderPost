@@ -1,6 +1,6 @@
-import { Navigate, Outlet, NavLink, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { canViewPricingPlans, canViewSettingsPage, canManageStaffPage } from '../../utils/permissions';
+import { canViewSettingsPage, canManageStaffPage } from '../../utils/permissions';
 import AppShell from '../../layout/AppShell';
 import { useT } from '../../i18n/LanguageContext';
 
@@ -10,7 +10,6 @@ export default function SettingsLayout() {
   const location = useLocation();
   const canManageUsers = user && canManageStaffPage(user);
   const canViewSettings = user && canViewSettingsPage(user);
-  const showPricing = canViewPricingPlans(user);
 
   if (loading) {
     return (
@@ -42,21 +41,6 @@ export default function SettingsLayout() {
       ]}
     >
       <div className={`content settings-layout${onUsers ? ' settings-layout-users' : ''}${onProfile ? ' settings-layout-profile' : ''}`}>
-        <div className="settings-nav" role="navigation" aria-label="Settings">
-          {canManageUsers && (
-            <NavLink to="/settings/users" className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
-              <i className="fas fa-users" /> {t('Users & Staff')}
-            </NavLink>
-          )}
-          <NavLink to="/settings/profile" className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
-            <i className="fas fa-user" /> {t('Profile')}
-          </NavLink>
-          {showPricing && (
-            <NavLink to="/pricing" className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
-              <i className="fas fa-crown" /> {t('Pricing & Plans')}
-            </NavLink>
-          )}
-        </div>
         <div className="settings-main">
           <Outlet />
         </div>

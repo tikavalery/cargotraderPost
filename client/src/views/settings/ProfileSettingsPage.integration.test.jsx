@@ -118,15 +118,8 @@ describe('Settings Profile page (integration)', () => {
     expect(crumbs).toHaveTextContent('Settings');
     expect(crumbs).toHaveTextContent('Profile');
 
-    expect(screen.getByRole('link', { name: /Profile/i })).toHaveAttribute(
-      'href',
-      '/settings/profile'
-    );
-    expect(screen.getByRole('link', { name: /Users & Staff/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Pricing & Plans/i })).toHaveAttribute(
-      'href',
-      '/pricing'
-    );
+    expect(screen.queryByRole('link', { name: /Users & Staff/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Pricing & Plans/i })).not.toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveValue('owner@cargotrader.app');
@@ -139,7 +132,6 @@ describe('Settings Profile page (integration)', () => {
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Users & Staff/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Pricing & Plans/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Profile/i })).toBeInTheDocument();
   });
 
   it('redirects to dashboard when user cannot view settings', async () => {

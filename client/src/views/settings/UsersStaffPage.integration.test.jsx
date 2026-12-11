@@ -153,14 +153,7 @@ describe('Settings Users & Staff page (integration)', () => {
     expect(crumbs).toHaveTextContent('Settings');
     expect(crumbs).toHaveTextContent('Users & Staff');
 
-    expect(screen.getByRole('link', { name: /Users & Staff/i })).toHaveAttribute(
-      'href',
-      '/settings/users'
-    );
-    expect(screen.getByRole('link', { name: /Profile/i })).toHaveAttribute(
-      'href',
-      '/settings/profile'
-    );
+    expect(screen.queryByRole('navigation', { name: 'Settings' })).not.toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: /Users & Staff/i })).toBeInTheDocument();
     expect(screen.getByTestId('user-limit-banner')).toHaveTextContent('Users: 2 / 15');
