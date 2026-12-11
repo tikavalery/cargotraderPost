@@ -443,6 +443,7 @@ export default function ShipmentDetailModal({
                 {isPicker ? 'Items to pick on this shipment' : 'Cargo items on this shipment'}
               </span>
               {!isPicker && (
+              <>
               <button
                 type="button"
                 className="btn-ghost ship-detail-action"
@@ -463,6 +464,7 @@ export default function ShipmentDetailModal({
                 <i className="fas fa-print" />
                 <span className="ship-detail-chrome-label">Print Packing List</span>
               </button>
+              </>
               )}
               {allowMove && (
                 <button
