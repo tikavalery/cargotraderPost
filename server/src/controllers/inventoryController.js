@@ -290,19 +290,67 @@ function activityBelongsToStore(row, store) {
   return Boolean(name) && label.toLowerCase().includes(name);
 }
 
+const STORE_COMMERCE_SOURCES = new Set(['pos', 'pos sale', 'sale', 'sales return', 'return']);
+const WAREHOUSE_WORKER_SOURCES = [
+  ...INVENTORY_STOCK_SOURCES,
+  'Transfer',
+  'Warehouse Transfer',
+  'Store Return',
+  'Adjustment',
+  'Write-off',
+  'Shipping',
+  'Shipment'
+];
+
+function isStoreCommerceSource(source) {
+  return STORE_COMMERCE_SOURCES.has(String(source || '').trim().toLowerCase());
+}
+
+function labelMatchesWarehouse(label, warehouses) {
+  const text = String(label || '').trim().toLowerCase();
+  if (!text || !warehouses?.length) return false;
+  return warehouses.some((wh) => {
+    const name = String(wh.name || '').trim().toLowerCase();
+    if (!name) return false;
+    return text === name || text.startsWith(`${name} `) || text.startsWith(`${name},`);
+  });
+}
+
+function activityBelongsToWarehouses(row, warehouses) {
+  if (!warehouses?.length) return false;
+  if (row.storeId || row.locationKind === 'store') return false;
+  if (isStoreCommerceSource(row.source)) return false;
+  if (row.warehouse && warehouses.some((wh) => String(wh._id) === String(row.warehouse))) return true;
+  if (row.locationKind !== 'warehouse') return false;
+  return labelMatchesWarehouse(row.locationName || row.locationLabel || row.location, warehouses);
+}
+
+function emptyActivityLog(pageSize) {
+  return {
+    ok: true,
+    data: [],
+    summary: { total: 0, inbound: 0, outbound: 0, net: 0 },
+    facets: { users: [], items: [] },
+    pagination: { page: 1, pageSize, total: 0, pages: 1 }
+  };
+}
+
 export const listActivityLog = asyncHandler(async (req, res) => {
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   const clerkStore = isStoreScopedRole(req.businessRole)
     ? await loadAssignedStore(req.businessId, assignedStoreId)
     : null;
   if (isStoreScopedRole(req.businessRole) && !clerkStore) {
-    return res.json({
-      ok: true,
-      data: [],
-      summary: { total: 0, inbound: 0, outbound: 0, net: 0 },
-      facets: { users: [], items: [] },
-      pagination: { page: 1, pageSize: 25, total: 0, pages: 1 }
-    });
+    return res.json(emptyActivityLog(25));
+  }
+
+  const assignedWarehouseIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
+  const workerScoped = assignedWarehouseIds !== null;
+  const workerWarehouses = workerScoped
+    ? await loadAssignedWarehouses(req.businessId, assignedWarehouseIds)
+    : null;
+  if (workerScoped && !workerWarehouses.length) {
+    return res.json(emptyActivityLog(25));
   }
 
   const type = String(req.query.type || 'all').toLowerCase();
@@ -318,21 +366,34 @@ export const listActivityLog = asyncHandler(async (req, res) => {
 
   const typeFilter =
     type === 'inbound' || type === 'outbound' ? { type } : {};
+  const workerSourceList = workerScoped
+    ? WAREHOUSE_WORKER_SOURCES.filter((source) => !isStoreCommerceSource(source))
+    : null;
   const sourceFilter = {
-    source: { $in: extraSources || INVENTORY_STOCK_SOURCES }
+    source: { $in: extraSources || workerSourceList || INVENTORY_STOCK_SOURCES }
   };
   const includePurchases = !extraSources && (type === 'all' || type === 'inbound');
+  const workerNames = (workerWarehouses || []).map((wh) => String(wh.name || '').trim()).filter(Boolean);
+  const skipWarehouseLogs = !workerScoped && !clerkStore && locationKind === 'store';
+  const skipStoreLogs = workerScoped || (!clerkStore && locationKind === 'warehouse');
+  const warehouseLogQuery = { business: req.businessId, ...typeFilter, ...sourceFilter };
+  if (workerScoped) {
+    warehouseLogQuery.$or = [{ warehouse: { $in: workerWarehouses.map((wh) => wh._id) } }];
+    if (workerNames.length) {
+      warehouseLogQuery.$or.push({ locationLabel: { $in: workerNames }, warehouse: null });
+    }
+  }
   /** Pool size for merge (warehouse + store + purchase synthetic rows). */
   const fetchLimit = 500;
 
   const [whLogs, storeLogs, purchases, warehouses, stores] = await Promise.all([
-    locationKind === 'store' && !clerkStore
+    skipWarehouseLogs
       ? Promise.resolve([])
-      : WarehouseLog.find({ business: req.businessId, ...typeFilter, ...sourceFilter })
+      : WarehouseLog.find(warehouseLogQuery)
           .sort({ createdAt: -1 })
           .limit(fetchLimit)
           .lean(),
-    locationKind === 'warehouse' && !clerkStore
+    skipStoreLogs
       ? Promise.resolve([])
       : StoreLog.find({
           business: req.businessId,
@@ -344,7 +405,13 @@ export const listActivityLog = asyncHandler(async (req, res) => {
           .limit(fetchLimit)
           .lean(),
     includePurchases
-      ? Purchase.find({ business: req.businessId, status: 'saved' })
+      ? Purchase.find({
+          business: req.businessId,
+          status: 'saved',
+          ...(workerScoped && workerNames.length
+            ? { location: { $regex: workerNames.map(escapeRegExp).join('|'), $options: 'i' } }
+            : {})
+        })
           .sort({ updatedAt: -1 })
           .limit(fetchLimit)
           .select('purchaseId itemName quantity location purchaseDate createdAt updatedAt')
@@ -473,6 +540,13 @@ export const listActivityLog = asyncHandler(async (req, res) => {
         classified.locationKind = 'shipment';
         classified.locationName = preferredLabel || 'On Transit';
       }
+      if (workerWarehouses && l.warehouse) {
+        const assigned = workerWarehouses.find((wh) => String(wh._id) === String(l.warehouse));
+        if (assigned) {
+          classified.locationKind = 'warehouse';
+          classified.locationName = assigned.name || classified.locationName;
+        }
+      }
       return {
         ...l,
         id: String(l._id),
@@ -518,15 +592,19 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     })
   ]
     .filter((l) => {
-      if (!extraSources && !isInventoryStockLog(l)) return false;
+      if (!extraSources && workerWarehouses && !WAREHOUSE_WORKER_SOURCES.some(
+        (source) => source.toLowerCase() === String(l.source || '').trim().toLowerCase()
+      )) return false;
+      if (!extraSources && !workerWarehouses && !isInventoryStockLog(l)) return false;
       // Prefer real WarehouseLog/StoreLog rows when both exist for the same purchase text
       if (l._purchaseSynthetic && purchaseLoggedKeys.has(l._descKey)) return false;
       // Synthetic purchase rows only cover receives (inbound)
       if (l._purchaseSynthetic && type === 'outbound') return false;
-      if (!clerkStore && locationKind === 'warehouse' && l.locationKind !== 'warehouse') return false;
-      if (!clerkStore && locationKind === 'store' && l.locationKind !== 'store') return false;
-      if (!clerkStore && locationKind === 'shipment' && l.locationKind !== 'shipment') return false;
+      if (!workerWarehouses && !clerkStore && locationKind === 'warehouse' && l.locationKind !== 'warehouse') return false;
+      if (!workerWarehouses && !clerkStore && locationKind === 'store' && l.locationKind !== 'store') return false;
+      if (!workerWarehouses && !clerkStore && locationKind === 'shipment' && l.locationKind !== 'shipment') return false;
       if (clerkStore && !activityBelongsToStore(l, clerkStore)) return false;
+      if (workerWarehouses && !activityBelongsToWarehouses(l, workerWarehouses)) return false;
       return true;
     });
 

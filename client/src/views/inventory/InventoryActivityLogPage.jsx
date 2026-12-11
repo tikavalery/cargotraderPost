@@ -140,8 +140,9 @@ export default function InventoryActivityLogPage() {
   const t = useT();
   const locale = useLocale();
   const { user: authUser } = useAuth();
-  const { isStoreScoped, assignedStoreName } = usePermissions();
+  const { isStoreScoped, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
   const storeLogLabel = assignedStoreName || 'Your store';
+  const warehouseLogLabel = assignedWarehousesLabel || 'Your warehouses';
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
   const [facets, setFacets] = useState({ users: [], items: [] });
@@ -197,7 +198,7 @@ export default function InventoryActivityLogPage() {
   const query = useMemo(
     () => ({
       type,
-      locationKind,
+      locationKind: isWarehouseWorker || isStoreScoped ? undefined : locationKind,
       search: searchDebounced || undefined,
       from: dateRange.from || undefined,
       to: dateRange.to || undefined,
@@ -210,6 +211,8 @@ export default function InventoryActivityLogPage() {
     }),
     [
       type,
+      isWarehouseWorker,
+      isStoreScoped,
       locationKind,
       searchDebounced,
       dateRange.from,
@@ -465,9 +468,9 @@ export default function InventoryActivityLogPage() {
                   </button>
                 ))}
               </div>
-              {isStoreScoped ? (
+              {isStoreScoped || isWarehouseWorker ? (
                 <span className="filter-select" aria-label={t('Location type')}>
-                  {storeLogLabel}
+                  {isWarehouseWorker ? warehouseLogLabel : storeLogLabel}
                 </span>
               ) : (
                 <select
@@ -558,7 +561,7 @@ export default function InventoryActivityLogPage() {
               onChange={(e) => setAction(e.target.value)}
               aria-label={t('Action type')}
             >
-              {ACTION_FILTERS.map((f) => (
+              {(isWarehouseWorker ? ACTION_FILTERS.filter((f) => f.id !== 'sale' && f.id !== 'return') : ACTION_FILTERS).map((f) => (
                 <option key={f.id} value={f.id}>
                   {t(f.label)}
                 </option>
