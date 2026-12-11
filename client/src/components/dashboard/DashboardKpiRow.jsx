@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatMoney } from '../../utils/format';
 import { toXaf } from '../../constants/financeConstants';
@@ -26,6 +27,7 @@ function resolveSalesDisplay(kpis, currency) {
 export default function DashboardKpiRow({ kpis, loading }) {
   const t = useT();
   const { currency } = useCurrency();
+  const { canViewShipments } = usePermissions();
 
   if (loading || !kpis) {
     return (
@@ -66,13 +68,17 @@ export default function DashboardKpiRow({ kpis, loading }) {
     }
   ];
 
+  const visible = cards
+    .map((card, i) => ({ card, link: LINKS[i] }))
+    .filter(({ link }) => canViewShipments || (link.key !== 'transit' && link.key !== 'shipments'));
+
   return (
     <div className="dash-kpi-row">
-      {cards.map((c, i) => (
-        <Link key={LINKS[i].key} to={LINKS[i].to} className={`dash-kpi-card accent-${c.accent}`}>
-          <div className="dash-kpi-label">{c.label}</div>
-          <div className="dash-kpi-value">{c.value}</div>
-          {c.sub && <div className="dash-kpi-sub">{c.sub}</div>}
+      {visible.map(({ card, link }) => (
+        <Link key={link.key} to={link.to} className={`dash-kpi-card accent-${card.accent}`}>
+          <div className="dash-kpi-label">{card.label}</div>
+          <div className="dash-kpi-value">{card.value}</div>
+          {card.sub && <div className="dash-kpi-sub">{card.sub}</div>}
         </Link>
       ))}
     </div>

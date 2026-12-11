@@ -8,6 +8,7 @@ import WarehouseSummaryCard from '../components/dashboard/WarehouseSummaryCard';
 import ShippingSummaryCard from '../components/dashboard/ShippingSummaryCard';
 import FinanceSummaryCard from '../components/dashboard/FinanceSummaryCard';
 import { useLanguage, useT } from '../i18n/LanguageContext';
+import { usePermissions } from '../hooks/usePermissions';
 
 function formatShortDate(lang) {
   return new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -20,6 +21,7 @@ function formatShortDate(lang) {
 export default function DashboardPage() {
   const t = useT();
   const { lang } = useLanguage();
+  const { canViewShipments } = usePermissions();
   const [financePeriod, setFinancePeriod] = useState('month');
   const { data, isLoading, isError, refetch } = useDashboard(financePeriod);
 
@@ -53,7 +55,7 @@ export default function DashboardPage() {
         <div className="dash-summary-stack">
           <InventorySummaryCard inventory={data?.inventory} loading={isLoading} />
           <WarehouseSummaryCard warehouses={data?.warehouses} loading={isLoading} />
-          <ShippingSummaryCard shipping={data?.shipping} loading={isLoading} />
+          {canViewShipments && <ShippingSummaryCard shipping={data?.shipping} loading={isLoading} />}
           <FinanceSummaryCard
             finance={data?.finance}
             loading={isLoading}

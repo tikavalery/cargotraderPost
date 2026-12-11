@@ -84,6 +84,7 @@ function csvEscape(value) {
 }
 
 function LinkedDesc({ log }) {
+  const { canViewPurchases } = usePermissions();
   const desc = String(log.desc || '');
   const tokens = [];
   if (log.itemName) tokens.push({ text: log.itemName, kind: 'item' });
@@ -117,7 +118,7 @@ function LinkedDesc({ log }) {
           {label}
         </Link>
       );
-    } else if (hit.kind === 'purchase') {
+    } else if (hit.kind === 'purchase' && canViewPurchases) {
       nodes.push(
         <Link
           key={`pur-${i}`}

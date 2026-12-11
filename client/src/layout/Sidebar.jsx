@@ -16,7 +16,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const t = useT();
   const {
     canManagePurchases,
-    canViewPurchases,
+    canViewPurchasingStats,
     canAccessPurchasing,
     canViewFinance,
     canManageShipments,
@@ -221,7 +221,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 <NavLink to="/purchasing/suppliers" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                   <i className="fas fa-address-book" /> {t('Suppliers')}
                 </NavLink>
-                {(canManagePurchases || canViewPurchases) && (
+                {canViewPurchasingStats && (
                   <NavLink to="/purchasing/quick-stats" className={({ isActive }) => `sub-nav-item${isActive ? ' active' : ''}`}>
                     <i className="fas fa-chart-bar" />
                     {t('Quick Stats')}

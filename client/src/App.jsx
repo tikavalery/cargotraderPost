@@ -79,6 +79,8 @@ export default function App() {
         <Route element={<PermissionRoute permission="viewPurchases" redirectTo="/dashboard" />}>
           <Route path="/purchasing/all" element={<AllPurchasesPage />} />
           <Route path="/purchasing/suppliers" element={<SuppliersPage />} />
+        </Route>
+        <Route element={<PermissionRoute permission="viewPurchasingStats" redirectTo="/dashboard" />}>
           <Route path="/purchasing/quick-stats" element={<QuickStatsPage />} />
         </Route>
         </Route>

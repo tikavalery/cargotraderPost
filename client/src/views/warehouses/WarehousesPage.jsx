@@ -34,7 +34,7 @@ const BREADCRUMBS = [
 export default function WarehousesPage() {
   const t = useT();
   const { user } = useAuth();
-  const { canManageWarehouses, canManageInventory, canPickWarehouse, canPrepareShipments, canViewStores, role } = usePermissions();
+  const { canManageWarehouses, canManageInventory, canPickWarehouse, canPrepareShipments, canViewStores, canViewShipments, role } = usePermissions();
   const canEditStock = canManageInventory;
   const canTransferStock = canManageInventory || canPickWarehouse || canPrepareShipments;
   const warehouseCtx = useWarehouseWorker();
@@ -50,7 +50,7 @@ export default function WarehousesPage() {
   const { stores: listedStores, refetch: refetchStores } = useStores({ lite: true, enabled: canViewStores });
   const [transferStores, setTransferStores] = useState([]);
   const allStores = canViewStores ? listedStores : transferStores;
-  const { shipments: activeShipments } = useShipments({ mode: 'active', limit: 100 });
+  const { shipments: activeShipments } = useShipments({ mode: 'active', limit: 100, enabled: canViewShipments });
 
   useEffect(() => {
     if (canViewStores || !canTransferStock) return undefined;

@@ -35,7 +35,8 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
-  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Receiving Clerk', 'Warehouse Supervisor', 'Admin', 'Viewer'],
+  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Supervisor', 'Admin', 'Viewer'],
+  viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Supervisor', 'Admin', 'Viewer'],
   managePurchases: ['Business Owner', 'Manager', 'Admin'],
   viewWarehouses: [
     'Business Owner',
@@ -57,7 +58,6 @@ export const PERMISSIONS = {
     'Business Owner',
     'Manager',
     'Accountant',
-    'Receiving Clerk',
     'Picker',
     'Warehouse Supervisor',
     'Warehouse Manager',

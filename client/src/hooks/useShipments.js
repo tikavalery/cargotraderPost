@@ -4,6 +4,7 @@ import { shippingApi } from '../services/shippingApi';
 
 export function useShipments(options = {}) {
   const {
+    enabled = true,
     mode = 'active',
     page = 1,
     limit = 50,
@@ -21,6 +22,12 @@ export function useShipments(options = {}) {
   const [error, setError] = useState(null);
 
   const refetch = useCallback(async ({ soft = false } = {}) => {
+    if (!enabled) {
+      setShipments([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!soft) setLoading(true);
     setError(null);
     try {
@@ -48,7 +55,7 @@ export function useShipments(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [mode, page, limit, search, status, carrier, dest, sort, year]);
+  }, [enabled, mode, page, limit, search, status, carrier, dest, sort, year]);
 
   useEffect(() => {
     refetch();

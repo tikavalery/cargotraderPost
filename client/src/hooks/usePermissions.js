@@ -54,6 +54,7 @@ export function usePermissions() {
     canManageStores: can(role, 'manageBusiness'),
     canManageSales: can(role, 'manageSales'),
     canViewPurchases: can(role, 'viewPurchases'),
+    canViewPurchasingStats: can(role, 'viewPurchasingStats'),
     canManagePurchases: can(role, 'managePurchases'),
     canViewWarehouses: can(role, 'viewWarehouses'),
     canViewShipments: can(role, 'viewShipments'),
