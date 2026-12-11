@@ -57,10 +57,6 @@ export default function SuppliersPage() {
     setPage(1);
   }, [searchDebounced, country, city, activity, sort]);
 
-  useEffect(() => {
-    if (!showSupplierTotals && String(sort).startsWith('value-')) setSort(DEFAULT_SUPPLIER_SORT);
-  }, [showSupplierTotals, sort]);
-
   const { suppliers, pagination, meta, loading, error, refresh } = useSuppliers({
     paginated: true,
     page,
@@ -85,6 +81,10 @@ export default function SuppliersPage() {
   const sortOptions = SUPPLIER_SORT_OPTIONS.filter(
     (opt) => showSupplierTotals || !String(opt.value).startsWith('value-')
   );
+
+  useEffect(() => {
+    if (!showSupplierTotals && String(sort).startsWith('value-')) setSort(DEFAULT_SUPPLIER_SORT);
+  }, [showSupplierTotals, sort]);
   const sortValue = SUPPLIER_SORT_OPTIONS.some((opt) => opt.value === sort) ? sort : DEFAULT_SUPPLIER_SORT;
   const filtersActive =
     Boolean(country || city || activity || searchDebounced) || sortValue !== DEFAULT_SUPPLIER_SORT;
