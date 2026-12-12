@@ -1,4 +1,4 @@
-import { useWarehouseWorker } from '../../context/WarehouseWorkerContext';
+import { useWarehouseWorker, warehouseKey } from '../../context/WarehouseWorkerContext';
 import { useT } from '../../i18n/LanguageContext';
 
 export default function WarehouseSelectModal({ open, onClose }) {
@@ -26,11 +26,9 @@ export default function WarehouseSelectModal({ open, onClose }) {
             <p style={{ fontSize: 13, color: 'var(--text-light)', margin: 0 }}>{t('No warehouses assigned.')}</p>
           ) : (
             warehouses.map((w) => {
-              const id = String(w._id || w.warehouseId || w.id);
-              const active =
-                id === String(warehouseId) ||
-                String(w.warehouseId) === String(warehouseId) ||
-                String(w.id) === String(warehouseId);
+              const id = warehouseKey(w);
+              if (!id) return null;
+              const active = id === String(warehouseId || '');
               return (
                 <div
                   key={id}

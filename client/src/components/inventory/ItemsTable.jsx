@@ -33,7 +33,10 @@ export default function ItemsTable({
   scanFilterLabel,
   onClearScanFilter,
   sort,
-  onSort
+  onSort,
+  warehouseOptions,
+  warehouseValue,
+  onWarehouseChange
 }) {
   const t = useT();
   const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel, role } = usePermissions();
@@ -123,6 +126,9 @@ export default function ItemsTable({
         onScan={onScan}
         onClearScanFilter={onClearScanFilter}
         onManageGroups={canManageInventory ? () => onRowClick('manage-groups') : undefined}
+        warehouseOptions={warehouseOptions}
+        warehouseValue={warehouseValue}
+        onWarehouseChange={onWarehouseChange}
       />
       <ScanFilterBanner label={scanFilterLabel} onClear={onClearScanFilter} />
       <div className="inv-bulk-bar">
@@ -440,7 +446,10 @@ export function InventoryToolbar({
   onSort,
   onScan,
   onClearScanFilter,
-  onManageGroups
+  onManageGroups,
+  warehouseOptions,
+  warehouseValue,
+  onWarehouseChange
 }) {
   const t = useT();
   const { canViewCost } = usePermissions();
@@ -471,21 +480,43 @@ export function InventoryToolbar({
       >
         <CategoryFilterOptions allLabel={t('All Categories')} />
       </select>
-      <select
-        className="filter-select"
-        value={location}
-        onChange={(e) => {
-          onClearScanFilter?.();
-          onLocation(e.target.value);
-        }}
-      >
-        <option value="">{t('All Locations')}</option>
-        {locations.map((loc) => (
-          <option key={loc} value={loc}>
-            {loc}
-          </option>
-        ))}
-      </select>
+      {warehouseOptions?.length ? (
+        <select
+          className="filter-select"
+          value={warehouseOptions.some((wh) => wh.id === warehouseValue) ? warehouseValue : ''}
+          aria-label={t('Warehouse')}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            onClearScanFilter?.();
+            onWarehouseChange?.(e.target.value);
+          }}
+        >
+          {!warehouseOptions.some((wh) => wh.id === warehouseValue) && (
+            <option value="">{t('Warehouse')}</option>
+          )}
+          {warehouseOptions.map((wh) => (
+            <option key={wh.id} value={wh.id}>
+              {wh.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <select
+          className="filter-select"
+          value={location}
+          onChange={(e) => {
+            onClearScanFilter?.();
+            onLocation(e.target.value);
+          }}
+        >
+          <option value="">{t('All Locations')}</option>
+          {locations.map((loc) => (
+            <option key={loc} value={loc}>
+              {typeof loc === 'string' ? loc : loc?.name || ''}
+            </option>
+          ))}
+        </select>
+      )}
       <select
         className="filter-select inv-group-filter"
         value={group}

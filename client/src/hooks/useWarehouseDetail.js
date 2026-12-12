@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { warehousesApi } from '../api';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 
@@ -17,9 +17,12 @@ export function useWarehouseDetail(warehouseId, {
   const [logs, setLogs] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [loading, setLoading] = useState(false);
+  const requestRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!warehouseId) return;
+    const requestId = ++requestRef.current;
+    const requestedId = warehouseId;
     setLoading(true);
     try {
       const stockParams = {};
@@ -33,10 +36,11 @@ export function useWarehouseDetail(warehouseId, {
       }
 
       const [whRes, stockRes, logsRes] = await Promise.all([
-        warehousesApi.get(warehouseId),
-        warehousesApi.stock(warehouseId, stockParams),
-        warehousesApi.logs(warehouseId)
+        warehousesApi.get(requestedId),
+        warehousesApi.stock(requestedId, stockParams),
+        warehousesApi.logs(requestedId)
       ]);
+      if (requestId !== requestRef.current) return;
       setWarehouse(whRes.data.data);
       setStock(stockRes.data.data || []);
       setGroups(stockRes.data.groups || []);
@@ -54,12 +58,13 @@ export function useWarehouseDetail(warehouseId, {
         setPagination({ page: 1, pageSize: list.length || limit, total: list.length, pages: 1 });
       }
     } catch {
+      if (requestId !== requestRef.current) return;
       setWarehouse(null);
       setStock([]);
       setGroups([]);
       setPagination({ page: 1, pageSize: limit, total: 0, pages: 1 });
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   }, [warehouseId, category, group, sort, search, page, limit, paginated]);
 

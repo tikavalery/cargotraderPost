@@ -9,6 +9,7 @@ import { displayBusinessName } from '../utils/displayBusinessName';
 import { financeScopedPath } from '../constants/financeFilters';
 import { useOptionalFinanceFilters } from '../context/FinanceFilterContext';
 import { useWarehouses } from '../hooks/useWarehouses';
+import { warehouseKey, warehouseMatches } from '../context/WarehouseWorkerContext';
 import { useStores } from '../hooks/useStores';
 
 export default function Sidebar({ stats = {}, onClose, expanded = false, onToggleExpand, onExpand }) {
@@ -357,10 +358,10 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
                 {warehouseNav.length > 0 && (
                   <div className="sub-sub-nav">
                     {warehouseNav.map((wh) => {
-                      const id = wh.warehouseId || wh.id;
+                      const id = warehouseKey(wh);
                       if (!id) return null;
                       const stockOpen = new URLSearchParams(location.search).get('stock');
-                      const active = location.pathname === '/warehouses' && stockOpen === id;
+                      const active = location.pathname === '/warehouses' && warehouseMatches(wh, stockOpen);
                       return (
                         <NavLink
                           key={id}

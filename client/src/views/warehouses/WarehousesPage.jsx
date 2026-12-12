@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
-import { useWarehouseWorker, warehouseMatches } from '../../context/WarehouseWorkerContext';
+import { useWarehouseWorker, warehouseKey, warehouseMatches } from '../../context/WarehouseWorkerContext';
 import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import { useToast } from '../../context/ToastContext';
@@ -134,9 +134,11 @@ export default function WarehousesPage() {
 
   const stockParam = searchParams.get('stock') || '';
   const openedStockRef = useRef('');
+  const setWarehouseIdRef = useRef(warehouseCtx?.setWarehouseId);
+  setWarehouseIdRef.current = warehouseCtx?.setWarehouseId;
 
   const openDetail = (wh) => {
-    const id = wh.id || wh.warehouseId;
+    const id = warehouseKey(wh);
     setSelectedId(id);
     setDetailCategory('');
     setDetailGroup('');
@@ -169,8 +171,10 @@ export default function WarehousesPage() {
     if (!stockParam || !warehouses.length) return;
     const match = warehouses.find((w) => warehouseMatches(w, stockParam));
     if (!match) return;
-    if (openedStockRef.current !== stockParam) {
-      openedStockRef.current = stockParam;
+    const id = warehouseKey(match);
+    if (!id) return;
+    if (openedStockRef.current !== id) {
+      openedStockRef.current = id;
       setDetailCategory('');
       setDetailGroup('');
       setDetailSort(DEFAULT_INVENTORY_SORT);
@@ -179,10 +183,10 @@ export default function WarehousesPage() {
       setDetailPage(1);
       setDetailPageSize(25);
     }
-    setSelectedId(match.id);
+    setSelectedId(id);
     setDetailOpen(true);
-    if (warehouseCtx?.canSwitch) warehouseCtx.setWarehouseId(match.id);
-  }, [stockParam, warehouses, warehouseCtx?.canSwitch, warehouseCtx?.setWarehouseId]);
+    setWarehouseIdRef.current?.(id);
+  }, [stockParam, warehouses]);
 
   useEffect(() => {
     const onWarehouseChanged = (event) => {
@@ -191,8 +195,10 @@ export default function WarehousesPage() {
       if (!id) return;
       const match = warehouses.find((w) => warehouseMatches(w, id));
       if (!match) return;
-      setSelectedId(match.id);
-      const key = match.warehouseId || match.id;
+      const key = warehouseKey(match);
+      if (!key) return;
+      setSelectedId(key);
+      openedStockRef.current = key;
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         if (next.get('stock') === key) return prev;

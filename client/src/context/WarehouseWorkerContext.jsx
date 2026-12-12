@@ -6,15 +6,22 @@ import { isWarehouseWorker } from '../utils/permissions';
 const WarehouseWorkerContext = createContext(null);
 const STORAGE_KEY = 'afritrade:active-warehouse';
 
+function idText(value) {
+  if (value == null || value === '') return '';
+  const text = String(value).trim();
+  if (!text || text === 'undefined' || text === '[object Object]') return '';
+  return text;
+}
+
 function warehouseMatches(wh, key) {
-  if (!wh || !key) return false;
-  const k = String(key);
-  return String(wh._id) === k || String(wh.warehouseId) === k || String(wh.id) === k;
+  const k = idText(key);
+  if (!wh || !k) return false;
+  return [wh._id, wh.warehouseId, wh.id].some((value) => idText(value) === k);
 }
 
 function warehouseKey(wh) {
   if (!wh) return '';
-  return String(wh._id || wh.warehouseId || wh.id || '');
+  return idText(wh._id) || idText(wh.warehouseId) || idText(wh.id);
 }
 
 export function WarehouseWorkerProvider({ children }) {
@@ -58,32 +65,46 @@ export function WarehouseWorkerProvider({ children }) {
           : list;
         setWarehouses(scoped);
 
-        let preferred = '';
-        const stockFromUrl = (() => {
-          try {
-            return new URLSearchParams(window.location.search).get('stock') || '';
-          } catch {
-            return '';
+        setWarehouseIdState((current) => {
+          const currentMatch = scoped.find((w) => warehouseMatches(w, current));
+          if (currentMatch) {
+            const key = warehouseKey(currentMatch);
+            if (key) {
+              try {
+                localStorage.setItem(STORAGE_KEY, key);
+              } catch {
+                /* ignore */
+              }
+            }
+            return key || current;
           }
-        })();
-        if (locked) preferred = assignedIds[0];
-        else {
-          try {
-            preferred = stockFromUrl || warehouseId || localStorage.getItem(STORAGE_KEY) || assignedIds[0];
-          } catch {
-            preferred = stockFromUrl || warehouseId || assignedIds[0];
+          let preferred = '';
+          const stockFromUrl = (() => {
+            try {
+              return new URLSearchParams(window.location.search).get('stock') || '';
+            } catch {
+              return '';
+            }
+          })();
+          if (locked) preferred = assignedIds[0];
+          else {
+            try {
+              preferred = stockFromUrl || localStorage.getItem(STORAGE_KEY) || assignedIds[0];
+            } catch {
+              preferred = stockFromUrl || assignedIds[0];
+            }
           }
-        }
-        const match = scoped.find((w) => warehouseMatches(w, preferred));
-        const next = match ? warehouseKey(match) : warehouseKey(scoped[0]);
-        if (next) {
-          setWarehouseIdState(next);
-          try {
-            localStorage.setItem(STORAGE_KEY, next);
-          } catch {
-            /* ignore */
+          const match = scoped.find((w) => warehouseMatches(w, preferred));
+          const next = match ? warehouseKey(match) : warehouseKey(scoped[0]);
+          if (next) {
+            try {
+              localStorage.setItem(STORAGE_KEY, next);
+            } catch {
+              /* ignore */
+            }
           }
-        }
+          return next || current;
+        });
       })
       .catch(() => {
         if (!cancelled) setWarehouses([]);
@@ -114,7 +135,19 @@ export function WarehouseWorkerProvider({ children }) {
       const wh = warehouses.find((w) => warehouseMatches(w, id));
       if (!wh) return;
       const key = warehouseKey(wh);
-      if (String(warehouseId) === key) return;
+      if (!key) return;
+      const current = warehouses.find((w) => warehouseMatches(w, warehouseId));
+      if (current && warehouseKey(current) === key) {
+        if (String(warehouseId) !== key) {
+          setWarehouseIdState(key);
+          try {
+            localStorage.setItem(STORAGE_KEY, key);
+          } catch {
+            /* ignore */
+          }
+        }
+        return;
+      }
       setWarehouseIdState(key);
       try {
         localStorage.setItem(STORAGE_KEY, key);
@@ -155,4 +188,4 @@ export function useWarehouseWorker() {
   return useContext(WarehouseWorkerContext);
 }
 
-export { warehouseMatches };
+export { warehouseMatches, warehouseKey };

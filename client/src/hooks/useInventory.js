@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { inventoryItemsApi } from '../api';
 import { isBuiltInTransitLocation } from './useLocations';
 import { useAuth } from '../context/AuthContext';
@@ -22,9 +22,16 @@ export function useInventoryItems(filters) {
 
   const page = Math.max(1, Number(filters.page) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(filters.pageSize || filters.limit) || 25));
+  const requestRef = useRef(0);
+  const warehouseSeenRef = useRef(filters.warehouseId);
 
   const fetchItems = useCallback(async () => {
     if (authLoading) return;
+    const requestId = ++requestRef.current;
+    if (warehouseSeenRef.current !== filters.warehouseId) {
+      warehouseSeenRef.current = filters.warehouseId;
+      setItems([]);
+    }
     setLoading(true);
     setError(null);
     try {
@@ -36,6 +43,7 @@ export function useInventoryItems(filters) {
       if (filters.warehouseId) params.warehouseId = filters.warehouseId;
       if (filters.sort) params.sort = filters.sort;
       const res = await inventoryItemsApi.list(params);
+      if (requestId !== requestRef.current) return;
       const p = res.data.pagination || {};
       setItems(res.data.data || []);
       setPagination({
@@ -45,11 +53,12 @@ export function useInventoryItems(filters) {
         pages: Number(p.pages) || Math.max(1, Math.ceil((Number(p.total) || 0) / pageSize))
       });
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       setError(err.response?.data?.message || 'Failed to load items');
       setItems([]);
       setPagination({ page: 1, pageSize, total: 0, pages: 1 });
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   }, [
     filters.search,

@@ -42,6 +42,7 @@ import {
   loadAssignedWarehouses,
   warehouseDisplayName,
   assertWorkerItemAccess,
+  resolveWarehouseObjectIds,
   shippingCoordinatorItemClause,
   shippingCoordinatorCanSeeItem
 } from '../utils/warehouseScope.js';
@@ -169,8 +170,25 @@ export const listLoose = asyncHandler(async (req, res) => {
     return res.json({ ok: true, data: [], pagination: { page: 1, pageSize: 25, total: 0, pages: 1 } });
   }
 
+  let scopeIds = whIds;
   if (whIds?.length) {
-    const whScope = await buildWarehouseItemScopeFilter(req.businessId, whIds);
+    const requested = String(req.query.warehouseId || '').trim();
+    if (requested) {
+      const [assigned, picked] = await Promise.all([
+        resolveWarehouseObjectIds(req.businessId, whIds, { throwOnMissing: false }),
+        resolveWarehouseObjectIds(req.businessId, [requested], { throwOnMissing: false })
+      ]);
+      const allowed = new Set(assigned.map(String));
+      scopeIds = picked.filter((id) => allowed.has(String(id)));
+      if (!scopeIds.length) {
+        return res.json({
+          ok: true,
+          data: [],
+          pagination: { page: 1, pageSize: 25, total: 0, pages: 1 }
+        });
+      }
+    }
+    const whScope = await buildWarehouseItemScopeFilter(req.businessId, scopeIds);
     filter.$and = [...(filter.$and || []), whScope];
   }
   if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
@@ -194,8 +212,8 @@ export const listLoose = asyncHandler(async (req, res) => {
 
   if (assignedStoreId) {
     data = await filterItemsForClerk(data, req.businessId, assignedStoreId, req.businessRole);
-  } else if (whIds?.length) {
-    data = await filterItemsForWarehouseWorker(data, req.businessId, whIds, req.businessRole);
+  } else if (scopeIds?.length) {
+    data = await filterItemsForWarehouseWorker(data, req.businessId, scopeIds, req.businessRole);
   }
 
   const shipmentIds = [

@@ -27,13 +27,13 @@ function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Whether a stock record's location string belongs to this warehouse. */
+/** Whether a stock record belongs to this warehouse (id or this warehouse's name only). */
 export function docMatchesWarehouse(doc, warehouse) {
-  if (doc.warehouse && String(doc.warehouse) === String(warehouse._id)) return true;
-  const loc = (doc.location || '').toLowerCase();
-  if (!loc) return false;
-  const names = [warehouse.name, warehouse.location].filter(Boolean).map((n) => n.toLowerCase());
-  return names.some((n) => loc.includes(n) || n.includes(loc));
+  if (doc.warehouse && warehouse?._id && String(doc.warehouse) === String(warehouse._id)) return true;
+  const loc = String(doc.location || '').trim().toLowerCase();
+  const name = String(warehouse?.name || '').trim().toLowerCase();
+  if (!loc || !name) return false;
+  return loc === name || loc.includes(name);
 }
 
 export function findWarehouseForLocation(warehouses, locationString) {
@@ -93,9 +93,9 @@ export function findWarehouseByNameLocation(warehouses, locationString) {
 }
 
 export function warehouseMatchFilter(warehouse) {
-  const names = [warehouse.name, warehouse.location].filter(Boolean);
+  const name = String(warehouse?.name || '').trim();
   const or = [{ warehouse: warehouse._id }];
-  for (const name of names) {
+  if (name) {
     or.push({ location: name });
     if (name.length >= 3) {
       or.push({ location: new RegExp(escapeRegex(name), 'i') });
