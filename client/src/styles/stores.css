@@ -1328,14 +1328,6 @@
 }
 .clerk-store-pill:hover { border-color: var(--border); }
 .navbar-actions .clerk-store-pill { flex-shrink: 0; }
-.warehouse-worker-pill { max-width: min(240px, 46vw); }
-.warehouse-worker-pill > span:last-of-type,
-.warehouse-worker-pill-switch > span:nth-of-type(2) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.warehouse-worker-pill-switch { cursor: pointer; }
 .btn-new-sale {
   padding: 9px 18px; background: var(--success); color: #fff; border: none;
   border-radius: var(--radius); font-size: 13px; font-weight: 700; cursor: pointer;

@@ -3,7 +3,6 @@ import { useSyncedSearch } from '../context/SearchContext';
 import { useAuth } from '../context/AuthContext';
 import NavbarUserMenu from './NavbarUserMenu';
 import ClerkStoreNavbarPill from '../components/stores/ClerkStoreNavbarPill';
-import WarehouseWorkerNavbarPill from '../components/warehouses/WarehouseWorkerNavbarPill';
 import LangToggle from '../components/common/LangToggle';
 import { useT } from '../i18n/LanguageContext';
 
@@ -78,7 +77,6 @@ export default function Navbar({
       {(navbarRight || user || showLangToggle) && (
         <div className="navbar-actions">
           <ClerkStoreNavbarPill />
-          <WarehouseWorkerNavbarPill />
           {showLangToggle && <LangToggle />}
           {navbarRight}
           {user && <NavbarUserMenu {...userMenuProps} />}
