@@ -442,18 +442,6 @@ export default function InventoryActivityLogPage() {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              <div className="inv-activity-pills" role="group" aria-label={t('Movement type')}>
-                {TYPE_FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={`inv-activity-pill${type === f.id ? ' active' : ''}`}
-                    onClick={() => setType(f.id)}
-                  >
-                    {t(f.label)}
-                  </button>
-                ))}
-              </div>
               {isStoreScoped || isWarehouseWorker ? (
                 <span className="filter-select" aria-label={t('Location type')}>
                   {isWarehouseWorker ? warehouseLogLabel : storeLogLabel}
@@ -472,10 +460,37 @@ export default function InventoryActivityLogPage() {
                   ))}
                 </select>
               )}
+              <div className="inv-activity-actions">
+                <button
+                  type="button"
+                  className="btn-ghost inv-activity-export"
+                  onClick={printReport}
+                  disabled={printing || exporting || loading}
+                >
+                  <i className={`fas ${printing ? 'fa-spinner fa-spin' : 'fa-print'}`} />
+                  {t('Print Report')}
+                </button>
+                <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} disabled={exporting || printing || loading}>
+                  <i className={`fas ${exporting ? 'fa-spinner fa-spin' : 'fa-download'}`} />
+                  {t('Export')}
+                </button>
+              </div>
             </div>
           </div>
 
           <div className="inv-activity-filters">
+            <select
+              className="filter-select"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              aria-label={t('Movement type')}
+            >
+              {TYPE_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {t(f.label)}
+                </option>
+              ))}
+            </select>
             <select
               className="filter-select"
               value={datePreset}
@@ -574,21 +589,6 @@ export default function InventoryActivityLogPage() {
                 </option>
               ))}
             </select>
-            <div className="inv-activity-actions">
-              <button
-                type="button"
-                className="btn-ghost inv-activity-export"
-                onClick={printReport}
-                disabled={printing || exporting || loading}
-              >
-                <i className={`fas ${printing ? 'fa-spinner fa-spin' : 'fa-print'}`} />
-                {t('Print Report')}
-              </button>
-              <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} disabled={exporting || printing || loading}>
-                <i className={`fas ${exporting ? 'fa-spinner fa-spin' : 'fa-download'}`} />
-                {t('Export')}
-              </button>
-            </div>
           </div>
 
           {chips.length > 0 && (

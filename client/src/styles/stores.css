@@ -545,7 +545,11 @@
 }
 .store-inv-log-panel .inv-activity-toolbar,
 .store-inv-log-panel .inv-activity-filters {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
 }
 .store-inv-log-panel .toolbar-search {
   flex: 1 1 160px;
@@ -564,7 +568,9 @@
   align-items: center;
   font-size: 11px;
 }
-.store-inv-log-panel .inv-activity-pills { gap: 4px; }
+.store-inv-log-panel .inv-activity-toolbar .inv-activity-actions {
+  margin-left: 12px;
+}
 .store-inv-log-panel .filter-select,
 .store-inv-log-panel .inv-activity-mini {
   border: 1.5px solid var(--border);

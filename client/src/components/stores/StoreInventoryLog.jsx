@@ -297,14 +297,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
         <p className="stock-view-hint store-inv-log-sub">
           {t('Inbound and outbound movements for {name}').replace('{name}', storeName)}
         </p>
-        <div className="store-inv-log-head-tools">
-          <button type="button" className="btn-ghost inv-activity-export" onClick={printReport} title={t('Print Report')} aria-label={t('Print Report')}>
-            <i className="fas fa-print" />
-          </button>
-          <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} title={t('Export')} aria-label={t('Export')}>
-            <i className="fas fa-download" />
-          </button>
-        </div>
       </div>
 
       <div className="store-inv-log-panel">
@@ -319,18 +311,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             aria-label={t('Search description, user, or source…')}
           />
         </div>
-        <div className="inv-activity-pills" role="group" aria-label={t('Movement type')}>
-          {TYPE_FILTERS.map((filter) => (
-            <button
-              key={filter.id}
-              type="button"
-              className={`inv-activity-pill${type === filter.id ? ' active' : ''}`}
-              onClick={() => setType(filter.id)}
-            >
-              {t(filter.label)}
-            </button>
-          ))}
-        </div>
         <select
           className="filter-select"
           value={source}
@@ -344,9 +324,31 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             </option>
           ))}
         </select>
+        <div className="inv-activity-actions">
+          <button type="button" className="btn-ghost inv-activity-export" onClick={printReport} title={t('Print Report')} aria-label={t('Print Report')}>
+            <i className="fas fa-print" />
+            {t('Print Report')}
+          </button>
+          <button type="button" className="btn-ghost inv-activity-export" onClick={exportCsv} title={t('Export')} aria-label={t('Export')}>
+            <i className="fas fa-download" />
+            {t('Export')}
+          </button>
+        </div>
       </div>
 
       <div className="inv-activity-filters">
+        <select
+          className="filter-select"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          aria-label={t('Movement type')}
+        >
+          {TYPE_FILTERS.map((filter) => (
+            <option key={filter.id} value={filter.id}>
+              {t(filter.label)}
+            </option>
+          ))}
+        </select>
         <select
           className="filter-select"
           value={datePreset}
