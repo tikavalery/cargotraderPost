@@ -16,12 +16,11 @@ export default function ShipmentsTable({
   selection,
   bulkBar,
   selectable = false,
-  pickerMode = false,
   hideLandedCost = false
 }) {
   const t = useT();
-  const hasSelection = Boolean(selection) && selectable && !pickerMode;
-  const colCount = (pickerMode ? 6 : (hasSelection ? 11 : 10)) - (!pickerMode && hideLandedCost ? 1 : 0);
+  const hasSelection = Boolean(selection) && selectable;
+  const colCount = (hasSelection ? 11 : 10) - (hideLandedCost ? 1 : 0);
   const visibleIds = selection?.visibleIds || [];
 
   return (
@@ -67,11 +66,11 @@ export default function ShipmentsTable({
               <th>{t('Shipment ID')}</th>
               <th>{t('Items')}</th>
               <th>{t('Origin → Destination')}</th>
-              {!pickerMode && <th>{t('Carrier')}</th>}
+              <th>{t('Carrier')}</th>
               <th>{t('Status')}</th>
-              {!pickerMode && <th>{t('Location')}</th>}
-              {!pickerMode && <th>{t('ETA')}</th>}
-              {!pickerMode && !hideLandedCost && <th>{t('Landed Cost')}</th>}
+              <th>{t('Location')}</th>
+              <th>{t('ETA')}</th>
+              {!hideLandedCost && <th>{t('Landed Cost')}</th>}
               <th>{t('Updated')}</th>
               <th>{t('Actions')}</th>
             </tr>
@@ -104,7 +103,6 @@ export default function ShipmentsTable({
                   onRefreshLocation={onRefreshLocation}
                   refreshingLocationId={refreshingLocationId}
                   selectable={hasSelection}
-                  pickerMode={pickerMode}
                   hideLandedCost={hideLandedCost}
                   selected={selected}
                   onToggleSelect={hasSelection ? () => selection.toggleRow(sid) : undefined}

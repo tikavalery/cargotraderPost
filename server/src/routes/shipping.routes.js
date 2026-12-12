@@ -16,7 +16,6 @@ const documentWriteAuth = authorizePermission('manageShipmentDocuments');
 const documentUploadAuth = authorizePermission('uploadShipmentDocuments');
 const operateAuth = authorizeAnyPermission('manageShipments', 'operateShipments');
 const updateAuth = authorizeAnyPermission('manageShipments', 'prepareShipments', 'operateShipments');
-const pickAuth = authorizeAnyPermission('pickWarehouse', 'manageShipments', 'prepareShipments');
 
 router.get('/stats', viewAuth, ctrl.getStats);
 router.get('/activity', activityAuth, ctrl.listShippingActivity);
@@ -25,7 +24,6 @@ router.get('/shipments/next-id', officeAuth, ctrl.nextId);
 router.get('/shipments', viewAuth, ctrl.listShipments);
 router.get('/shipments/:shipmentId', viewAuth, ctrl.getShipment);
 router.get('/shipments/:shipmentId/items', viewAuth, ctrl.listShipmentItems);
-router.post('/shipments/:shipmentId/picks', pickAuth, requirePlanFeature('shipping'), ctrl.confirmShipmentPick);
 router.get('/shipments/:shipmentId/landed-cost', officeAuth, ctrl.getLandedCostSheet);
 router.put('/shipments/:shipmentId/landed-cost', prepareAuth, requirePlanFeature('shipping'), ctrl.saveLandedCostSheet);
 router.get('/shipments/:shipmentId/tracking', officeAuth, ctrl.getTracking);

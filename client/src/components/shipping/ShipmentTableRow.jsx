@@ -83,7 +83,7 @@ function CargoLocationCell({ shipment: s, onRefreshLocation, refreshing }) {
   );
 }
 
-function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, stop, pickerMode }) {
+function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCancel, stop }) {
   const finished = shipmentIsCompleted(s);
   const canStart = s.status === 'Draft';
   const canCancel = ['Active', 'In Transit', 'Delayed', 'At Customs'].includes(s.status);
@@ -109,7 +109,6 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
           <i className="fas fa-pen" aria-hidden />
         </button>
       )}
-      {!pickerMode && (
       <Link
         to={`/shipping/documents?shipment=${s.shipmentId || s.id}`}
         className="tbl-btn tbl-btn-icon tbl-btn-docs"
@@ -119,7 +118,6 @@ function ShipmentActions({ shipment: s, onView, onEdit, onDelete, onStart, onCan
       >
         <i className="fas fa-file-alt" aria-hidden />
       </Link>
-      )}
       {!finished && canStart && onStart && (
         <button
           type="button"
@@ -167,7 +165,6 @@ export default function ShipmentTableRow({
   onRefreshLocation,
   refreshingLocationId,
   selectable = false,
-  pickerMode = false,
   hideLandedCost = false,
   selected = false,
   onToggleSelect
@@ -207,27 +204,20 @@ export default function ShipmentTableRow({
       <Td label="Origin → Destination">
         <div className="route-cell">
           <span className="route-leg">
-            {pickerMode && s.warehouseName ? s.warehouseName : <>{s.originFlag} {s.origin}</>}
+            {s.originFlag} {s.origin}
           </span>
           <span className="route-arrow" aria-hidden><i className="fas fa-long-arrow-alt-right" /></span>
           <span className="route-leg">{s.destFlag} {s.dest}</span>
-          {!pickerMode && (s.shippingMethod === 'traveler' || s.isTraveler) && (
+          {(s.shippingMethod === 'traveler' || s.isTraveler) && (
             <i className="fas fa-plane route-traveler-icon" aria-hidden />
           )}
         </div>
       </Td>
-      {!pickerMode && (
       <Td label="Carrier" className="carrier-cell">
         <span className="carrier-name">{s.carrier}</span>
         {s.isTraveler && <span className="badge badge-traveler">Traveler</span>}
       </Td>
-      )}
       <Td label="Status">
-        {pickerMode ? (
-          <span className={`badge ${s.pickNeeded === false ? 'badge-arrived' : 'badge-transit'}`}>
-            {s.pickNeeded === false ? 'Picking done' : 'Picking needed'}
-          </span>
-        ) : (
         <span className={`badge ${shipmentStatusBadgeClass(s.status)}`}>
           {(s.status === 'In Transit' || s.status === 'Active') && <i className="fas fa-circle" style={{ fontSize: 6 }} />}
           {s.status === 'Delayed' && <i className="fas fa-exclamation-triangle" style={{ fontSize: 9 }} />}
@@ -236,9 +226,7 @@ export default function ShipmentTableRow({
           {s.status === 'Cancelled' && <i className="fas fa-ban" style={{ fontSize: 9 }} />}
           {s.status}
         </span>
-        )}
       </Td>
-      {!pickerMode && (
       <Td label="Location" className="location-cell">
         <CargoLocationCell
           shipment={s}
@@ -246,8 +234,6 @@ export default function ShipmentTableRow({
           refreshing={refreshing}
         />
       </Td>
-      )}
-      {!pickerMode && (
       <Td label="ETA" className="eta-cell">
         {finished ? (
           <>
@@ -261,8 +247,7 @@ export default function ShipmentTableRow({
           </>
         )}
       </Td>
-      )}
-      {!pickerMode && !hideLandedCost && (
+      {!hideLandedCost && (
       <Td label="Landed Cost" className="cost-cell">
         {shipmentLandedCostLabel(s)}
       </Td>
@@ -277,7 +262,6 @@ export default function ShipmentTableRow({
           onStart={onStart}
           onCancel={onCancel}
           stop={stop}
-          pickerMode={pickerMode}
         />
       </Td>
     </tr>

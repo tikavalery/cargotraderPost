@@ -17,7 +17,7 @@ router.get('/', viewAuth, storeCtrl.listStores);
 router.get('/transfer-destinations/warehouses', viewAuth, storeCtrl.listTransferWarehouses);
 router.get(
   '/transfer-destinations/stores',
-  authorizeAnyPermission('manageSales', 'viewStores', 'pickWarehouse', 'manageInventory'),
+  authorizeAnyPermission('manageSales', 'viewStores', 'manageInventory'),
   storeCtrl.listTransferStores
 );
 router.get('/products/lookup', viewAuth, posCtrl.lookupProductHandler);

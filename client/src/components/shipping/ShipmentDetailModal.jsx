@@ -25,36 +25,6 @@ import ShipmentLandedCostTab from './ShipmentLandedCostTab';
 import ShipmentDocumentsPanel from './ShipmentDocumentsPanel';
 import AddShipmentItemsModal from './AddShipmentItemsModal';
 
-function PickQtyCells({ row, busy, onConfirm }) {
-  const [qty, setQty] = useState(String(row.pickedQty || row.qty || ''));
-  const stop = (e) => e.stopPropagation();
-  return (
-    <>
-      <Td label="Picked" onClick={stop}>
-        <input
-          type="number"
-          min="1"
-          max={row.qty || undefined}
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          aria-label={`Quantity picked for ${row.name || row.sku || 'item'}`}
-          style={{ width: 72 }}
-        />
-      </Td>
-      <Td label="" hideLabel className="at-card-actions" onClick={stop}>
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={busy}
-          onClick={() => onConfirm(row, qty)}
-        >
-          {row.pickConfirmed ? 'Update' : 'Mark picked'}
-        </button>
-      </Td>
-    </>
-  );
-}
-
 export default function ShipmentDetailModal({
   open,
   shipment,
@@ -69,11 +39,10 @@ export default function ShipmentDetailModal({
   showToast
 }) {
   const t = useT();
-  const { canPrepareShipments, canUploadShipmentDocuments, isPicker, isWarehouseSupervisor, isWarehouseManager, isInventoryController } = usePermissions();
+  const { canPrepareShipments, canUploadShipmentDocuments, isWarehouseSupervisor, isWarehouseManager, isInventoryController } = usePermissions();
   const showLandedCost = canViewCost && !isWarehouseSupervisor && !isInventoryController;
   const landedCostReadOnly = (readOnly && !canPrepareShipments) || isWarehouseManager;
   const canLoadItems = (isWarehouseManager || canPrepareShipments) && !completed;
-  const [pickBusyId, setPickBusyId] = useState('');
   const allowMove = canMoveStock ?? !readOnly;
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
@@ -116,7 +85,7 @@ export default function ShipmentDetailModal({
 
   // Pull the latest carrier status, location, and event list when a shipment is opened.
   useEffect(() => {
-    if (!open || !shipmentId || isPicker) return undefined;
+    if (!open || !shipmentId) return undefined;
     let cancelled = false;
     const apply = (data) => {
       if (cancelled || !data) return;
@@ -138,7 +107,7 @@ export default function ShipmentDetailModal({
     return () => {
       cancelled = true;
     };
-  }, [open, shipmentId, completed, isPicker, isWarehouseSupervisor, isWarehouseManager, isInventoryController]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, shipmentId, completed, isWarehouseSupervisor, isWarehouseManager, isInventoryController]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const id = setTimeout(() => setSearchDebounced(stockSearch.trim()), 300);
@@ -193,22 +162,6 @@ export default function ShipmentDetailModal({
       })
       .finally(() => setItemsLoading(false));
   }, [shipment, page, pageSize, category, searchDebounced]);
-
-  const confirmPick = async (row, qty) => {
-    const id = shipment?.shipmentId || shipment?.id;
-    if (!id) return;
-    const itemId = row._id || row.id;
-    setPickBusyId(itemId);
-    try {
-      await shippingApi.confirmPick(id, { itemId, qty: Number(qty) });
-      showToast?.('Quantity marked as picked');
-      loadItems();
-    } catch (err) {
-      showToast?.(err?.response?.data?.message || 'Could not confirm the picked quantity');
-    } finally {
-      setPickBusyId('');
-    }
-  };
 
   useEffect(() => {
     if (!open) return;
@@ -366,7 +319,7 @@ export default function ShipmentDetailModal({
                   <div className="fw-modal-stat-label">Cost of Goods</div>
                 </div>
               )}
-              {showLandedCost && !isPicker && (
+              {showLandedCost && (
               <div className="fw-modal-stat">
                 <div className="fw-modal-stat-val">{landedCostDisplay}</div>
                 <div className="fw-modal-stat-label">Landed Cost</div>
@@ -382,15 +335,12 @@ export default function ShipmentDetailModal({
               </div>
               <div className="fw-modal-stat">
                 <div className="fw-modal-stat-val" style={{ fontSize: 13 }}>
-                  {isPicker
-                    ? (displayShipment.warehouseName || displayShipment.origin || '—')
-                    : displayShipment.carrier}
+                  {displayShipment.carrier}
                 </div>
                 <div className="fw-modal-stat-label">
-                  {isPicker ? 'Origin warehouse' : `ETA ${displayShipment.eta}`}
+                  {`ETA ${displayShipment.eta}`}
                 </div>
               </div>
-              {!isPicker && (
               <div className="fw-modal-stat">
                 <div className="fw-modal-stat-val" style={{ fontSize: 13 }}>
                   {displayShipment.currentLocation ||
@@ -399,7 +349,6 @@ export default function ShipmentDetailModal({
                 </div>
                 <div className="fw-modal-stat-label">Current location</div>
               </div>
-              )}
             </div>
           </div>
 
@@ -424,7 +373,7 @@ export default function ShipmentDetailModal({
                   <i className="fas fa-calculator" /> Landed Cost
                 </button>
               )}
-              {!isPicker && !isInventoryController && (
+              {!isInventoryController && (
               <button
                 type="button"
                 className={`fw-tab-btn${activeTab === 'documents' ? ' active' : ''}`}
@@ -456,9 +405,8 @@ export default function ShipmentDetailModal({
                 <CategorySelectOptions />
               </select>
               <span className="stock-view-hint ship-detail-hint">
-                {isPicker ? 'Items to pick on this shipment' : 'Cargo items on this shipment'}
+                Cargo items on this shipment
               </span>
-              {!isPicker && (
               <>
               <button
                 type="button"
@@ -481,7 +429,6 @@ export default function ShipmentDetailModal({
                 <span className="ship-detail-chrome-label">Print Packing List</span>
               </button>
               </>
-              )}
               {canLoadItems && (
                 <button
                   type="button"
@@ -556,7 +503,7 @@ export default function ShipmentDetailModal({
               )}
             </div>
           )}
-          {!isPicker && !isInventoryController && activeTab === 'documents' ? (
+          {!isInventoryController && activeTab === 'documents' ? (
             <ShipmentDocumentsPanel
               shipmentId={shipmentId}
               lockShipment
@@ -612,16 +559,14 @@ export default function ShipmentDetailModal({
                         icon: 'fa-file-excel',
                         label: 'Export Items',
                         shortLabel: 'Export',
-                        onClick: () => handleExportItems(selection.selectedRows),
-                        hidden: isPicker
+                        onClick: () => handleExportItems(selection.selectedRows)
                       },
                       {
                         key: 'print',
                         icon: 'fa-print',
                         label: 'Print Packing List',
                         shortLabel: 'Print',
-                        onClick: () => handlePrintPackingList(selection.selectedRows),
-                        hidden: isPicker
+                        onClick: () => handlePrintPackingList(selection.selectedRows)
                       }
                     ]}
                   />
@@ -646,9 +591,7 @@ export default function ShipmentDetailModal({
                         <col className="wh-stock-col-qty" />
                         {canViewCost && <col className="wh-stock-col-price" />}
                         {canViewCost && <col className="wh-stock-col-price" />}
-                        {!isPicker && <col className="wh-stock-col-date" />}
-                        {isPicker && <col className="wh-stock-col-date" />}
-                        {isPicker && <col className="wh-stock-col-actions" />}
+                        <col className="wh-stock-col-date" />
                         <col className="wh-stock-col-actions" />
                       </colgroup>
                       <thead>
@@ -669,16 +612,14 @@ export default function ShipmentDetailModal({
                           <th>Qty</th>
                           {canViewCost && <th>Purchase Price</th>}
                           {canViewCost && <th>Target Price</th>}
-                          {!isPicker && <th>Purchased</th>}
-                          {isPicker && <th>Picked</th>}
-                          {isPicker && <th />}
+                          <th>Purchased</th>
                           <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {!stockRows.length && (
                           <tr>
-                            <td colSpan={isPicker ? 9 : (canViewCost ? 10 : 8)} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                            <td colSpan={canViewCost ? 10 : 8} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                               {pagination.total > 0 || category || searchDebounced
                                 ? 'No items match your filters'
                                 : 'No inventory items on this shipment yet. Transfer stock from Warehouses and choose Shipping as the destination.'}
@@ -707,14 +648,7 @@ export default function ShipmentDetailModal({
                               <Td label="Qty">{row.qty}</Td>
                               {canViewCost && <Td label="Purchase Price" className="val-cell">{formatXaf(row.purchasePrice)}</Td>}
                               {canViewCost && <Td label="Target Price" className="val-cell">{formatXaf(row.targetPrice)}</Td>}
-                              {!isPicker && <Td label="Purchased">{row.purchaseDate || '—'}</Td>}
-                              {isPicker && (
-                                <PickQtyCells
-                                  row={row}
-                                  busy={pickBusyId === (row._id || row.id)}
-                                  onConfirm={confirmPick}
-                                />
-                              )}
+                              <Td label="Purchased">{row.purchaseDate || '—'}</Td>
                               <Td label="Actions" className="at-card-actions" onClick={(e) => e.stopPropagation()}>
                                 <button type="button" className="btn-action-icon" title="View" onClick={() => setViewItem(row)}>
                                   <i className="fas fa-eye" />

@@ -62,7 +62,6 @@ export function usePermissions() {
     canViewShippingActivity: can(role, 'viewShippingActivity'),
     canViewStoreTransactions: can(role, 'viewStoreTransactions'),
     canAdjustInventory: can(role, 'adjustInventory'),
-    isPicker: role === 'Picker',
     isWarehouseSupervisor: role === 'Warehouse Supervisor',
     isWarehouseManager: role === 'Warehouse Manager',
     isInventoryController: role === 'Inventory Controller',

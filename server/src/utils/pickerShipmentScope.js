@@ -3,10 +3,6 @@ import { getAssignedWarehouseIds, loadAssignedWarehouses } from './warehouseScop
 import ApiError from './ApiError.js';
 import Item from '../models/Item.js';
 
-export function isPickerRole(role) {
-  return role === ROLES.PICKER;
-}
-
 export function isWarehouseSupervisorRole(role) {
   return role === ROLES.WAREHOUSE_SUPERVISOR;
 }
@@ -20,11 +16,11 @@ export function isInventoryControllerRole(role) {
 }
 
 export function hidesShipmentCosts(role) {
-  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isInventoryControllerRole(role);
+  return isWarehouseSupervisorRole(role) || isInventoryControllerRole(role);
 }
 
 export function isShipmentScopedRole(role) {
-  return isPickerRole(role) || isWarehouseSupervisorRole(role) || isWarehouseManagerRole(role) || isInventoryControllerRole(role);
+  return isWarehouseSupervisorRole(role) || isWarehouseManagerRole(role) || isInventoryControllerRole(role);
 }
 
 /** Warehouses that limit this user's shipment view. Null means the role is not warehouse-scoped. */
@@ -33,11 +29,6 @@ export async function shipmentScopeWarehouses(req) {
   const ids = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole) || [];
   if (!ids.length) return [];
   return loadAssignedWarehouses(req.businessId, ids);
-}
-
-export async function pickerWarehouses(req) {
-  if (!isPickerRole(req.businessRole)) return null;
-  return shipmentScopeWarehouses(req);
 }
 
 export function shipmentMatchesPickerWarehouses(doc, warehouses) {
@@ -76,36 +67,6 @@ export async function pickerShipmentClause(businessId, warehouses) {
   return { $or: or };
 }
 
-const PICKER_HIDDEN_FIELDS = [
-  'landedCostUsd',
-  'landedCostXaf',
-  'goodsCost',
-  'shippingCost',
-  'dutiesCost',
-  'clearingCost',
-  'salesRevenue',
-  'insurancePct',
-  'dutyPct',
-  'vatPct',
-  'trackingNumber',
-  'container',
-  'tracking',
-  'trackingProvider',
-  'trackingNote',
-  'vesselName',
-  'voyage',
-  'trackingMode',
-  'trackingDemo',
-  'currentCity',
-  'currentCountry',
-  'currentLocation',
-  'lastLocationUpdate',
-  'statusHistory',
-  'cancellationReason'
-];
-
-const PICKING_DONE = new Set(['Arrived', 'Completed', 'Cancelled', 'Delivered']);
-
 const SUPERVISOR_HIDDEN_FIELDS = [
   'landedCostUsd',
   'landedCostXaf',
@@ -132,33 +93,8 @@ export function stripSupervisorShipment(row) {
 }
 
 export function presentShipmentRow(role, row) {
-  if (isPickerRole(role)) return stripPickerShipment(row);
   if (isWarehouseSupervisorRole(role) || isInventoryControllerRole(role)) return stripSupervisorShipment(row);
   return row;
-}
-
-export function stripPickerShipment(row) {
-  if (!row) return row;
-  const next = { ...row };
-  for (const key of PICKER_HIDDEN_FIELDS) delete next[key];
-  next.pickNeeded = !PICKING_DONE.has(row.status);
-  return next;
-}
-
-export function stripPickerItem(row, picks = {}) {
-  if (!row) return row;
-  const next = { ...row };
-  delete next.purchasePrice;
-  delete next.purchaseValue;
-  delete next.targetPrice;
-  delete next.value;
-  delete next.purchaseDate;
-  delete next.priceXaf;
-  const key = String(row._id || row.id || '');
-  const picked = picks[key];
-  next.pickedQty = Math.max(0, Number(picked?.qty) || 0);
-  next.pickConfirmed = next.pickedQty > 0 && next.pickedQty >= Number(row.qty || 0);
-  return next;
 }
 
 export async function assertPickerShipment(req, doc) {

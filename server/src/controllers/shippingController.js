@@ -1,5 +1,4 @@
 import Shipment from '../models/Shipment.js';
-import Item from '../models/Item.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { PERMISSIONS } from '../constants/roles.js';
@@ -53,13 +52,11 @@ import { isCloudinaryConfigured } from '../config/cloudinary.js';
 import {
   assertPickerShipment,
   hidesShipmentCosts,
-  isPickerRole,
   isWarehouseManagerRole,
   isWarehouseSupervisorRole,
   pickerShipmentClause,
   presentShipmentRow,
-  shipmentScopeWarehouses,
-  stripPickerItem
+  shipmentScopeWarehouses
 } from '../utils/pickerShipmentScope.js';
 
 async function resolveDocumentFileUrl(businessId, fileUrl, fileName) {
@@ -190,11 +187,8 @@ export const listShipmentItems = asyncHandler(async (req, res) => {
   await repairCanonicalCategories(req.businessId);
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   await assertPickerShipment(req, doc);
-  const picker = isPickerRole(req.businessRole);
-  const hideGoodsTotal = picker || isWarehouseSupervisorRole(req.businessRole);
-  const picks = doc.tracking?.picks || {};
+  const hideGoodsTotal = isWarehouseSupervisorRole(req.businessRole);
   let data = await getShipmentItems(req.businessId, doc);
-  if (picker) data = data.map((row) => stripPickerItem(row, picks));
 
   // Full-shipment purchase cost (all lines), independent of table filters/pagination
   const goodsCostXaf = hideGoodsTotal
@@ -776,52 +770,6 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
     data: worksheet,
     shipment: formatShipmentRow(doc),
     message: 'Landed cost worksheet saved'
-  });
-});
-
-export const confirmShipmentPick = asyncHandler(async (req, res) => {
-  const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
-  const itemKey = String(req.body.itemId || '').trim();
-  const qty = Math.max(0, Number(req.body.qty) || 0);
-  if (!itemKey) throw new ApiError(400, 'Item is required');
-  const itemFilter = { business: req.businessId, shipment: doc._id };
-  let item = await Item.findOne({ ...itemFilter, itemId: itemKey });
-  if (!item) item = await Item.findOne({ ...itemFilter, sku: itemKey });
-  if (!item) item = await Item.findOne({ ...itemFilter, _id: itemKey });
-  if (!item) throw new ApiError(404, 'Item is not on this shipment');
-  const available = Math.max(0, Number(item.qty) || 0);
-  if (!qty || qty > available) {
-    throw new ApiError(400, `Enter a picked quantity from 1 to ${available}`);
-  }
-  const tracking = { ...(doc.tracking || {}) };
-  const picks = { ...(tracking.picks || {}) };
-  picks[String(item._id)] = {
-    qty,
-    by: shippingActor(req),
-    at: new Date().toISOString()
-  };
-  tracking.picks = picks;
-  doc.tracking = tracking;
-  if (typeof doc.markModified === 'function') doc.markModified('tracking');
-  await doc.save();
-  await logShippingActivity({
-    businessId: req.businessId,
-    shipmentId: doc.shipmentId,
-    action: 'picked',
-    desc: `Picked ${qty}× ${item.name || item.sku || 'item'} on ${doc.shipmentId}`,
-    details: item.sku || '',
-    route: shipmentRoute(doc),
-    status: doc.status,
-    userName: shippingActor(req),
-    eventKey: `picked:${doc._id}:${item._id}:${qty}:${Date.now()}`
-  });
-  res.json({
-    ok: true,
-    data: stripPickerItem(
-      { _id: String(item._id), id: item.itemId, qty: available, name: item.name, sku: item.sku },
-      picks
-    )
   });
 });
 

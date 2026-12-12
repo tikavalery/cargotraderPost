@@ -27,7 +27,6 @@ function RoleBadge({ role }) {
     'Store Manager': '#1A5276',
     'Warehouse Worker': '#1A3C5E',
     'Receiving Clerk': '#0E7490',
-    Picker: '#7C3AED',
     'Warehouse Supervisor': '#C2410C',
     'Warehouse Manager': '#1E3A5F',
     'Inventory Controller': '#0F766E',
