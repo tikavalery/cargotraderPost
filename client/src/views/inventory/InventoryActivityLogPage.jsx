@@ -441,7 +441,7 @@ export default function InventoryActivityLogPage() {
                     </option>
                   ))}
                 </select>
-              )}
+              ) : null}
               <div className="inv-activity-actions">
                 <button
                   type="button"
