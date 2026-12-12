@@ -145,8 +145,7 @@ export default function InventoryActivityLogPage() {
   const { user: authUser } = useAuth();
   const { role } = usePermissions();
   const shippingLogOnly = role === 'Shipping Coordinator';
-  const { isStoreScoped, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
-  const storeLogLabel = assignedStoreName || 'Your store';
+  const { isStoreScoped, isWarehouseWorker, assignedWarehousesLabel } = usePermissions();
   const warehouseLogLabel = assignedWarehousesLabel || 'Your warehouses';
   const [logs, setLogs] = useState([]);
   const [summary, setSummary] = useState({ total: 0, inbound: 0, outbound: 0, net: 0 });
@@ -169,8 +168,6 @@ export default function InventoryActivityLogPage() {
   const [referenceDebounced, setReferenceDebounced] = useState('');
   const [user, setUser] = useState('');
   const [action, setAction] = useState('all');
-  const [minQty, setMinQty] = useState('');
-  const [minQtyDebounced, setMinQtyDebounced] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -190,11 +187,6 @@ export default function InventoryActivityLogPage() {
     return () => clearTimeout(id);
   }, [reference]);
 
-  useEffect(() => {
-    const id = setTimeout(() => setMinQtyDebounced(String(minQty || '').trim()), 300);
-    return () => clearTimeout(id);
-  }, [minQty]);
-
   const dateRange = useMemo(() => {
     if (datePreset === 'custom') return { from: customFrom, to: customTo };
     return rangeForPreset(datePreset);
@@ -211,7 +203,6 @@ export default function InventoryActivityLogPage() {
       ref: referenceDebounced || undefined,
       user: user || undefined,
       action: action !== 'all' ? action : undefined,
-      minQty: Number(minQtyDebounced) > 0 ? Number(minQtyDebounced) : undefined,
       sort
     }),
     [
@@ -226,7 +217,6 @@ export default function InventoryActivityLogPage() {
       referenceDebounced,
       user,
       action,
-      minQtyDebounced,
       sort
     ]
   );
@@ -304,13 +294,6 @@ export default function InventoryActivityLogPage() {
   if (referenceDebounced) chips.push({ id: 'ref', label: referenceDebounced, clear: () => setReference('') });
   if (user) chips.push({ id: 'user', label: user, clear: () => setUser('') });
   if (action !== 'all') chips.push({ id: 'action', label: t(actionLabel(action)), clear: () => setAction('all') });
-  if (Number(minQtyDebounced) > 0) {
-    chips.push({
-      id: 'qty',
-      label: `${t('Min qty')} ${minQtyDebounced}`,
-      clear: () => setMinQty('')
-    });
-  }
 
   const clearFilters = () => {
     setType('all');
@@ -323,7 +306,6 @@ export default function InventoryActivityLogPage() {
     setReference('');
     setUser('');
     setAction('all');
-    setMinQty('');
     setSort('newest');
   };
 
@@ -442,11 +424,11 @@ export default function InventoryActivityLogPage() {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              {isStoreScoped || isWarehouseWorker ? (
+              {isWarehouseWorker ? (
                 <span className="filter-select" aria-label={t('Location type')}>
-                  {isWarehouseWorker ? warehouseLogLabel : storeLogLabel}
+                  {warehouseLogLabel}
                 </span>
-              ) : (
+              ) : !isStoreScoped ? (
                 <select
                   className="filter-select"
                   value={locationKind}
@@ -568,15 +550,6 @@ export default function InventoryActivityLogPage() {
                 </option>
               ))}
             </select>
-            <input
-              type="number"
-              min="1"
-              className="inv-activity-mini inv-activity-qty"
-              value={minQty}
-              placeholder={t('Min qty')}
-              onChange={(e) => setMinQty(e.target.value)}
-              aria-label={t('Minimum quantity change')}
-            />
             <select
               className="filter-select"
               value={sort}

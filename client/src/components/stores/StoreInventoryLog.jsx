@@ -106,14 +106,13 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   const [item, setItem] = useState('');
   const [reference, setReference] = useState('');
   const [user, setUser] = useState('');
-  const [minQty, setMinQty] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
     setPage(1);
-  }, [search, type, source, user, minQty, item, reference, datePreset, customFrom, customTo, sort]);
+  }, [search, type, source, user, item, reference, datePreset, customFrom, customTo, sort]);
 
   const users = useMemo(() => {
     const names = new Set();
@@ -146,12 +145,10 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     const q = search.trim().toLowerCase();
     const itemQ = item.trim().toLowerCase();
     const refQ = reference.trim().toLowerCase();
-    const min = Number(minQty);
     const rows = logs.filter((log) => {
       if (type !== 'all' && log.type !== type) return false;
       if (source !== 'all' && String(log.source || '') !== source) return false;
       if (user && String(log.user || '') !== user) return false;
-      if (Number.isFinite(min) && min > 0 && Math.abs(Number(log.qty) || 0) < min) return false;
       const day = logDay(log);
       if (dateRange.from && (!day || day < dateRange.from)) return false;
       if (dateRange.to && (!day || day > dateRange.to)) return false;
@@ -172,7 +169,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
       return logTime(b) - logTime(a);
     });
     return rows;
-  }, [logs, search, type, source, user, minQty, item, reference, dateRange.from, dateRange.to, sort]);
+  }, [logs, search, type, source, user, item, reference, dateRange.from, dateRange.to, sort]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1);
   const safePage = Math.min(page, pages);
@@ -215,9 +212,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   if (item.trim()) chips.push({ id: 'item', label: item.trim(), clear: () => setItem('') });
   if (reference.trim()) chips.push({ id: 'ref', label: reference.trim(), clear: () => setReference('') });
   if (user) chips.push({ id: 'user', label: user, clear: () => setUser('') });
-  if (Number(minQty) > 0) {
-    chips.push({ id: 'qty', label: `${t('Min qty')} ${minQty}`, clear: () => setMinQty('') });
-  }
 
   const clearFilters = () => {
     setSearch('');
@@ -229,7 +223,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     setItem('');
     setReference('');
     setUser('');
-    setMinQty('');
     setSort('newest');
   };
 
@@ -407,15 +400,6 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             </option>
           ))}
         </select>
-        <input
-          type="number"
-          min="1"
-          className="inv-activity-mini inv-activity-qty"
-          value={minQty}
-          placeholder={t('Min qty')}
-          onChange={(e) => setMinQty(e.target.value)}
-          aria-label={t('Minimum quantity change')}
-        />
         <select
           className="filter-select"
           value={sort}

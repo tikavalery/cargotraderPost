@@ -2500,7 +2500,7 @@ textarea.form-input { resize: vertical; min-height: 64px; max-height: 140px; lin
   flex: 0 0 auto;
 }
 .inv-activity-toolbar .inv-activity-actions {
-  margin-left: 16px;
+  margin-left: auto;
 }
 .inv-activity-export {
   height: 32px;

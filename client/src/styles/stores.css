@@ -568,8 +568,11 @@
   align-items: center;
   font-size: 11px;
 }
+.store-inv-log-panel .inv-activity-toolbar {
+  flex-wrap: nowrap;
+}
 .store-inv-log-panel .inv-activity-toolbar .inv-activity-actions {
-  margin-left: 12px;
+  margin-left: auto;
 }
 .store-inv-log-panel .filter-select,
 .store-inv-log-panel .inv-activity-mini {
