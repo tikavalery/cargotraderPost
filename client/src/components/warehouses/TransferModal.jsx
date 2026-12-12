@@ -44,13 +44,18 @@ export default function TransferModal({
   const [successMessage, setSuccessMessage] = useState('');
 
   const destKey = allowedDestTypes.join(',');
+  const sourceKey = [
+    fromSource?.type || (fromWarehouse ? 'warehouse' : ''),
+    fromSource?.shipmentId || fromSource?.storeId || fromSource?.id || fromWarehouse?.id || ''
+  ].join(':');
   useEffect(() => {
     if (!open) return;
     const allowed = destKey ? destKey.split(',') : ['warehouse'];
     const isStoreSource = fromSource?.type === 'store';
+    const fromShipment = fromSource?.type === 'shipment';
     let type = allowed.includes('warehouse') ? 'warehouse' : allowed[0] || 'warehouse';
     if (!isStoreSource && defaultDestType === 'store' && allowed.includes('store')) type = 'store';
-    else if (defaultDestType === 'shipment' && allowed.includes('shipment')) type = 'shipment';
+    else if ((defaultDestType === 'shipment' || fromShipment) && allowed.includes('shipment')) type = 'shipment';
     if (!allowed.includes(type)) type = allowed[0] || 'warehouse';
     setDestType(type);
     setDestId(defaultDestId || '');
@@ -58,8 +63,9 @@ export default function TransferModal({
     setQtyById(defaultQtyMap(selectedItems));
     setSuccess(false);
     setSuccessMessage('');
+    // fromSource is a new object on each shipment refresh; key off sourceKey instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultDestType, defaultDestId, fromSource, fromWarehouse, destKey]);
+  }, [open, sourceKey, defaultDestType, defaultDestId, destKey]);
 
   // Keep qty map in sync if selection arrives slightly after open
   useEffect(() => {
