@@ -1,6 +1,6 @@
 # CargoTrader ERP — PERN Stack
 
-Production-ready **PostgreSQL + Express + React + Node.js** application for thrift import, shipping logistics, inventory, POS, finance, and marketplace operations (Cameroon & West Africa).
+Production-ready **PostgreSQL + Express + React + Node.js** application for thrift import, shipping logistics, inventory, POS, and finance (Cameroon & West Africa).
 
 ## What This Application Does
 
@@ -8,7 +8,7 @@ CargoTrader is an ERP for businesses that:
 - **Source** goods internationally (China, Turkey, Dubai, etc.)
 - **Ship** freight to Cameroon/West Africa ports
 - **Store** inventory in warehouses
-- **Sell** via physical POS and online marketplace
+- **Sell** via the physical POS
 - **Track** finances, P&L per shipment, and reports
 
 This version adds:
@@ -78,7 +78,6 @@ NODE_ENV=production npm start   # serves API + static React build
 | `/shipments/*` | Active, Completed, Documents |
 | `/pos/*` | Terminal, Transactions, Held, Returns, Register |
 | `/finance/*` | Dashboard, Revenue, Expenses, P&L, Cash Flow |
-| `/marketplace/*` | Shop, Wishlist, Sell, Orders, Checkout |
 | `/reports` | CSV export reports |
 | `/users` | Team & roles |
 | `/settings` | Profile & business |

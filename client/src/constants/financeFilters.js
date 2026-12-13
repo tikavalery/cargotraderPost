@@ -1,6 +1,5 @@
 export const FINANCE_AREAS = [
   { value: 'area:general', label: 'General business' },
-  { value: 'area:marketplace', label: 'Marketplace' },
   { value: 'area:wholesale', label: 'Wholesale' },
   { value: 'area:shipping', label: 'Shipping & customs' },
   { value: 'area:purchases', label: 'Purchases' },

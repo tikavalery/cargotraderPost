@@ -456,7 +456,6 @@
 }
 
 .badge-pos { background: rgba(232,93,38,0.12); color: var(--primary); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
-.badge-marketplace { background: rgba(46,204,113,0.12); color: #27AE60; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
 .badge-shipment { background: rgba(26,60,94,0.1); color: var(--secondary); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
 .badge-wholesale { background: rgba(245,166,35,0.12); color: var(--accent); padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
 .badge-manual { background: rgba(52,73,94,0.1); color: #34495E; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }

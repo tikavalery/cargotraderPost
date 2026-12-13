@@ -40,7 +40,6 @@ const REVENUE_SORT_OPTIONS = [
 
 function sourceBadgeClass(source) {
   if (source === 'POS') return 'badge-pos';
-  if (source === 'Marketplace') return 'badge-marketplace';
   if (source === 'Wholesale') return 'badge-wholesale';
   if (source === 'Shipment Sales') return 'badge-shipment';
   if (source === 'Manual') return 'badge-manual';
@@ -313,10 +312,9 @@ function RevenueBody({ currency, query, tick, refresh, rowsRef }) {
   return (
     <>
       <FinanceScopeBar />
-      <div className="kpi-grid kpi-grid-5">
+      <div className="kpi-grid">
         <KpiCard label="Total Revenue" value={summary.total} accent="green" />
         <KpiCard label="POS Revenue" value={fmtCurrency(currency, summary.posXaf)} />
-        <KpiCard label="Marketplace Revenue" value={fmtCurrency(currency, summary.marketplaceXaf)} />
         <KpiCard label="Commissions Earned" value={fmtCurrency(currency, summary.commissionsXaf)} />
         <KpiCard label="Revenue Growth" value="+0%" />
       </div>

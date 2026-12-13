@@ -182,7 +182,6 @@ function untaggedAreaClause(area) {
   const sources = {
     shipping: ['Shipping', 'Shipment Sales'],
     purchases: ['Purchases', 'Inventory'],
-    marketplace: ['Marketplace'],
     wholesale: ['Wholesale'],
     other: ['Other'],
     general: ['Manual']
@@ -743,7 +742,6 @@ function computeRevenueSummary(ledger, { range = null, currency = 'USD' } = {}) 
       pct: pct(amountXaf, totalXaf)
     })),
     posXaf: bySource.POS || 0,
-    marketplaceXaf: bySource.Marketplace || 0,
     wholesaleXaf: bySource.Wholesale || 0,
     commissionsXaf: (bySource.Manual || 0) + (bySource.Other || 0) + (bySource.Wholesale || 0)
   };
@@ -754,9 +752,8 @@ function computeRevenueTrend(ledger, range = 'month') {
   return months.map((m) => {
     const monthEntries = ledger.filter((e) => monthKey(e.date) === m && inDateRange(e.date, range === 'month' ? 'ytd' : range));
     const pos = monthEntries.filter((e) => normalizeSource(e.source) === 'POS').reduce((s, e) => s + e.amountXaf, 0);
-    const marketplace = monthEntries.filter((e) => normalizeSource(e.source) === 'Marketplace').reduce((s, e) => s + e.amountXaf, 0);
-    const commissions = monthEntries.filter((e) => !['POS', 'Marketplace'].includes(normalizeSource(e.source))).reduce((s, e) => s + e.amountXaf, 0);
-    return { month: m, pos, marketplace, commissions, total: pos + marketplace + commissions };
+    const commissions = monthEntries.filter((e) => normalizeSource(e.source) !== 'POS').reduce((s, e) => s + e.amountXaf, 0);
+    return { month: m, pos, commissions, total: pos + commissions };
   });
 }
 
@@ -1304,7 +1301,6 @@ function sourceBadgeClass(source) {
   if (s.includes('pos')) return 'badge-pos';
   if (s.includes('ship')) return 'badge-shipment';
   if (s.includes('staff') || s.includes('manual')) return 'badge-manual';
-  if (s.includes('market')) return 'badge-marketplace';
   return 'badge-source';
 }
 

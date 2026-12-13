@@ -234,12 +234,12 @@ export function previousRangeToDateBounds(range) {
 
 export function normalizeSource(src) {
   const raw = String(src || '').trim();
-  const known = ['POS', 'Marketplace', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
+  const known = ['POS', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
   const exact = known.find((k) => k.toLowerCase() === raw.toLowerCase());
   if (exact) return exact;
   const s = raw.toLowerCase();
   if (s.includes('pos')) return 'POS';
-  if (s.includes('market')) return 'Marketplace';
+  if (s.includes('market')) return 'Other';
   if (s.includes('wholesale')) return 'Wholesale';
   if (s.includes('ship')) return 'Shipment Sales';
   if (s.includes('manual')) return 'Manual';

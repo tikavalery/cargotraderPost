@@ -24,7 +24,7 @@ export function FinanceDonutChart({ data, centerLabel }) {
 
 export function FinanceLineChart({ data, lines }) {
   if (!data?.length) return <div className="fin-empty">No trend data</div>;
-  const colors = { pos: '#E85D26', marketplace: '#16A085', commissions: '#F5A623', purchases: '#1A3C5E', shipping: '#16A085', operating: '#F5A623' };
+  const colors = { pos: '#E85D26', commissions: '#F5A623', purchases: '#1A3C5E', shipping: '#16A085', operating: '#F5A623' };
   return (
     <ResponsiveContainer width="100%" height={260}>
       <LineChart data={data}>

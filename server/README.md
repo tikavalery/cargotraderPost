@@ -83,7 +83,7 @@ localStorage.setItem('afritrade_business_id', res.data.user.defaultBusinessId);
 | GET | `/api/suppliers` | Suppliers |
 | GET | `/api/shipments?mode=active&status=` | Shipments |
 | PATCH | `/api/shipments/:id/status` | Update tracking status |
-| GET | `/api/sales?source=POS` | POS / marketplace sales |
+| GET | `/api/sales?source=POS` | POS sales |
 | GET | `/api/notifications` | User notifications |
 
 **Business context:** Pass `X-Business-Id` header or `?businessId=` on scoped routes.

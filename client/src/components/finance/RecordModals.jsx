@@ -107,7 +107,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
   const title = isView ? 'Revenue Details' : isEdit ? 'Edit Revenue' : 'Record Revenue';
   const subtitle = isView
     ? (record?.auto ? 'Auto-synced from another module' : 'Manually recorded entry')
-    : 'POS, marketplace, wholesale, shipment sales, and manual entries';
+    : 'POS, wholesale, shipment sales, and manual entries';
 
   return (
     <div className="pos-modal-overlay open" onClick={handleClose} role="presentation">
@@ -190,7 +190,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
               </label>
               <label className="fin-field">
                 <span className="fin-field-label">Description</span>
-                <input name="description" value={form.description} onChange={set('description')} required className="fin-input" placeholder="e.g. Marketplace order payout" />
+                <input name="description" value={form.description} onChange={set('description')} required className="fin-input" placeholder="e.g. Counter sale" />
               </label>
               <div className="form-grid-2">
                 <label className="fin-field">

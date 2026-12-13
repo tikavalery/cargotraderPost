@@ -995,7 +995,6 @@ const fr = {
 
   // Revenue sources
   POS: 'POS',
-  Marketplace: 'Marketplace',
   Wholesale: 'Gros',
   'Shipment Sales': 'Ventes d’expédition',
   Manual: 'Manuel',

@@ -6,7 +6,6 @@ const AREA_KEYS = new Set(FINANCE_AREAS.map((area) => area.key));
 
 export function areaKeyForChannel(source) {
   const channel = String(source || '');
-  if (channel === 'Marketplace') return 'area:marketplace';
   if (channel === 'Wholesale') return 'area:wholesale';
   if (channel === 'Shipment Sales') return 'area:shipping';
   if (channel === 'Manual') return 'area:general';

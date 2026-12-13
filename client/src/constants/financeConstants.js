@@ -51,7 +51,7 @@ export function resolveExpenseCategory(category) {
   return LEGACY_EXPENSE_CATEGORY_ALIASES[cat] || cat;
 }
 
-export const REVENUE_SOURCES = ['POS', 'Marketplace', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
+export const REVENUE_SOURCES = ['POS', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
 
 export const DONUT_COLORS = ['#1A3C5E', '#E85D26', '#F5A623', '#2ECC71', '#9B59B6', '#3498DB'];
 

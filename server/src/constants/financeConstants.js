@@ -47,12 +47,11 @@ export const LEGACY_EXPENSE_CATEGORY_ALIASES = {
   'POS Refunds': 'Others (repairs, fees, misc.)'
 };
 
-export const REVENUE_SOURCES = ['POS', 'Marketplace', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
+export const REVENUE_SOURCES = ['POS', 'Wholesale', 'Shipment Sales', 'Manual', 'Other'];
 
 /** Places that are not a store or warehouse, but still a source of revenue or expense. */
 export const FINANCE_AREAS = [
   { key: 'area:general', label: 'General business' },
-  { key: 'area:marketplace', label: 'Marketplace' },
   { key: 'area:wholesale', label: 'Wholesale' },
   { key: 'area:shipping', label: 'Shipping & customs' },
   { key: 'area:purchases', label: 'Purchases' },
