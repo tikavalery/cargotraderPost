@@ -13,7 +13,7 @@ import {
   sendStaffInviteEmail
 } from '../services/emailService.js';
 import { validateClerkStoreAssignment, storeDisplayName } from '../utils/clerkScope.js';
-import { actorStoreId, actorWarehouseIds, assertCanAssignStaffRole } from '../utils/staffAccess.js';
+import { actorStoreId, assertCanAssignStaffRole } from '../utils/staffAccess.js';
 import {
   validateWarehouseWorkerAssignment,
   limitWarehousesToActor,
@@ -123,13 +123,6 @@ export const listInvitations = asyncHandler(async (req, res) => {
     const storeId = actorStoreId(req);
     const allowed = new Set(rolesAssignableBy(req.businessRole));
     data = data.filter((inv) => allowed.has(inv.role) && String(inv.assignedStoreId) === String(storeId));
-  }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    const mine = new Set(actorWarehouseIds(req).map(String));
-    const allowed = new Set(rolesAssignableBy(ROLES.WAREHOUSE_SUPERVISOR));
-    data = data.filter(
-      (inv) => allowed.has(inv.role) && (inv.assignedWarehouseIds || []).some((id) => mine.has(String(id)))
-    );
   }
   res.json({
     ok: true,
@@ -269,12 +262,6 @@ export const updateInvitation = asyncHandler(async (req, res) => {
       targetStoreId: invitation.assignedStoreId
     });
   }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    assertCanAssignStaffRole(req.businessRole, invitation.role, {
-      actorWarehouseIds: actorWarehouseIds(req),
-      targetWarehouseIds: invitation.assignedWarehouses
-    });
-  }
   invitation.role = role;
   let storeForRole = isStoreScopedRole(role) ? (assignedStoreId ?? invitation.assignedStoreId) : '';
   if (isStoreStaffLead(req.businessRole)) storeForRole = actorStoreId(req);
@@ -319,12 +306,6 @@ export const revokeInvitation = asyncHandler(async (req, res) => {
       targetStoreId: invitation.assignedStoreId
     });
   }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    assertCanAssignStaffRole(req.businessRole, invitation.role, {
-      actorWarehouseIds: actorWarehouseIds(req),
-      targetWarehouseIds: invitation.assignedWarehouses
-    });
-  }
   invitation.status = 'revoked';
   await invitation.save();
   res.json({ ok: true, data: formatInvite(invitation) });
@@ -344,13 +325,6 @@ export const resendInvitation = asyncHandler(async (req, res) => {
       targetStoreId: invitation.assignedStoreId
     });
   }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    assertCanAssignStaffRole(req.businessRole, invitation.role, {
-      actorWarehouseIds: actorWarehouseIds(req),
-      targetWarehouseIds: invitation.assignedWarehouses
-    });
-  }
-
   const rawToken = generateInviteToken();
   invitation.tokenHash = hashInviteToken(rawToken);
   invitation.expiresAt = new Date(Date.now() + INVITE_TTL_MS);

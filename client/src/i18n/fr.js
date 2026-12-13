@@ -851,12 +851,6 @@ const fr = {
   'Stock Clerk': 'Commis de stock',
   'Store Supervisor': 'Superviseur de magasin',
   'Store Manager': 'Gérant de magasin',
-  'Warehouse Worker': 'Magasinier',
-  'Warehouse Supervisor': 'Superviseur d’entrepôt',
-  'Warehouse Manager': 'Responsable d’entrepôt',
-  'Inventory Controller': 'Contrôleur de stock',
-  'Shipping Clerk': 'Commis d’expédition',
-  'Shipping Coordinator': 'Coordinateur d’expédition',
   Accountant: 'Comptable',
 
   // Legal

@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { subscribeDocumentsChanged } from '../utils/documentEvents';
 import { shippingApi } from '../services/shippingApi';
+import { useAuth } from '../context/AuthContext';
 
 export function useShipments(options = {}) {
+  const { user, loading: authLoading } = useAuth();
+  const businessId = user?.defaultBusinessId || '';
   const {
     enabled = true,
     mode = 'active',
@@ -20,14 +23,17 @@ export function useShipments(options = {}) {
   const [pagination, setPagination] = useState({ page: 1, limit, total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const requestRef = useRef(0);
 
   const refetch = useCallback(async ({ soft = false } = {}) => {
+    if (authLoading) return;
     if (!enabled) {
       setShipments([]);
       setLoading(false);
       setError(null);
       return;
     }
+    const requestId = ++requestRef.current;
     if (!soft) setLoading(true);
     setError(null);
     try {
@@ -43,6 +49,7 @@ export function useShipments(options = {}) {
       };
       if (mode) params.mode = mode;
       const res = await shippingApi.list(params);
+      if (requestId !== requestRef.current) return;
       setShipments(res.data.shipments || []);
       setFacets({
         carriers: res.data.facets?.carriers || [],
@@ -50,12 +57,13 @@ export function useShipments(options = {}) {
       });
       setPagination(res.data.pagination || { page, limit, total: 0, pages: 1 });
     } catch (e) {
+      if (requestId !== requestRef.current) return;
       setError(e.response?.data?.message || 'Failed to load shipments');
       setShipments([]);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [enabled, mode, page, limit, search, status, carrier, dest, sort, year]);
+  }, [authLoading, businessId, enabled, mode, page, limit, search, status, carrier, dest, sort, year]);
 
   useEffect(() => {
     refetch();
@@ -82,20 +90,27 @@ export function useShipments(options = {}) {
 }
 
 export function useShipmentStats() {
+  const { user, loading: authLoading } = useAuth();
+  const businessId = user?.defaultBusinessId || '';
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const requestRef = useRef(0);
 
   const refetch = useCallback(async () => {
+    if (authLoading) return;
+    const requestId = ++requestRef.current;
     setLoading(true);
     try {
       const res = await shippingApi.stats();
+      if (requestId !== requestRef.current) return;
       setStats(res.data);
     } catch {
+      if (requestId !== requestRef.current) return;
       setStats(null);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }, []);
+  }, [authLoading, businessId]);
 
   useEffect(() => {
     refetch();
@@ -137,8 +152,13 @@ export function useShipmentDocuments(options = {}) {
   const [pagination, setPagination] = useState({ page: 1, pageSize: 25, total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const { user, loading: authLoading } = useAuth();
+  const businessId = user?.defaultBusinessId || '';
+  const requestRef = useRef(0);
 
   const load = useCallback(async () => {
+    if (authLoading) return;
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -155,6 +175,7 @@ export function useShipmentDocuments(options = {}) {
         params.limit = limit;
       }
       const res = await shippingApi.documents(params);
+      if (requestId !== requestRef.current) return;
       const list = res.data.documents || [];
       setDocuments(list);
       const p = res.data.pagination;
@@ -174,13 +195,14 @@ export function useShipmentDocuments(options = {}) {
         });
       }
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       setDocuments([]);
       setPagination({ page: 1, pageSize: limit, total: 0, pages: 1 });
       setError(err.response?.data?.message || 'Failed to load documents');
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [page, limit, search, statusChip, type, shipmentId, sort, paginated]);
+  }, [authLoading, businessId, page, limit, search, statusChip, type, shipmentId, sort, paginated]);
 
   useEffect(() => {
     load();

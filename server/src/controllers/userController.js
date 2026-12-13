@@ -4,7 +4,7 @@ import Store from '../models/Store.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { INVITABLE_ROLES, ROLES, HIDDEN_STAFF_ROLES, isStoreScopedRole, isStoreStaffLead, isWarehouseScopedRole, rolesAssignableBy } from '../constants/roles.js';
 import { normalizeCurrency, isValidCurrency } from '../constants/currencies.js';
-import { actorStoreId, actorWarehouseIds, assertCanAssignStaffRole, assertCanModifyStaffTarget } from '../utils/staffAccess.js';
+import { actorStoreId, assertCanAssignStaffRole, assertCanModifyStaffTarget } from '../utils/staffAccess.js';
 import { storeDisplayName, validateClerkStoreAssignment } from '../utils/clerkScope.js';
 import {
   warehouseDisplayName,
@@ -55,13 +55,6 @@ export const listUsers = asyncHandler(async (req, res) => {
     const allowed = new Set(rolesAssignableBy(req.businessRole));
     data = data.filter((u) => allowed.has(u.role) && String(u.assignedStoreId) === String(storeId));
   }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    const mine = new Set(actorWarehouseIds(req).map(String));
-    const allowed = new Set(rolesAssignableBy(ROLES.WAREHOUSE_SUPERVISOR));
-    data = data.filter(
-      (u) => allowed.has(u.role) && (u.assignedWarehouseIds || []).some((id) => mine.has(String(id)))
-    );
-  }
   res.json({ ok: true, data });
 });
 
@@ -100,14 +93,6 @@ export const updateUser = asyncHandler(async (req, res) => {
       targetStoreId: current?.assignedStoreId
     });
   }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
-    assertCanAssignStaffRole(req.businessRole, current?.role, {
-      actorWarehouseIds: actorWarehouseIds(req),
-      targetWarehouseIds: current?.assignedWarehouses
-    });
-  }
-
   const { role, isActive, name, assignedStoreId, assignedWarehouseIds } = req.body;
   const membership = user.businesses.find((b) => String(b.business) === String(req.businessId));
   const nextRole = role !== undefined ? role : membership?.role || user.role;
@@ -207,13 +192,6 @@ export const deleteUser = asyncHandler(async (req, res) => {
     assertCanAssignStaffRole(req.businessRole, current?.role, {
       actorStoreId: actorStoreId(req),
       targetStoreId: current?.assignedStoreId
-    });
-  }
-  if (req.businessRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    const current = user.businesses.find((b) => String(b.business) === String(req.businessId));
-    assertCanAssignStaffRole(req.businessRole, current?.role, {
-      actorWarehouseIds: actorWarehouseIds(req),
-      targetWarehouseIds: current?.assignedWarehouses
     });
   }
 

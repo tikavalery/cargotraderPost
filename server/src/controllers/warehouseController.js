@@ -31,7 +31,7 @@ import { findStore } from '../utils/storeHelpers.js';
 import { StoreLog } from '../models/Store.js';
 import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore } from '../utils/posHelpers.js';
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
-import { isStoreScopedRole, ROLES, warehouseTransferMode } from '../constants/roles.js';
+import { isStoreScopedRole, ROLES } from '../constants/roles.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
 import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
@@ -55,8 +55,6 @@ import {
   assertWarehouseAccess,
   canAccessAllWarehouses
 } from '../utils/warehouseScope.js';
-import { assertPickerShipment, isWarehouseManagerRole } from '../utils/pickerShipmentScope.js';
-import { recordQuantityAdjustment } from '../utils/inventoryActivityLog.js';
 
 function whFilter(businessId, id) {
   const clauses = [{ warehouseId: id }];
@@ -317,9 +315,6 @@ export const updateStock = asyncHandler(async (req, res) => {
   if (!existing) throw new ApiError(404, 'Item not found');
 
   const body = { ...req.body };
-  const requestedQty = body.qty;
-  // Qty must not change via edit — use transfers, sales, returns, or write-offs.
-  // Inventory controllers may correct the count and the change is written to the activity log.
   delete body.qty;
   delete body.business;
   const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
@@ -348,12 +343,6 @@ export const updateStock = asyncHandler(async (req, res) => {
 
   stampNameSnapshots(body, existing.toObject());
   Object.assign(existing, body);
-  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && requestedQty != null && requestedQty !== '') {
-    await recordQuantityAdjustment(existing, {
-      nextQty: requestedQty,
-      userName: req.userDoc?.name || req.userDoc?.email || 'System'
-    });
-  }
   await existing.save();
 
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
@@ -440,31 +429,6 @@ export const transferStock = asyncHandler(async (req, res) => {
   if (req.businessRole === ROLES.CASHIER || req.businessRole === ROLES.STORE_SUPERVISOR) {
     throw new ApiError(403, 'You do not have access to move store stock');
   }
-  const warehouseMove = warehouseTransferMode(req.businessRole);
-  if (warehouseMove === 'none') {
-    throw new ApiError(403, 'You do not have access to move warehouse stock');
-  }
-  if (warehouseMove === 'adjust') {
-    if (sourceType !== 'warehouse' || destinationType !== 'warehouse') {
-      throw new ApiError(403, 'You can only move stock between warehouses');
-    }
-  }
-  if (warehouseMove === 'load') {
-    const ontoShipment = sourceType === 'warehouse' && destinationType === 'shipment';
-    const backToWarehouse = sourceType === 'shipment' && destinationType === 'warehouse';
-    if (!ontoShipment && !backToWarehouse) {
-      throw new ApiError(403, 'You can only add items to a shipment or return them to a warehouse');
-    }
-  }
-  if (isWarehouseManagerRole(req.businessRole)) {
-    const warehouseToWarehouse = sourceType === 'warehouse' && destinationType === 'warehouse';
-    const ontoShipment = sourceType === 'warehouse' && destinationType === 'shipment';
-    const backToWarehouse = sourceType === 'shipment' && destinationType === 'warehouse';
-    if (!warehouseToWarehouse && !ontoShipment && !backToWarehouse) {
-      throw new ApiError(403, 'You can only move stock between your warehouses or between an assigned warehouse and its shipment');
-    }
-  }
-
   if (isStoreScopedRole(req.businessRole)) {
     if (sourceType === 'store') assertClerkStoreAccess(req, fromStoreId);
     if (destinationType === 'store') assertClerkStoreAccess(req, toDestinationId);
@@ -488,7 +452,6 @@ export const transferStock = asyncHandler(async (req, res) => {
     if (!fromShipmentId) throw new ApiError(400, 'Source shipment is required');
     fromShipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, fromShipmentId));
     if (!fromShipment) throw new ApiError(404, 'Source shipment not found');
-    await assertPickerShipment(req, fromShipment);
   } else {
     if (!fromWarehouseId) throw new ApiError(400, 'Source warehouse is required');
     fromWh = await findWarehouseScoped(req, fromWarehouseId);
@@ -517,7 +480,6 @@ export const transferStock = asyncHandler(async (req, res) => {
       mode: 'active'
     });
     if (!toShipment) throw new ApiError(404, 'Active shipment not found');
-    await assertPickerShipment(req, toShipment);
     if (fromShipment && String(fromShipment._id) === String(toShipment._id)) {
       throw new ApiError(400, 'Cannot transfer items to the same shipment');
     }

@@ -5,12 +5,6 @@ export const PERMISSIONS = {
     'Business Owner',
     'Manager',
     'Accountant',
-    'Warehouse Worker',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Shipping Clerk',
-    'Shipping Coordinator',
     'Store Clerk',
     'Cashier',
     'Stock Clerk',
@@ -20,107 +14,30 @@ export const PERMISSIONS = {
     'Admin',
     'Viewer'
   ],
-  manageInventory: ['Business Owner', 'Manager', 'Warehouse Worker', 'Warehouse Manager', 'Admin'],
-  adjustInventory: [
-    'Business Owner',
-    'Manager',
-    'Warehouse Worker',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Admin'
-  ],
-  receiveWarehouse: ['Business Owner', 'Manager', 'Warehouse Manager', 'Admin'],
-  pickWarehouse: ['Business Owner', 'Manager', 'Warehouse Manager', 'Admin'],
+  manageInventory: ['Business Owner', 'Manager', 'Admin'],
+  adjustInventory: ['Business Owner', 'Manager', 'Admin'],
+  receiveWarehouse: ['Business Owner', 'Manager', 'Admin'],
+  pickWarehouse: ['Business Owner', 'Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
-  viewCost: [
-    'Business Owner',
-    'Manager',
-    'Warehouse Worker',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Accountant',
-    'Admin',
-    'Viewer'
-  ],
-  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Warehouse Supervisor', 'Inventory Controller', 'Admin', 'Viewer'],
-  viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Inventory Controller', 'Admin', 'Viewer'],
+  viewCost: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
   managePurchases: ['Business Owner', 'Manager', 'Admin'],
-  viewWarehouses: [
-    'Business Owner',
-    'Manager',
-    'Accountant',
-    'Warehouse Worker',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Admin',
-    'Viewer'
-  ],
+  viewWarehouses: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
   manageWarehouses: ['Business Owner', 'Manager', 'Admin'],
-  viewWarehouseReports: ['Warehouse Supervisor', 'Warehouse Manager', 'Inventory Controller'],
-  viewShipments: [
-    'Business Owner',
-    'Manager',
-    'Accountant',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Admin',
-    'Viewer'
-  ],
-  viewShipmentOffice: [
-    'Business Owner',
-    'Manager',
-    'Accountant',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Admin',
-    'Viewer'
-  ],
-  viewShippingActivity: [
-    'Business Owner',
-    'Manager',
-    'Accountant',
-    'Warehouse Supervisor',
-    'Warehouse Manager',
-    'Inventory Controller',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Admin',
-    'Viewer'
-  ],
-  prepareShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Admin'],
-  operateShipments: ['Business Owner', 'Manager', 'Shipping Clerk', 'Shipping Coordinator', 'Admin'],
+  viewWarehouseReports: ['Business Owner', 'Manager', 'Admin'],
+  viewShipments: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewShipmentOffice: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewShippingActivity: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  prepareShipments: ['Business Owner', 'Manager', 'Admin'],
+  operateShipments: ['Business Owner', 'Manager', 'Admin'],
   manageShipments: ['Business Owner', 'Manager', 'Admin'],
-  manageShipmentDocuments: [
-    'Business Owner',
-    'Manager',
-    'Shipping Clerk',
-    'Warehouse Manager',
-    'Admin'
-  ],
-  uploadShipmentDocuments: [
-    'Business Owner',
-    'Manager',
-    'Shipping Clerk',
-    'Shipping Coordinator',
-    'Warehouse Manager',
-    'Admin'
-  ],
+  manageShipmentDocuments: ['Business Owner', 'Manager', 'Admin'],
+  uploadShipmentDocuments: ['Business Owner', 'Manager', 'Admin'],
   viewStores: [
     'Business Owner',
     'Manager',
     'Accountant',
-    'Inventory Controller',
     'Store Clerk',
     'Cashier',
     'Stock Clerk',
@@ -144,8 +61,8 @@ export const PERMISSIONS = {
   manageSales: ['Business Owner', 'Manager', 'Store Clerk', 'Cashier', 'Store Manager', 'Individual Seller', 'Admin'],
   viewFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
   manageFinance: ['Business Owner', 'Manager', 'Accountant', 'Admin'],
-  manageUsers: ['Business Owner', 'Manager', 'Store Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin'],
-  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Manager', 'Store Supervisor', 'Warehouse Supervisor', 'Admin']
+  manageUsers: ['Business Owner', 'Manager', 'Store Manager', 'Store Supervisor', 'Admin'],
+  viewSettings: ['Business Owner', 'Manager', 'Accountant', 'Store Manager', 'Store Supervisor', 'Admin']
 };
 
 export const STORE_CLERK_ROLE = 'Store Clerk';
@@ -185,7 +102,7 @@ export function canViewPricingPlans(userOrRole) {
 /** Where to send someone who opened Pricing & Plans without access. */
 export function roleHome(userOrRole) {
   const role = effectiveRole(userOrRole);
-  return storeRoleHome(role) || warehouseRoleHome(role) || shippingRoleHome(role) || '/dashboard';
+  return storeRoleHome(role) || '/dashboard';
 }
 export const STORE_MANAGER_ROLE = 'Store Manager';
 export const STORE_SCOPED_ROLES = [
@@ -195,18 +112,7 @@ export const STORE_SCOPED_ROLES = [
   STORE_SUPERVISOR_ROLE,
   STORE_MANAGER_ROLE
 ];
-export const WAREHOUSE_WORKER_ROLE = 'Warehouse Worker';
-export const WAREHOUSE_SUPERVISOR_ROLE = 'Warehouse Supervisor';
-export const WAREHOUSE_MANAGER_ROLE = 'Warehouse Manager';
-export const INVENTORY_CONTROLLER_ROLE = 'Inventory Controller';
-export const SHIPPING_CLERK_ROLE = 'Shipping Clerk';
-export const SHIPPING_COORDINATOR_ROLE = 'Shipping Coordinator';
-export const WAREHOUSE_SCOPED_ROLES = [
-  WAREHOUSE_WORKER_ROLE,
-  WAREHOUSE_SUPERVISOR_ROLE,
-  WAREHOUSE_MANAGER_ROLE,
-  INVENTORY_CONTROLLER_ROLE
-];
+export const WAREHOUSE_SCOPED_ROLES = [];
 export const MANAGER_ROLE = 'Manager';
 export const ACCOUNTANT_ROLE = 'Accountant';
 
@@ -241,7 +147,6 @@ const SETTINGS_ROLES = new Set([
   'accountant',
   'store manager',
   'store supervisor',
-  'warehouse supervisor',
   'admin'
 ]);
 
@@ -250,7 +155,6 @@ const STAFF_ADMIN_ROLES = new Set([
   'manager',
   'store manager',
   'store supervisor',
-  'warehouse supervisor',
   'admin'
 ]);
 
@@ -293,9 +197,6 @@ export function rolesAssignableBy(actorRole) {
   if (actorRole === STORE_MANAGER_ROLE) {
     return [STORE_SUPERVISOR_ROLE, CASHIER_ROLE, STOCK_CLERK_ROLE, STORE_CLERK_ROLE];
   }
-  if (actorRole === WAREHOUSE_SUPERVISOR_ROLE) {
-    return [INVENTORY_CONTROLLER_ROLE, WAREHOUSE_WORKER_ROLE];
-  }
   return null;
 }
 
@@ -303,35 +204,15 @@ export function isWarehouseScopedRole(role) {
   return WAREHOUSE_SCOPED_ROLES.includes(role);
 }
 
-export function isWarehouseWorker(role) {
-  return isWarehouseScopedRole(role);
+export function isWarehouseWorker() {
+  return false;
 }
 
-export function shippingRoleHome(role) {
-  if (role === SHIPPING_CLERK_ROLE || role === SHIPPING_COORDINATOR_ROLE) return '/shipping';
+export function shippingRoleHint() {
   return '';
 }
 
-export function shippingRoleHint(role) {
-  if (role === SHIPPING_CLERK_ROLE) {
-    return 'Shipping clerks create and edit shipments, add and remove items, manage documents and landed costs, and cancel shipments. They cannot delete a shipment.';
-  }
-  if (role === SHIPPING_COORDINATOR_ROLE) {
-    return 'Shipping coordinators update status, location, ETA, and carrier notes, upload documents, and cancel shipments. They cannot create, delete, or change items and costs.';
-  }
-  return '';
-}
-
-export function warehouseRoleHome(role) {
-  if (role === WAREHOUSE_SUPERVISOR_ROLE) return '/warehouses/quick-stats';
-  if (role === INVENTORY_CONTROLLER_ROLE || role === WAREHOUSE_WORKER_ROLE) return '/inventory/items';
-  if (role === WAREHOUSE_MANAGER_ROLE) return '/warehouses';
-  return '';
-}
-
-export function warehouseTransferDestinations(role) {
-  if (role === INVENTORY_CONTROLLER_ROLE) return ['warehouse'];
-  if (role === SHIPPING_CLERK_ROLE) return ['shipment'];
+export function warehouseTransferDestinations() {
   return ['warehouse', 'store', 'shipment'];
 }
 
@@ -373,23 +254,14 @@ export function storeRoleHint(role) {
   return '';
 }
 
-export function warehouseRoleHint(role) {
-  if (role === WAREHOUSE_SUPERVISOR_ROLE) {
-    return 'Supervisors oversee daily work and can manage inventory controllers and warehouse workers here.';
-  }
-  if (role === WAREHOUSE_MANAGER_ROLE) return 'Warehouse managers have full inventory, transfers, and reports for these warehouses.';
-  if (role === INVENTORY_CONTROLLER_ROLE) return 'Inventory controllers check stock accuracy and record adjustments in these warehouses.';
-  if (role === WAREHOUSE_WORKER_ROLE) return 'Workers only see inventory and stock for the selected warehouses.';
+export function warehouseRoleHint() {
   return '';
 }
 
 export function canModifyStaff(row, currentUser) {
   if (row?.role === 'Business Owner') return false;
   const actorRole = effectiveRole(currentUser);
-  const selfLocked =
-    actorRole === MANAGER_ROLE ||
-    isStoreStaffLead(actorRole) ||
-    actorRole === WAREHOUSE_SUPERVISOR_ROLE;
+  const selfLocked = actorRole === MANAGER_ROLE || isStoreStaffLead(actorRole);
   if (selfLocked && row?.id && currentUser?.id && String(row.id) === String(currentUser.id)) {
     return false;
   }

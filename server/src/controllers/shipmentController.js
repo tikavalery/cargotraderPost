@@ -2,12 +2,6 @@ import Shipment from '../models/Shipment.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { parsePagination, buildSearchFilter } from '../utils/tokens.js';
 import { createResourceController } from './resourceController.js';
-import {
-  assertPickerShipment,
-  pickerShipmentClause,
-  presentShipmentRow,
-  shipmentScopeWarehouses
-} from '../utils/pickerShipmentScope.js';
 
 const base = createResourceController(Shipment, {
   idField: 'shipmentId',
@@ -26,20 +20,9 @@ const base = createResourceController(Shipment, {
 
 export const list = asyncHandler(async (req, res) => {
   const { page, limit, skip } = parsePagination(req.query);
-  const warehouses = await shipmentScopeWarehouses(req);
   const filter = { business: req.businessId };
   if (req.query.mode) filter.mode = req.query.mode;
   if (req.query.status) filter.status = req.query.status;
-  if (Array.isArray(warehouses)) {
-    if (!warehouses.length) {
-      return res.json({ ok: true, data: [], pagination: { page, limit, total: 0, pages: 1 } });
-    }
-    const clause = await pickerShipmentClause(req.businessId, warehouses);
-    if (!clause) {
-      return res.json({ ok: true, data: [], pagination: { page, limit, total: 0, pages: 1 } });
-    }
-    filter.$and = [...(filter.$and || []), clause];
-  }
   const search = buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest']);
   if (search.$or) filter.$and = [...(filter.$and || []), { $or: search.$or }];
   const [docs, total] = await Promise.all([
@@ -48,7 +31,7 @@ export const list = asyncHandler(async (req, res) => {
   ]);
   res.json({
     ok: true,
-    data: docs.map((doc) => presentShipmentRow(req.businessRole, doc.toObject())),
+    data: docs.map((doc) => doc.toObject()),
     pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 }
   });
 });
@@ -56,8 +39,7 @@ export const list = asyncHandler(async (req, res) => {
 export const getOne = asyncHandler(async (req, res) => {
   const doc = await Shipment.findOne({ _id: req.params.id, business: req.businessId });
   if (!doc) throw new ApiError(404, 'Not found');
-  await assertPickerShipment(req, doc);
-  res.json({ ok: true, data: presentShipmentRow(req.businessRole, doc.toObject()) });
+  res.json({ ok: true, data: doc.toObject() });
 });
 export const create = base.create;
 export const update = base.update;

@@ -1,15 +1,10 @@
 import ApiError from './ApiError.js';
 import { ROLES, isStoreStaffLead, rolesAssignableBy } from '../constants/roles.js';
 import { getAssignedStoreId } from './clerkScope.js';
-import { getAssignedWarehouseIds } from './warehouseScope.js';
 
 /** Managers may manage other staff but not their own user record. */
 export function assertCanModifyStaffTarget(req, targetUserId) {
-  if (
-    req.businessRole !== ROLES.MANAGER &&
-    !isStoreStaffLead(req.businessRole) &&
-    req.businessRole !== ROLES.WAREHOUSE_SUPERVISOR
-  ) {
+  if (req.businessRole !== ROLES.MANAGER && !isStoreStaffLead(req.businessRole)) {
     return;
   }
   if (String(targetUserId) === String(req.userDoc._id)) {
@@ -21,7 +16,7 @@ export function assertCanModifyStaffTarget(req, targetUserId) {
 export function assertCanAssignStaffRole(
   actorRole,
   targetRole,
-  { actorStoreId, targetStoreId, actorWarehouseIds, targetWarehouseIds } = {}
+  { actorStoreId, targetStoreId } = {}
 ) {
   const allowed = rolesAssignableBy(actorRole);
   if (!allowed.includes(targetRole)) {
@@ -35,22 +30,8 @@ export function assertCanAssignStaffRole(
       throw new ApiError(403, 'You can only manage staff at your store');
     }
   }
-  if (actorRole === ROLES.WAREHOUSE_SUPERVISOR) {
-    if (!actorWarehouseIds?.length) {
-      throw new ApiError(403, 'No warehouses assigned — ask your business owner to assign a warehouse');
-    }
-    if (targetWarehouseIds?.length) {
-      const allowed = new Set(actorWarehouseIds.map(String));
-      const outside = targetWarehouseIds.some((id) => !allowed.has(String(id)));
-      if (outside) throw new ApiError(403, 'You can only manage staff at your warehouses');
-    }
-  }
 }
 
 export function actorStoreId(req) {
   return getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
-}
-
-export function actorWarehouseIds(req) {
-  return getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole) || [];
 }

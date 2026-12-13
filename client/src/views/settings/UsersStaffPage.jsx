@@ -25,12 +25,6 @@ function RoleBadge({ role }) {
     'Stock Clerk': '#2E86AB',
     'Store Supervisor': '#D35400',
     'Store Manager': '#1A5276',
-    'Warehouse Worker': '#1A3C5E',
-    'Warehouse Supervisor': '#C2410C',
-    'Warehouse Manager': '#1E3A5F',
-    'Inventory Controller': '#0F766E',
-    'Shipping Clerk': '#0369A1',
-    'Shipping Coordinator': '#1D4ED8',
     Accountant: '#8E44AD',
     Admin: '#E74C3C',
     Manager: '#3498DB'

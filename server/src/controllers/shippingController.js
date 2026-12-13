@@ -49,15 +49,6 @@ import {
 import { trackingConnection } from '../services/tracking/carrierFactory.js';
 import { uploadDocumentBuffer, parseDataUrl, fetchRemoteFileBuffer, formatBytes } from '../services/cloudinaryUpload.service.js';
 import { isCloudinaryConfigured } from '../config/cloudinary.js';
-import {
-  assertPickerShipment,
-  hidesShipmentCosts,
-  isWarehouseManagerRole,
-  isWarehouseSupervisorRole,
-  pickerShipmentClause,
-  presentShipmentRow,
-  shipmentScopeWarehouses
-} from '../utils/pickerShipmentScope.js';
 
 async function resolveDocumentFileUrl(businessId, fileUrl, fileName) {
   if (!fileUrl || typeof fileUrl !== 'string') return { fileUrl: '', fileName, fileSize: undefined };
@@ -138,22 +129,6 @@ export const listShipments = asyncHandler(async (req, res) => {
     filter.shipmentId = new RegExp(String(req.query.year));
   }
   Object.assign(filter, buildSearchFilter(req.query.search, ['shipmentId', 'trackingNumber', 'carrier', 'origin', 'dest', 'container']));
-  const pickerScope = await shipmentScopeWarehouses(req);
-  if (pickerScope && !pickerScope.length) {
-    return res.json({
-      ok: true,
-      shipments: [],
-      pagination: { page, limit, total: 0, pages: 1 },
-      facets: { carriers: [], destinations: [] }
-    });
-  }
-  if (pickerScope) {
-    const clause = await pickerShipmentClause(req.businessId, pickerScope);
-    if (clause) {
-      filter.$and = [...(filter.$and || []), clause];
-      scope.$and = [...(scope.$and || []), clause];
-    }
-  }
 
   const [docs, total, carriers, destinations] = await Promise.all([
     Shipment.find(filter).sort(shipmentListSort(req.query.sort)).skip(skip).limit(limit),
@@ -166,7 +141,7 @@ export const listShipments = asyncHandler(async (req, res) => {
 
   res.json({
     ok: true,
-    shipments: docs.map((doc) => presentShipmentRow(req.businessRole, formatShipmentRow(doc))),
+    shipments: docs.map((doc) => formatShipmentRow(doc)),
     pagination: { page, limit, total, pages: Math.ceil(total / limit) || 1 },
     facets: {
       carriers: sortedLabels(carriers),
@@ -177,23 +152,17 @@ export const listShipments = asyncHandler(async (req, res) => {
 
 export const getShipment = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
   await applyLiveItemCounts(req.businessId, [doc]);
   const row = formatShipmentRow(doc);
-  res.json({ ok: true, data: presentShipmentRow(req.businessRole, row) });
+  res.json({ ok: true, data: row });
 });
 
 export const listShipmentItems = asyncHandler(async (req, res) => {
   await repairCanonicalCategories(req.businessId);
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
-  const hideGoodsTotal = isWarehouseSupervisorRole(req.businessRole);
   let data = await getShipmentItems(req.businessId, doc);
 
-  // Full-shipment purchase cost (all lines), independent of table filters/pagination
-  const goodsCostXaf = hideGoodsTotal
-    ? 0
-    : data.reduce(
+  const goodsCostXaf = data.reduce(
     (sum, row) => sum + (Number(row.qty) || 0) * (Number(row.purchasePrice) || 0),
     0
   );
@@ -633,9 +602,6 @@ export const completeShipment = asyncHandler(async (req, res) => {
 });
 
 export const patchCosts = asyncHandler(async (req, res) => {
-  if (isWarehouseManagerRole(req.businessRole)) {
-    throw new ApiError(403, 'Landed cost is read-only for this role');
-  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
   const calc = computeLandedCost({
     goods: Number(req.body.goodsValue ?? req.body.goods ?? 0),
@@ -658,11 +624,7 @@ export const patchCosts = asyncHandler(async (req, res) => {
 
 /** Landed cost worksheet: per-item editable costs + extra fees (XAF). */
 export const getLandedCostSheet = asyncHandler(async (req, res) => {
-  if (hidesShipmentCosts(req.businessRole)) {
-    throw new ApiError(403, 'Landed cost is not available for this role');
-  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
   await applyLiveItemCounts(req.businessId, [doc]);
   const items = await getShipmentItems(req.businessId, doc);
   const saved = readLandedCostSheet(doc);
@@ -675,11 +637,7 @@ export const getLandedCostSheet = asyncHandler(async (req, res) => {
 });
 
 export const saveLandedCostSheet = asyncHandler(async (req, res) => {
-  if (isWarehouseManagerRole(req.businessRole)) {
-    throw new ApiError(403, 'Landed cost is read-only for this role');
-  }
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
   const items = await getShipmentItems(req.businessId, doc);
   const body = req.body || {};
 
@@ -775,31 +733,9 @@ export const saveLandedCostSheet = asyncHandler(async (req, res) => {
 
 export const getStats = asyncHandler(async (req, res) => {
   const businessId = req.businessId;
-  const pickerScope = await shipmentScopeWarehouses(req);
-  const scope = pickerScope ? await pickerShipmentClause(req.businessId, pickerScope) : null;
-  if (pickerScope && !scope) {
-    return res.json({
-      ok: true,
-      activeCount: 0,
-      completedCount: 0,
-      routeCount: 0,
-      inTransit: 0,
-      atCustoms: 0,
-      arrived: 0,
-      delayed: 0,
-      inTransitValueUsd: 0,
-      avgLandedCostUsd: 0,
-      onTimePct: 0,
-      completedValueUsd: 0,
-      avgDeliveryDays: 0,
-      itemsOffloaded: 0,
-      statusSummary: '0 in transit, 0 customs, 0 arrived, 0 delayed'
-    });
-  }
-  const warehouseScope = scope || {};
   const [activeRows, completedRows] = await Promise.all([
-    Shipment.find({ business: businessId, mode: 'active', ...warehouseScope }).lean(),
-    Shipment.find({ business: businessId, mode: 'completed', ...warehouseScope }).lean()
+    Shipment.find({ business: businessId, mode: 'active' }).lean(),
+    Shipment.find({ business: businessId, mode: 'completed' }).lean()
   ]);
 
   const activeAgg = [
@@ -809,17 +745,13 @@ export const getStats = asyncHandler(async (req, res) => {
       atCustoms: activeRows.filter((s) => s.status === 'At Customs').length,
       arrived: activeRows.filter((s) => s.status === 'Arrived').length,
       delayed: activeRows.filter((s) => s.status === 'Delayed').length,
-      valueUsd: hidesShipmentCosts(req.businessRole)
-        ? 0
-        : activeRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0)
+      valueUsd: activeRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0)
     }
   ];
   const completedAgg = [
     {
       count: completedRows.length,
-      valueUsd: hidesShipmentCosts(req.businessRole)
-        ? 0
-        : completedRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0),
+      valueUsd: completedRows.reduce((s, r) => s + (r.landedCostUsd || 0), 0),
       itemsOffloaded: completedRows.reduce((s, r) => s + (r.items || 0), 0)
     }
   ];
@@ -833,47 +765,9 @@ export const getStats = asyncHandler(async (req, res) => {
   res.json({ ok: true, ...buildStatsFromCounts(active, completed) });
 });
 
-async function allowedShipmentIds(req) {
-  const warehouses = await shipmentScopeWarehouses(req);
-  if (warehouses === null) return null;
-  if (!warehouses.length) return [];
-  const clause = await pickerShipmentClause(req.businessId, warehouses);
-  if (!clause) return [];
-  const docs = await Shipment.find({ business: req.businessId, ...clause }).select('shipmentId').lean();
-  return [...new Set(docs.map((doc) => String(doc.shipmentId || '')).filter(Boolean))];
-}
-
-async function assertDocumentInScope(req, doc) {
-  const ids = await allowedShipmentIds(req);
-  if (ids === null) return;
-  if (!ids.includes(String(doc?.shipmentId || ''))) {
-    throw new ApiError(403, 'This document is outside your assigned warehouses');
-  }
-}
-
 export const listDocuments = asyncHandler(async (req, res) => {
   const filter = { business: req.businessId };
-  const allowedIds = await allowedShipmentIds(req);
-  if (allowedIds && !allowedIds.length) {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || req.query.pageSize, 10) || 25));
-    return res.json({
-      ok: true,
-      documents: [],
-      total: 0,
-      pagination: { page, pageSize: limit, total: 0, pages: 1 }
-    });
-  }
-  if (allowedIds) {
-    const requested = String(req.query.shipmentId || '').trim();
-    if (requested && !allowedIds.includes(requested)) {
-      filter.shipmentId = { $in: [] };
-    } else if (requested) {
-      filter.shipmentId = requested;
-    } else {
-      filter.shipmentId = { $in: allowedIds };
-    }
-  } else if (req.query.shipmentId) {
+  if (req.query.shipmentId) {
     filter.shipmentId = req.query.shipmentId;
   }
   if (req.query.type && req.query.type !== 'all') filter.type = req.query.type;
@@ -953,7 +847,6 @@ export const createDocument = asyncHandler(async (req, res) => {
 
   const shipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, shipmentId));
   if (!shipment) throw new ApiError(404, 'Shipment not found');
-  await assertPickerShipment(req, shipment);
 
   const incomingUrl = req.body.fileUrl || '';
   if (!incomingUrl) {
@@ -1020,7 +913,6 @@ export const downloadDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
-  await assertDocumentInScope(req, doc);
   if (!doc.fileUrl) throw new ApiError(404, 'This document has no file attached');
 
   const inline = String(req.query.inline || '') === '1';
@@ -1057,7 +949,6 @@ export const getDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
-  await assertDocumentInScope(req, doc);
   res.json({ ok: true, data: formatDocumentRow(doc) });
 });
 
@@ -1067,12 +958,10 @@ export const updateDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
-  await assertDocumentInScope(req, doc);
   const nextShipmentId = String(req.body.shipmentId || '').trim();
   if (nextShipmentId && nextShipmentId !== String(doc.shipmentId || '')) {
     const nextShipment = await Shipment.findOne(shipmentByIdFilter(req.businessId, nextShipmentId));
     if (!nextShipment) throw new ApiError(404, 'Shipment not found');
-    await assertPickerShipment(req, nextShipment);
   }
   const before = { name: doc.name, type: doc.type, status: doc.status, shipmentId: doc.shipmentId };
 
@@ -1114,7 +1003,6 @@ export const deleteDocument = asyncHandler(async (req, res) => {
     $or: [{ docId: req.params.docId }, { _id: req.params.docId }]
   });
   if (!doc) throw new ApiError(404, 'Document not found');
-  await assertDocumentInScope(req, doc);
   await doc.deleteOne();
   await logShippingActivity({
     businessId: req.businessId,
@@ -1132,8 +1020,7 @@ export const deleteDocument = asyncHandler(async (req, res) => {
 
 export const listShippingActivity = asyncHandler(async (req, res) => {
   await backfillShippingActivity(req.businessId);
-  const shipmentIds = await allowedShipmentIds(req);
-  const result = await queryShippingActivity(req.businessId, req.query, { shipmentIds });
+  const result = await queryShippingActivity(req.businessId, req.query);
   res.json({ ok: true, ...result });
 });
 
@@ -1156,10 +1043,9 @@ export const trackingStatus = asyncHandler(async (req, res) => {
 /** Live carrier tracking timeline + history. */
 export const getTracking = asyncHandler(async (req, res) => {
   const doc = await findShipment(req.businessId, req.params.shipmentId);
-  await assertPickerShipment(req, doc);
   const data = await getShipmentTracking(req.businessId, doc.shipmentId);
   await applyLiveItemCounts(req.businessId, [doc]);
-  res.json({ ok: true, ...data, shipment: presentShipmentRow(req.businessRole, formatShipmentRow(doc)) });
+  res.json({ ok: true, ...data, shipment: formatShipmentRow(doc) });
 });
 
 /** Force a carrier poll (mock advances one stage for MVP demos). */

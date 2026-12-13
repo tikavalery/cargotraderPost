@@ -1,11 +1,8 @@
 import { isValidId } from './ids.js';
 import { Warehouse } from '../models/Warehouse.js';
-import Shipment from '../models/Shipment.js';
-import Store from '../models/Store.js';
 import ApiError from '../utils/ApiError.js';
 import { ROLES, isWarehouseScopedRole } from '../constants/roles.js';
 import { warehouseMatchFilter, docMatchesWarehouse } from './warehouseHelpers.js';
-import { locationLabelForStore } from './posHelpers.js';
 
 export function isWarehouseWorkerRole(role) {
   return isWarehouseScopedRole(role);
@@ -103,17 +100,8 @@ export async function validateWarehouseWorkerAssignment(businessId, role, assign
   return resolveWarehouseObjectIds(businessId, ids);
 }
 
-/** Warehouse Supervisors can only assign warehouses they themselves work in. */
-export async function limitWarehousesToActor(req, warehouseObjectIds) {
-  if (req.businessRole !== ROLES.WAREHOUSE_SUPERVISOR) return warehouseObjectIds;
-  const actorRaw = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole) || [];
-  const actorIds = await resolveWarehouseObjectIds(req.businessId, actorRaw, { throwOnMissing: false });
-  const allowed = new Set(actorIds.map(String));
-  const limited = (warehouseObjectIds || []).map(String).filter((id) => allowed.has(id));
-  if (!limited.length) {
-    throw new ApiError(403, 'You can only assign staff to your warehouses');
-  }
-  return limited;
+export async function limitWarehousesToActor(_req, warehouseObjectIds) {
+  return warehouseObjectIds;
 }
 
 /** Throws if a warehouse worker accesses a warehouse outside their assignment. */
@@ -148,71 +136,8 @@ export function warehouseLooseStockClause() {
   };
 }
 
-function isStoreShelfItem(item) {
-  if (!item) return false;
-  if (String(item.storeId || '').trim()) return true;
-  return String(item.status || '') === 'In Store';
-}
-
-/** Shipments a coordinator can still load or track. Completed and cancelled stock is not included. */
-const SHIPPING_ITEM_SHIPMENT_STATUSES = [
-  'Draft',
-  'Pending',
-  'In Transit',
-  'Active',
-  'Delayed',
-  'Arrived',
-  'At Customs'
-];
-
-async function storeShelfLabels(businessId) {
-  const stores = await Store.find({ business: businessId, active: { $ne: false } })
-    .select('name city storeId')
-    .lean();
-  return [...new Set(
-    stores.flatMap((store) => [String(store.name || '').trim(), locationLabelForStore(store)]).filter(Boolean)
-  )];
-}
-
-/** Warehouse stock, plus items sitting on an open shipment. Store shelves are excluded. */
-export async function shippingCoordinatorItemClause(businessId) {
-  const [labels, shipments] = await Promise.all([
-    storeShelfLabels(businessId),
-    Shipment.find({
-      business: businessId,
-      status: { $in: SHIPPING_ITEM_SHIPMENT_STATUSES }
-    }).select('_id').lean()
-  ]);
-  const notOnShelf = {
-    $and: [
-      ...warehouseLooseStockClause().$and,
-      ...(labels.length ? [{ location: { $nin: labels } }] : [])
-    ]
-  };
-  const shipmentIds = shipments.map((row) => row._id).filter(Boolean);
-  return shipmentIds.length
-    ? { $or: [notOnShelf, { shipment: { $in: shipmentIds } }] }
-    : notOnShelf;
-}
-
-export async function shippingCoordinatorCanSeeItem(businessId, item) {
-  if (!item) return false;
-  const labels = await storeShelfLabels(businessId);
-  const location = String(item.location || '').trim();
-  const onShelf = isStoreShelfItem(item) || (location && labels.includes(location));
-  if (!onShelf) return true;
-  if (!item.shipment) return false;
-  const live = await Shipment.findOne({
-    _id: item.shipment,
-    business: businessId,
-    status: { $in: SHIPPING_ITEM_SHIPMENT_STATUSES }
-  }).select('_id').lean();
-  return Boolean(live);
-}
-
 /** Throws if a warehouse worker accesses inventory outside their assignment. */
 export async function assertWorkerItemAccess(req, item) {
-  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && isStoreShelfItem(item)) return;
   const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
   if (whIds === null) return;
   if (!whIds.length) {

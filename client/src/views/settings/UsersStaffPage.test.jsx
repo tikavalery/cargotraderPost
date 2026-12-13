@@ -118,7 +118,7 @@ const invites = [
   {
     id: 'inv-1',
     email: 'new@cargotrader.app',
-    role: 'Warehouse Worker',
+    role: 'Accountant',
     status: 'pending',
     expiresAt: '2099-12-31T00:00:00.000Z',
     assignedWarehousesLabel: 'Yaoundé Hub'
@@ -164,7 +164,7 @@ describe('UsersStaffPage (unit)', () => {
     listUsers.mockResolvedValue({ data: { data: team } });
     listInvitations.mockResolvedValue({ data: { data: invites } });
     listRoles.mockResolvedValue({
-      data: { data: ['Manager', 'Store Clerk', 'Warehouse Worker', 'Viewer', 'Individual Seller'] }
+      data: { data: ['Manager', 'Store Clerk', 'Accountant', 'Viewer', 'Individual Seller'] }
     });
     deleteUser.mockResolvedValue({ data: { ok: true } });
     revokeInvitation.mockResolvedValue({ data: { ok: true } });
@@ -191,10 +191,9 @@ describe('UsersStaffPage (unit)', () => {
     expect(screen.queryByText('viewer-invite@cargotrader.app')).not.toBeInTheDocument();
   });
 
-  it('shows assignment labels for store clerks and warehouse workers', async () => {
+  it('shows assignment labels for store clerks', async () => {
     renderPage();
     expect(await screen.findByText('Douala Shop')).toBeInTheDocument();
-    expect(screen.getByText('Yaoundé Hub')).toBeInTheDocument();
   });
 
   it('opens invite modal when Invite User is clicked', async () => {

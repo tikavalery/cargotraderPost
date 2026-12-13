@@ -36,7 +36,7 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName, isWarehouseWorker, assignedWarehousesLabel, role } = usePermissions();
+  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName } = usePermissions();
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
   const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
 
@@ -50,13 +50,6 @@ export default function ItemsTable({
     return parts.map((w) => `${((w / total) * 100).toFixed(3)}%`);
   }, [inventoryReadOnly, canViewCost]);
 
-  const warehouseSubtitle = (() => {
-    if (assignedWarehousesLabel) {
-      return t('Stock at {name}', { name: assignedWarehousesLabel });
-    }
-    return t('Warehouse stock — assigned locations only');
-  })();
-
   return (
   <>
     <div className="inv-page-sticky">
@@ -64,11 +57,7 @@ export default function ItemsTable({
         <div>
           <h1>{t('Individual Items')}</h1>
           <p className="page-sub">
-            {isWarehouseWorker
-              ? warehouseSubtitle
-              : role === 'Shipping Coordinator'
-              ? t('Warehouse and shipment stock. Store shelves stay hidden.')
-              : inventoryReadOnly
+            {inventoryReadOnly
               ? assignedStoreName
                 ? t('Stock at {name} — search, scan, and view selling prices', { name: assignedStoreName })
                 : t('Store stock — search, scan, and view selling prices')

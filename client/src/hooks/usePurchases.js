@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { purchasesApi } from '../api';
 import { normalizePurchase } from '../utils/normalizePurchase';
 import { purchaseListQuery } from '../constants/purchaseFilters';
 import { emitInventoryChanged } from '../utils/inventoryEvents';
 
 export function usePurchases(options = {}) {
+  const { user, loading: authLoading } = useAuth();
+  const businessId = user?.defaultBusinessId || '';
   const {
     supplierId,
     page = 1,
@@ -23,8 +26,11 @@ export function usePurchases(options = {}) {
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const requestRef = useRef(0);
 
   const refetch = useCallback(async () => {
+    if (authLoading) return;
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -42,20 +48,22 @@ export function usePurchases(options = {}) {
         customTo
       });
       const res = await purchasesApi.list(params);
+      if (requestId !== requestRef.current) return;
       const list = (res.data.purchases || res.data.data || []).map(normalizePurchase);
       const pagination = res.data.pagination || {};
       setPurchases(list);
       setTotal(pagination.total ?? res.data.total ?? list.length);
       setPages(pagination.pages || Math.max(1, Math.ceil((pagination.total ?? list.length) / limit)));
     } catch (e) {
+      if (requestId !== requestRef.current) return;
       setError(e.response?.data?.message || 'Failed to load purchases');
       setPurchases([]);
       setTotal(0);
       setPages(1);
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [supplierId, page, limit, search, category, location, status, sort, datePreset, customFrom, customTo]);
+  }, [authLoading, businessId, supplierId, page, limit, search, category, location, status, sort, datePreset, customFrom, customTo]);
 
   useEffect(() => {
     refetch();

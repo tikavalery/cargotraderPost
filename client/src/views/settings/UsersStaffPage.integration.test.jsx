@@ -140,7 +140,7 @@ describe('Settings Users & Staff page (integration)', () => {
     });
     listInvitations.mockResolvedValue({ data: { data: [] } });
     listRoles.mockResolvedValue({
-      data: { data: ['Manager', 'Store Clerk', 'Warehouse Worker', 'Accountant'] }
+      data: { data: ['Manager', 'Store Clerk', 'Accountant'] }
     });
     deleteUser.mockResolvedValue({ data: { ok: true } });
   });

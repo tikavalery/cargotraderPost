@@ -20,11 +20,8 @@ import {
 import {
   isInventoryStockLog,
   logItemActivity,
-  recordQuantityAdjustment,
   INVENTORY_STOCK_SOURCES,
   EXTRA_ACTIVITY_SOURCES,
-  SHIPPING_ACTIVITY_SOURCES,
-  isShippingInventoryMovement,
   decorateActivityRow,
   filterActivityRows,
   sortActivityRows,
@@ -32,7 +29,7 @@ import {
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
 import { matchesStoreLocation } from '../utils/posHelpers.js';
-import { isStoreScopedRole, ROLES } from '../constants/roles.js';
+import { isStoreScopedRole } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
   buildWarehouseItemScopeFilter,
@@ -41,9 +38,7 @@ import {
   isWarehouseWorkerRole,
   loadAssignedWarehouses,
   warehouseDisplayName,
-  assertWorkerItemAccess,
-  shippingCoordinatorItemClause,
-  shippingCoordinatorCanSeeItem
+  assertWorkerItemAccess
 } from '../utils/warehouseScope.js';
 import { locationLabelForStore } from '../utils/posHelpers.js';
 import { ensureCloudPhotos } from '../utils/ensureCloudPhotos.js';
@@ -173,10 +168,6 @@ export const listLoose = asyncHandler(async (req, res) => {
   if (whIds?.length) {
     const whScope = await buildWarehouseItemScopeFilter(req.businessId, scopeIds);
     filter.$and = [...(filter.$and || []), whScope];
-  }
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const shipScope = await shippingCoordinatorItemClause(req.businessId);
-    filter.$and = [...(filter.$and || []), shipScope];
   }
 
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -372,16 +363,6 @@ export const listActivityLog = asyncHandler(async (req, res) => {
   );
   const wantAll = req.query.all === '1' || req.query.all === 'true';
   const extraSources = EXTRA_ACTIVITY_SOURCES[action];
-  const shippingCoordinator = req.businessRole === ROLES.SHIPPING_COORDINATOR;
-  const coordinatorSources = shippingCoordinator
-    ? extraSources?.some((source) => source.toLowerCase() === 'shipping')
-      ? ['Shipping', 'Shipment']
-      : extraSources
-        ? extraSources.filter((source) =>
-            SHIPPING_ACTIVITY_SOURCES.some((allowed) => allowed.toLowerCase() === source.toLowerCase())
-          )
-        : SHIPPING_ACTIVITY_SOURCES
-    : null;
 
   const typeFilter =
     type === 'inbound' || type === 'outbound' ? { type } : {};
@@ -389,12 +370,12 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     ? WAREHOUSE_WORKER_SOURCES.filter((source) => !isStoreCommerceSource(source))
     : null;
   const sourceFilter = {
-    source: { $in: coordinatorSources || extraSources || workerSourceList || INVENTORY_STOCK_SOURCES }
+    source: { $in: extraSources || workerSourceList || INVENTORY_STOCK_SOURCES }
   };
-  const includePurchases = !shippingCoordinator && !extraSources && (type === 'all' || type === 'inbound');
+  const includePurchases = !extraSources && (type === 'all' || type === 'inbound');
   const workerNames = (workerWarehouses || []).map((wh) => String(wh.name || '').trim()).filter(Boolean);
   const skipWarehouseLogs = !workerScoped && !clerkStore && locationKind === 'store';
-  const skipStoreLogs = shippingCoordinator || workerScoped || (!clerkStore && locationKind === 'warehouse');
+  const skipStoreLogs = workerScoped || (!clerkStore && locationKind === 'warehouse');
   const warehouseLogQuery = { business: req.businessId, ...typeFilter, ...sourceFilter };
   if (workerScoped) {
     warehouseLogQuery.$or = [{ warehouse: { $in: workerWarehouses.map((wh) => wh._id) } }];
@@ -611,11 +592,10 @@ export const listActivityLog = asyncHandler(async (req, res) => {
     })
   ]
     .filter((l) => {
-      if (shippingCoordinator && !isShippingInventoryMovement(l)) return false;
       if (!extraSources && workerWarehouses && !WAREHOUSE_WORKER_SOURCES.some(
         (source) => source.toLowerCase() === String(l.source || '').trim().toLowerCase()
       )) return false;
-      if (!shippingCoordinator && !extraSources && !workerWarehouses && !isInventoryStockLog(l)) return false;
+      if (!extraSources && !workerWarehouses && !isInventoryStockLog(l)) return false;
       // Prefer real WarehouseLog/StoreLog rows when both exist for the same purchase text
       if (l._purchaseSynthetic && purchaseLoggedKeys.has(l._descKey)) return false;
       // Synthetic purchase rows only cover receives (inbound)
@@ -670,15 +650,6 @@ export const listActivityLog = asyncHandler(async (req, res) => {
 /** Catalog + every group name used on items or purchases */
 export const listItemGroups = asyncHandler(async (req, res) => {
   const named = { business: req.businessId, group: { $nin: [null, ''] } };
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const shipScope = await shippingCoordinatorItemClause(req.businessId);
-    const itemGroups = await Item.distinct('group', { ...named, $and: [shipScope] });
-    const merged = new Set(itemGroups.map((g) => String(g || '').trim()).filter(Boolean));
-    return res.json({
-      ok: true,
-      data: [...merged].sort((a, b) => a.localeCompare(b))
-    });
-  }
   const [business, itemGroups, purchaseGroups] = await Promise.all([
     Business.findById(req.businessId).select('inventoryGroups').lean(),
     Item.distinct('group', named),
@@ -836,10 +807,6 @@ export const getLooseOne = asyncHandler(async (req, res) => {
   if (whIds !== null && !whIds.length) {
     throw new ApiError(404, 'Item not found');
   }
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const visible = await shippingCoordinatorCanSeeItem(req.businessId, doc);
-    if (!visible) throw new ApiError(404, 'Item not found');
-  }
   if (assignedStoreId) {
     const scoped = await filterItemsForClerk([doc], req.businessId, assignedStoreId, req.businessRole);
     if (!scoped.length) throw new ApiError(404, 'Item not found');
@@ -904,9 +871,6 @@ export const updateLoose = asyncHandler(async (req, res) => {
 
   const body = { ...req.body };
   delete body.business;
-  const requestedQty = body.qty;
-  // Qty must not change via edit — use purchases, transfers, sales, returns, or write-offs.
-  // Inventory controllers may correct the count and the change is written to the activity log.
   delete body.qty;
   const postedPurchasePrice = body.purchasePrice != null && body.purchasePrice !== ''
     ? Math.round(Number(body.purchasePrice) || 0)
@@ -960,13 +924,6 @@ export const updateLoose = asyncHandler(async (req, res) => {
     } else {
       existing[key] = body[key];
     }
-  }
-
-  if (req.businessRole === ROLES.INVENTORY_CONTROLLER && requestedQty != null && requestedQty !== '') {
-    await recordQuantityAdjustment(existing, {
-      nextQty: requestedQty,
-      userName: req.userDoc?.name || req.userDoc?.email || 'System'
-    });
   }
 
   await existing.save();
@@ -1125,14 +1082,7 @@ export const scanItem = asyncHandler(async (req, res) => {
   };
   if (objectId) itemQuery.$or.push({ _id: objectId });
 
-  let candidates = await Item.find(itemQuery).limit(20).lean();
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const visible = [];
-    for (const row of candidates) {
-      if (await shippingCoordinatorCanSeeItem(req.businessId, row)) visible.push(row);
-    }
-    candidates = visible;
-  }
+  const candidates = await Item.find(itemQuery).limit(20).lean();
   let item = candidates[0] || null;
   if (candidates.length > 1) {
     const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
@@ -1155,10 +1105,6 @@ export const scanItem = asyncHandler(async (req, res) => {
     }
     if (whIds !== null && !whIds.length) {
       throw new ApiError(404, 'No product found for this QR code');
-    }
-    if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-      const visible = await shippingCoordinatorCanSeeItem(req.businessId, item);
-      if (!visible) throw new ApiError(404, 'No product found for this QR code');
     }
     if (assignedStoreId) {
       const scoped = await filterItemsForClerk([item], req.businessId, assignedStoreId, req.businessRole);
@@ -1227,22 +1173,6 @@ export const inventoryStats = asyncHandler(async (req, res) => {
     });
   }
 
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const shipScope = await shippingCoordinatorItemClause(req.businessId);
-    const looseCount = await Item.countDocuments({
-      ...filter,
-      $and: [...(filter.$and || []), shipScope]
-    });
-    return res.json({
-      ok: true,
-      itemCount: looseCount,
-      totalRecords: looseCount,
-      looseSkus: looseCount,
-      lowStock: 0,
-      totalValue: 0
-    });
-  }
-
   const [looseCount, looseItems] = await Promise.all([
     Item.countDocuments(filter),
     Item.find(filter).select('targetPrice priceXaf qty').lean()
@@ -1266,35 +1196,6 @@ export const inventoryStats = asyncHandler(async (req, res) => {
 export const listLocations = asyncHandler(async (req, res) => {
   const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
   const whIds = getAssignedWarehouseIds(req.userDoc, req.businessId, req.businessRole);
-
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const shipScope = await shippingCoordinatorItemClause(req.businessId);
-    const [warehouses, locs] = await Promise.all([
-      Warehouse.find({ business: req.businessId }).select('name _id'),
-      Item.distinct('location', {
-        business: req.businessId,
-        status: { $ne: 'Returned' },
-        qty: { $gt: 0 },
-        $and: [shipScope]
-      })
-    ]);
-    const warehouseItems = warehouses
-      .map((w) => ({ id: String(w._id), name: w.name, type: 'warehouse' }))
-      .filter((w) => w.name);
-    const warehouseNames = new Set(warehouseItems.map((w) => w.name));
-    const shipmentItems = [...new Set(locs.filter((name) => name && !warehouseNames.has(name)))]
-      .sort()
-      .map((name) => ({ name, type: 'shipment' }));
-    if (req.query.grouped === 'true') {
-      const groups = [{ label: 'Warehouses', items: warehouseItems }];
-      if (shipmentItems.length) groups.push({ label: 'Shipments', items: shipmentItems });
-      return res.json({ ok: true, groups });
-    }
-    return res.json({
-      ok: true,
-      data: [...warehouseNames, ...shipmentItems.map((row) => row.name)].sort()
-    });
-  }
 
   if (assignedStoreId) {
     const names = await clerkLocationNames(req.businessId, assignedStoreId);
@@ -1483,11 +1384,6 @@ export const inventorySummary = asyncHandler(async (req, res) => {
       lowStock: 0,
       itemCount: items.length
     });
-  }
-
-  if (req.businessRole === ROLES.SHIPPING_COORDINATOR) {
-    const shipScope = await shippingCoordinatorItemClause(req.businessId);
-    filter.$and = [...(filter.$and || []), shipScope];
   }
 
   const items = await Item.find(filter);
