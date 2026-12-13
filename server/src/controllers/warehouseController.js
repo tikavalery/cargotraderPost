@@ -444,11 +444,6 @@ export const transferStock = asyncHandler(async (req, res) => {
   if (warehouseMove === 'none') {
     throw new ApiError(403, 'You do not have access to move warehouse stock');
   }
-  if (warehouseMove === 'receive') {
-    if (destinationType !== 'warehouse' || sourceType === 'store') {
-      throw new ApiError(403, 'You can only receive goods into your warehouse');
-    }
-  }
   if (warehouseMove === 'adjust') {
     if (sourceType !== 'warehouse' || destinationType !== 'warehouse') {
       throw new ApiError(403, 'You can only move stock between warehouses');

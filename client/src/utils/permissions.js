@@ -6,7 +6,6 @@ export const PERMISSIONS = {
     'Manager',
     'Accountant',
     'Warehouse Worker',
-    'Receiving Clerk',
     'Warehouse Supervisor',
     'Warehouse Manager',
     'Inventory Controller',
@@ -30,7 +29,7 @@ export const PERMISSIONS = {
     'Inventory Controller',
     'Admin'
   ],
-  receiveWarehouse: ['Business Owner', 'Manager', 'Receiving Clerk', 'Warehouse Manager', 'Admin'],
+  receiveWarehouse: ['Business Owner', 'Manager', 'Warehouse Manager', 'Admin'],
   pickWarehouse: ['Business Owner', 'Manager', 'Warehouse Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
   viewCost: [
@@ -54,7 +53,6 @@ export const PERMISSIONS = {
     'Manager',
     'Accountant',
     'Warehouse Worker',
-    'Receiving Clerk',
     'Warehouse Supervisor',
     'Warehouse Manager',
     'Inventory Controller',
@@ -198,7 +196,6 @@ export const STORE_SCOPED_ROLES = [
   STORE_MANAGER_ROLE
 ];
 export const WAREHOUSE_WORKER_ROLE = 'Warehouse Worker';
-export const RECEIVING_CLERK_ROLE = 'Receiving Clerk';
 export const WAREHOUSE_SUPERVISOR_ROLE = 'Warehouse Supervisor';
 export const WAREHOUSE_MANAGER_ROLE = 'Warehouse Manager';
 export const INVENTORY_CONTROLLER_ROLE = 'Inventory Controller';
@@ -206,7 +203,6 @@ export const SHIPPING_CLERK_ROLE = 'Shipping Clerk';
 export const SHIPPING_COORDINATOR_ROLE = 'Shipping Coordinator';
 export const WAREHOUSE_SCOPED_ROLES = [
   WAREHOUSE_WORKER_ROLE,
-  RECEIVING_CLERK_ROLE,
   WAREHOUSE_SUPERVISOR_ROLE,
   WAREHOUSE_MANAGER_ROLE,
   INVENTORY_CONTROLLER_ROLE
@@ -298,7 +294,7 @@ export function rolesAssignableBy(actorRole) {
     return [STORE_SUPERVISOR_ROLE, CASHIER_ROLE, STOCK_CLERK_ROLE, STORE_CLERK_ROLE];
   }
   if (actorRole === WAREHOUSE_SUPERVISOR_ROLE) {
-    return [RECEIVING_CLERK_ROLE, INVENTORY_CONTROLLER_ROLE, WAREHOUSE_WORKER_ROLE];
+    return [INVENTORY_CONTROLLER_ROLE, WAREHOUSE_WORKER_ROLE];
   }
   return null;
 }
@@ -329,14 +325,13 @@ export function shippingRoleHint(role) {
 export function warehouseRoleHome(role) {
   if (role === WAREHOUSE_SUPERVISOR_ROLE) return '/warehouses/quick-stats';
   if (role === INVENTORY_CONTROLLER_ROLE || role === WAREHOUSE_WORKER_ROLE) return '/inventory/items';
-  if (role === RECEIVING_CLERK_ROLE || role === WAREHOUSE_MANAGER_ROLE) return '/warehouses';
+  if (role === WAREHOUSE_MANAGER_ROLE) return '/warehouses';
   return '';
 }
 
 export function warehouseTransferDestinations(role) {
   if (role === INVENTORY_CONTROLLER_ROLE) return ['warehouse'];
   if (role === SHIPPING_CLERK_ROLE) return ['shipment'];
-  if (role === RECEIVING_CLERK_ROLE) return ['warehouse'];
   return ['warehouse', 'store', 'shipment'];
 }
 
@@ -379,9 +374,8 @@ export function storeRoleHint(role) {
 }
 
 export function warehouseRoleHint(role) {
-  if (role === RECEIVING_CLERK_ROLE) return 'Receiving clerks take in goods from purchases and shipments at these warehouses.';
   if (role === WAREHOUSE_SUPERVISOR_ROLE) {
-    return 'Supervisors oversee daily work and can manage receivers, inventory controllers, and warehouse workers here.';
+    return 'Supervisors oversee daily work and can manage inventory controllers and warehouse workers here.';
   }
   if (role === WAREHOUSE_MANAGER_ROLE) return 'Warehouse managers have full inventory, transfers, and reports for these warehouses.';
   if (role === INVENTORY_CONTROLLER_ROLE) return 'Inventory controllers check stock accuracy and record adjustments in these warehouses.';
