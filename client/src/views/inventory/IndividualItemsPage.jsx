@@ -31,7 +31,7 @@ import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 import { useWarehouseWorker, warehouseKey } from '../../context/WarehouseWorkerContext';
 
 export default function IndividualItemsPage() {
-  const { inventoryReadOnly, canManageInventory, canViewCost, isWarehouseWorker } = usePermissions();
+  const { inventoryReadOnly, canManageInventory, canViewCost, isWarehouseWorker, isWarehouseSupervisor } = usePermissions();
   const warehouseCtx = useWarehouseWorker();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,8 +63,9 @@ export default function IndividualItemsPage() {
     clearScanFilter
   } = useInventoryScanHandlers({ resetFilters });
 
-  const workerWarehouses = isWarehouseWorker ? warehouseCtx?.warehouses || [] : [];
-  const activeWarehouseId = isWarehouseWorker ? warehouseCtx?.warehouseId || '' : '';
+  const lockToActiveWarehouse = isWarehouseWorker && !isWarehouseSupervisor;
+  const workerWarehouses = lockToActiveWarehouse ? warehouseCtx?.warehouses || [] : [];
+  const activeWarehouseId = lockToActiveWarehouse ? warehouseCtx?.warehouseId || '' : '';
   const warehouseOptions = useMemo(() => {
     const seen = new Set();
     return workerWarehouses
@@ -92,14 +93,14 @@ export default function IndividualItemsPage() {
         : {
             search,
             category,
-            location: isWarehouseWorker ? '' : location,
+            location: lockToActiveWarehouse ? '' : location,
             group,
             sort,
             page,
             pageSize,
             warehouseId: activeWarehouseId
           },
-    [scanMatch, search, category, location, group, sort, page, pageSize, isWarehouseWorker, activeWarehouseId]
+    [scanMatch, search, category, location, group, sort, page, pageSize, lockToActiveWarehouse, activeWarehouseId]
   );
   const { items, pagination, loading, error, refetch } = useInventoryItems(filters);
   const { locations, suppliers, groups, reloadMeta } = useInventoryMeta();
