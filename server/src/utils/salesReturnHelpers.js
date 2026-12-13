@@ -3,7 +3,7 @@ import Item from '../models/Item.js';
 import { currentItemRetailValue } from '../constants/inventory.js';
 import { loadStore, restoreInventory, itemBelongsToStore } from './posHelpers.js';
 
-/** Cash and store credit only until Mobile Money / Card are launched. */
+/** Cash and store credit are the refund methods. */
 const REFUND_METHODS = ['Cash', 'Store Credit'];
 
 export { REFUND_METHODS };

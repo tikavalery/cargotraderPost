@@ -325,7 +325,6 @@ export const createTransaction = asyncHandler(async (req, res) => {
         tax: totals.tax,
         total: totals.total,
         itemCount: totals.itemCount,
-        // Cash only until Mobile Money / Card POS are enabled in production
         payment: 'Cash',
         tendered,
         change: Math.max(0, tendered - totals.total),

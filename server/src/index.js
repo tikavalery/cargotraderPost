@@ -15,7 +15,6 @@ import { startTrackingPoller } from './services/tracking/trackingPoller.js';
 import { configureCloudinary, isCloudinaryConfigured } from './config/cloudinary.js';
 import apiRoutes from './routes/index.js';
 import { stripeWebhookHandler } from './controllers/subscriptionController.js';
-import { flutterwaveWebhookHandler } from './controllers/posMobileMoneyController.js';
 import { notFound, default as errorHandler } from './middleware/errorHandler.js';
 import { assertProductionSafety, logProductionReadiness } from './utils/productionChecks.js';
 import { apiRateLimiter } from './middleware/rateLimits.js';
@@ -81,9 +80,6 @@ app.post(
   express.raw({ type: 'application/json' }),
   stripeWebhookHandler
 );
-
-// Flutterwave mobile money webhook (JSON body + verif-hash header)
-app.post('/api/pos/mobile-money/webhook', express.json(), flutterwaveWebhookHandler);
 
 app.use(express.json({ limit: '15mb' }));
 
@@ -163,7 +159,6 @@ function startHttpServer() {
     console.log('Subscription routes: /api/subscriptions/downgrade, /select-free, /sync');
     console.log('Stripe routes: /api/stripe/customer-portal');
     console.log('Stripe webhooks: invoice.payment_failed, invoice.payment_succeeded, customer.subscription.updated');
-    console.log('Flutterwave webhooks: POST /api/pos/mobile-money/webhook (charge.completed)');
     logProductionReadiness();
   });
 

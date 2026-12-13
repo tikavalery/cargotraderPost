@@ -132,7 +132,7 @@ The legacy HTML folders remain for reference. Fixed broken links:
 | Subscriptions (Stripe) | ✅ Plans in `plans.js`; see `server/STRIPE_SETUP.md` |
 | Carrier tracking APIs | ⚠️ Backend + mock/Shippo/EasyPost — set live keys for prod |
 | File upload (B/L, invoices, photos) | ✅ Cloudinary (`CLOUDINARY_*` env vars) |
-| Payment gateways (MoMo, Orange) | ⚠️ Flutterwave POS MoMo implemented — set live keys for prod |
+| Payment gateways (MoMo, Orange) | Cash only at the POS for now |
 | Email / SMS notifications | ⚠️ SMTP email yes; SMS not implemented |
 | Multi-tenant org isolation | ✅ Business-scoped data + `X-Business-Id` |
 | Automated tests & CI/CD | ❌ |

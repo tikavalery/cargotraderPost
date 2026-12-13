@@ -29,7 +29,6 @@ export const TXN_STATUS_FILTERS = [
 export const TXN_PAYMENT_FILTERS = [
   { value: '', label: 'All payments' },
   { value: 'Cash', label: 'Cash' },
-  { value: 'Mobile Money', label: 'Mobile Money' },
   { value: 'Card', label: 'Card' },
   { value: 'Store Credit', label: 'Store Credit' }
 ];

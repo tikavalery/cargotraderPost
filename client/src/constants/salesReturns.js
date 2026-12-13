@@ -1,4 +1,4 @@
-/** Cash and store credit only until Mobile Money / Card are launched. */
+/** Cash and store credit are the refund methods. */
 export const REFUND_METHODS = ['Cash', 'Store Credit'];
 
 export const RETURN_REASONS = [

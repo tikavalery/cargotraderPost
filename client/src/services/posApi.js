@@ -34,7 +34,5 @@ export const posApi = {
     api.get(`/pos/transactions/${transactionId}/returnable`),
   register: (storeId) => api.get('/pos/register', { params: { storeId } }),
   closeRegister: (data) => api.patch('/pos/register/close', data),
-  todayStats: (storeId) => api.get('/pos/stats/today', { params: { storeId } }),
-  initiateMobileMoney: (data) => api.post('/pos/mobile-money/initiate', data),
-  mobileMoneyStatus: (txRef) => api.get(`/pos/mobile-money/status/${encodeURIComponent(txRef)}`)
+  todayStats: (storeId) => api.get('/pos/stats/today', { params: { storeId } })
 };

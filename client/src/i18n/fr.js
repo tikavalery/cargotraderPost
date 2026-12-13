@@ -671,13 +671,11 @@ const fr = {
   'Promo code': 'Code promo',
   'Clear promo': 'Effacer le code promo',
   'Invalid promo code': 'Code promo invalide',
-  'Only cash is accepted for now. Mobile Money and Card/POS are coming soon.':
-    'Seul le paiement en espèces est accepté pour le moment. Mobile Money et Carte/POS arrivent bientôt.',
+  'Only cash is accepted for now. Card/POS is coming soon.':
+    'Seul le paiement en espèces est accepté pour le moment. Carte/POS arrive bientôt.',
   Cash: 'Espèces',
-  'Mobile Money': 'Mobile Money',
   'Card / POS': 'Carte / POS',
   'Coming soon': 'Bientôt',
-  'Mobile Money payments coming soon': 'Paiements Mobile Money bientôt disponibles',
   'Card / POS payments coming soon': 'Paiements Carte / POS bientôt disponibles',
   'AMOUNT TENDERED': 'MONTANT REÇU',
   'CHANGE DUE': 'MONNAIE À RENDRE',

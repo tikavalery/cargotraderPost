@@ -16,11 +16,9 @@ export function usePosCart(initial = {}) {
   const [promoPct, setPromoPct] = useState(initial.promoPct || 0);
   const [payment, setPaymentState] = useState('Cash');
   const [tendered, setTendered] = useState(initial.tendered ?? 0);
-  const [momoNumber, setMomoNumber] = useState('');
-  const [momoNetwork, setMomoNetwork] = useState('MTN MoMo');
   const { currency } = useCurrency();
 
-  /** Only cash is accepted until Mobile Money / Card are launched. */
+  /** Cash is the only payment method. */
   const setPayment = useCallback(() => {
     setPaymentState('Cash');
   }, []);
@@ -29,8 +27,6 @@ export function usePosCart(initial = {}) {
     const amount = discType === 'pct' ? discVal : toXaf(discVal, currency);
     return calcCartTotals(lines, discType, amount, promoPct);
   }, [lines, discType, discVal, promoPct, currency]);
-
-  const isMobileMoney = false;
 
   const addProduct = useCallback((product, qty = 1) => {
     if (product.outOfStock || product.qty <= 0) return false;
@@ -92,7 +88,6 @@ export function usePosCart(initial = {}) {
     setDiscVal(0);
     setPromoCode('');
     setPromoPct(0);
-    setMomoNumber('');
     setTendered(0);
     setCustomer({ name: 'Walk-in Customer' });
   }, []);
@@ -106,7 +101,6 @@ export function usePosCart(initial = {}) {
     if (payload.promoPct) setPromoPct(payload.promoPct);
     setPaymentState('Cash');
     setTendered(Number(payload.tendered) || 0);
-    if (payload.momoNumber) setMomoNumber(payload.momoNumber);
   }, []);
 
   const payload = useMemo(
@@ -142,11 +136,6 @@ export function usePosCart(initial = {}) {
     setPayment,
     tendered,
     setTendered,
-    momoNumber,
-    setMomoNumber,
-    momoNetwork,
-    setMomoNetwork,
-    isMobileMoney,
     totals,
     addProduct,
     updatePrice,
