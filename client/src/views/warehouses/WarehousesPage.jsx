@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
-import { useWarehouseWorker, warehouseKey, warehouseMatches } from '../../context/WarehouseWorkerContext';
+import { warehouseKey, warehouseMatches } from '../../context/WarehouseWorkerContext';
 import WarehouseWorkerNotice from '../../components/WarehouseWorkerNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import { useToast } from '../../context/ToastContext';
@@ -37,7 +37,6 @@ export default function WarehousesPage() {
   const { canManageWarehouses, canManageInventory, canAdjustInventory, canPickWarehouse, canViewStores, canViewShipments, role } = usePermissions();
   const canEditStock = canManageInventory || canAdjustInventory;
   const canTransferStock = canManageInventory || canAdjustInventory || canPickWarehouse;
-  const warehouseCtx = useWarehouseWorker();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const receiveForStoreId = searchParams.get('receiveFor') || '';
@@ -134,8 +133,6 @@ export default function WarehousesPage() {
 
   const stockParam = searchParams.get('stock') || '';
   const openedStockRef = useRef('');
-  const setWarehouseIdRef = useRef(warehouseCtx?.setWarehouseId);
-  setWarehouseIdRef.current = warehouseCtx?.setWarehouseId;
 
   const openDetail = (wh) => {
     const id = warehouseKey(wh);
@@ -149,7 +146,6 @@ export default function WarehousesPage() {
     setDetailPageSize(25);
     setDetailOpen(true);
     openedStockRef.current = id;
-    if (warehouseCtx?.canSwitch) warehouseCtx.setWarehouseId(id);
     const next = new URLSearchParams(searchParams);
     if (next.get('stock') !== id) {
       next.set('stock', id);
@@ -185,30 +181,7 @@ export default function WarehousesPage() {
     }
     setSelectedId(id);
     setDetailOpen(true);
-    setWarehouseIdRef.current?.(id);
   }, [stockParam, warehouses]);
-
-  useEffect(() => {
-    const onWarehouseChanged = (event) => {
-      if (!detailOpen) return;
-      const id = event.detail?.warehouseId;
-      if (!id) return;
-      const match = warehouses.find((w) => warehouseMatches(w, id));
-      if (!match) return;
-      const key = warehouseKey(match);
-      if (!key) return;
-      setSelectedId(key);
-      openedStockRef.current = key;
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        if (next.get('stock') === key) return prev;
-        next.set('stock', key);
-        return next;
-      }, { replace: true });
-    };
-    window.addEventListener('afritrade:warehouse-changed', onWarehouseChanged);
-    return () => window.removeEventListener('afritrade:warehouse-changed', onWarehouseChanged);
-  }, [detailOpen, warehouses, setSearchParams]);
 
   const handleAdd = async (form) => {
     if (atWarehouseLimit) {

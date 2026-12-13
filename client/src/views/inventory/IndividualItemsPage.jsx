@@ -28,11 +28,9 @@ import ClerkStoreNotice from '../../components/ClerkStoreNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
-import { useWarehouseWorker, warehouseKey } from '../../context/WarehouseWorkerContext';
 
 export default function IndividualItemsPage() {
-  const { inventoryReadOnly, canManageInventory, canViewCost, isWarehouseWorker, isWarehouseSupervisor } = usePermissions();
-  const warehouseCtx = useWarehouseWorker();
+  const { inventoryReadOnly, canManageInventory, canViewCost } = usePermissions();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const { search, setSearch } = useSyncedSearch();
@@ -63,44 +61,12 @@ export default function IndividualItemsPage() {
     clearScanFilter
   } = useInventoryScanHandlers({ resetFilters });
 
-  const lockToActiveWarehouse = isWarehouseWorker && !isWarehouseSupervisor;
-  const workerWarehouses = lockToActiveWarehouse ? warehouseCtx?.warehouses || [] : [];
-  const activeWarehouseId = lockToActiveWarehouse ? warehouseCtx?.warehouseId || '' : '';
-  const warehouseOptions = useMemo(() => {
-    const seen = new Set();
-    return workerWarehouses
-      .map((wh) => ({ id: warehouseKey(wh), name: wh.name || wh.warehouseId || 'Warehouse' }))
-      .filter((wh) => {
-        if (!wh.id || seen.has(wh.id)) return false;
-        seen.add(wh.id);
-        return true;
-      });
-  }, [workerWarehouses]);
-
   const filters = useMemo(
     () =>
       scanMatch
-        ? {
-            search: '',
-            category: '',
-            location: '',
-            group: '',
-            sort,
-            page,
-            pageSize,
-            warehouseId: activeWarehouseId
-          }
-        : {
-            search,
-            category,
-            location: lockToActiveWarehouse ? '' : location,
-            group,
-            sort,
-            page,
-            pageSize,
-            warehouseId: activeWarehouseId
-          },
-    [scanMatch, search, category, location, group, sort, page, pageSize, lockToActiveWarehouse, activeWarehouseId]
+        ? { search: '', category: '', location: '', group: '', sort, page, pageSize }
+        : { search, category, location, group, sort, page, pageSize },
+    [scanMatch, search, category, location, group, sort, page, pageSize]
   );
   const { items, pagination, loading, error, refetch } = useInventoryItems(filters);
   const { locations, suppliers, groups, reloadMeta } = useInventoryMeta();
@@ -108,12 +74,7 @@ export default function IndividualItemsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, category, location, group, sort, scanMatch, activeWarehouseId]);
-
-  const selectWarehouse = useCallback((id) => {
-    warehouseCtx?.setWarehouseId(id);
-    setPage(1);
-  }, [warehouseCtx]);
+  }, [search, category, location, group, sort, scanMatch]);
 
   useEffect(() => {
     if (!canViewCost && sort.startsWith('cost-')) setSort(DEFAULT_INVENTORY_SORT);
@@ -328,9 +289,6 @@ export default function IndividualItemsPage() {
           onCategory={setCategory}
           onLocation={setLocation}
           onGroup={setGroup}
-          warehouseOptions={warehouseOptions}
-          warehouseValue={activeWarehouseId}
-          onWarehouseChange={selectWarehouse}
           onSort={(value) => {
             setSort(value);
             setPage(1);

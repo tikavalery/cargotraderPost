@@ -79,14 +79,6 @@ export function useInventoryItems(filters) {
 
   useEffect(() => onInventoryChanged(fetchItems), [fetchItems]);
 
-  useEffect(() => {
-    const onWarehouseChanged = () => {
-      fetchItems();
-    };
-    window.addEventListener('afritrade:warehouse-changed', onWarehouseChanged);
-    return () => window.removeEventListener('afritrade:warehouse-changed', onWarehouseChanged);
-  }, [fetchItems]);
-
   return { items, pagination, loading, error, refetch: fetchItems };
 }
 
