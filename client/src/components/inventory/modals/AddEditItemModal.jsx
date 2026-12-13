@@ -19,6 +19,7 @@ const emptyForm = () => ({
   location: '',
   purchasePrice: '',
   targetPrice: '',
+  minimumPrice: '',
   supplierId: '',
   purchaseDate: new Date().toISOString().slice(0, 10),
   notes: '',
@@ -34,10 +35,11 @@ export default function AddEditItemModal({
   groups = [],
   onClose,
   onSave,
-  onManageGroups
+  onManageGroups,
+  minimumPriceOnly = false
 }) {
   const t = useT();
-  const { isInventoryController } = usePermissions();
+  const { isInventoryController, canEditMinimumPrice } = usePermissions();
   const { currency } = useCurrency();
   const { showToast } = useToast();
   const [form, setForm] = useState(emptyForm());
@@ -59,6 +61,7 @@ export default function AddEditItemModal({
         // Prices are stored in XAF; show them in the user's preferred currency.
         purchasePrice: purchaseXaf ? fromXaf(purchaseXaf, currency) : '',
         targetPrice: targetXaf ? fromXaf(targetXaf, currency) : '',
+        minimumPrice: Number(item.minimumPrice) > 0 ? fromXaf(item.minimumPrice, currency) : '',
         supplierId: item.supplierId || '',
         purchaseDate: item.purchaseDate || new Date().toISOString().slice(0, 10),
         notes: item.notes || '',
@@ -95,6 +98,18 @@ export default function AddEditItemModal({
     if (!form.name.trim()) return;
     setSaving(true);
     try {
+      if (form.minimumPrice !== '' && Number(form.targetPrice) > 0 && Number(form.minimumPrice) > Number(form.targetPrice)) {
+        showToast(t('Minimum price cannot be higher than the target price'));
+        return;
+      }
+      const minimumPrice = form.minimumPrice === '' || form.minimumPrice == null
+        ? 0
+        : toXaf(Number(form.minimumPrice) || 0, currency);
+      if (minimumPriceOnly) {
+        await onSave({ minimumPrice });
+        onClose();
+        return;
+      }
       let photos = form.photos;
       try {
         photos = await resolvePhotosForSave(photos);
@@ -108,8 +123,10 @@ export default function AddEditItemModal({
         photos,
         group: form.group.trim() || null,
         // Convert display currency → XAF so dashboard / finance totals stay consistent.
-        targetPrice: toXaf(Number(form.targetPrice) || 0, currency)
+        targetPrice: toXaf(Number(form.targetPrice) || 0, currency),
+        minimumPrice: canEditMinimumPrice ? minimumPrice : undefined
       };
+      if (!canEditMinimumPrice) delete payload.minimumPrice;
       delete payload.sku;
       if (mode === 'edit') {
         if (!isInventoryController) delete payload.qty;
@@ -137,8 +154,8 @@ export default function AddEditItemModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      title={isEdit ? 'Edit Item' : 'Add New Item'}
-      subtitle={isEdit ? 'Update inventory record' : 'Add loose stock from a purchase'}
+      title={minimumPriceOnly ? t('Minimum Price') : isEdit ? 'Edit Item' : 'Add New Item'}
+      subtitle={minimumPriceOnly ? item?.name : isEdit ? 'Update inventory record' : 'Add loose stock from a purchase'}
       size="inv-modal-lg"
       footer={
         <>
@@ -156,7 +173,7 @@ export default function AddEditItemModal({
         <div className="form-grid-2">
           <div className="form-group form-group-full">
             <label className="form-label">Item Name *</label>
-            <input className="form-input" value={form.name} onChange={set('name')} required />
+            <input className="form-input" value={form.name} onChange={set('name')} required disabled={minimumPriceOnly} />
           </div>
           <div className="form-group">
             <label className="form-label">SKU</label>
@@ -173,7 +190,7 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group">
             <label className="form-label">Category</label>
-            <select className="form-select" value={form.category} onChange={set('category')}>
+            <select className="form-select" value={form.category} onChange={set('category')} disabled={minimumPriceOnly}>
               <CategorySelectOptions />
             </select>
           </div>
@@ -195,6 +212,7 @@ export default function AddEditItemModal({
               className="form-select"
               value={selectedGroup}
               onChange={set('group')}
+              disabled={minimumPriceOnly}
             >
               <option value="">{t('None')}</option>
               {groupChoices.map((name) => (
@@ -210,7 +228,7 @@ export default function AddEditItemModal({
               min="0"
               value={form.qty}
               onChange={set('qty')}
-              disabled={isEdit && !isInventoryController}
+              disabled={minimumPriceOnly || (isEdit && !isInventoryController)}
               readOnly={isEdit && !isInventoryController}
               title={isEdit && !isInventoryController ? 'Quantity cannot be edited here — use transfers or sales' : undefined}
             />
@@ -222,7 +240,7 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group">
             <label className="form-label">Location</label>
-            <select className="form-select" value={form.location} onChange={set('location')}>
+            <select className="form-select" value={form.location} onChange={set('location')} disabled={minimumPriceOnly}>
               <option value="">Select location</option>
               {locations.map((loc) => (
                 <option key={loc} value={loc}>
@@ -240,6 +258,7 @@ export default function AddEditItemModal({
               step="any"
               value={form.purchasePrice}
               onChange={set('purchasePrice')}
+              disabled={minimumPriceOnly}
             />
             {isEdit && (
               <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
@@ -256,11 +275,31 @@ export default function AddEditItemModal({
               step="any"
               value={form.targetPrice}
               onChange={set('targetPrice')}
+              disabled={minimumPriceOnly}
+              readOnly={minimumPriceOnly}
             />
           </div>
+          {(canEditMinimumPrice || minimumPriceOnly) && (
+          <div className="form-group">
+            <label className="form-label">{t('Minimum Price')} ({currency})</label>
+            <input
+              className="form-input"
+              type="number"
+              min="0"
+              step="any"
+              placeholder={t('Optional')}
+              value={form.minimumPrice}
+              onChange={set('minimumPrice')}
+              disabled={!canEditMinimumPrice}
+            />
+            <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
+              {t('Optional. Lowest price staff may accept. Leave blank to sell at the target price only.')}
+            </p>
+          </div>
+          )}
           <div className="form-group">
             <label className="form-label">Supplier</label>
-            <select className="form-select" value={form.supplierId} onChange={set('supplierId')}>
+            <select className="form-select" value={form.supplierId} onChange={set('supplierId')} disabled={minimumPriceOnly}>
               <option value="">—</option>
               {suppliers.map((s) => (
                 <option key={s._id} value={s._id}>
@@ -271,11 +310,11 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group">
             <label className="form-label">Date Purchased</label>
-            <input className="form-input" type="date" value={form.purchaseDate} onChange={set('purchaseDate')} />
+            <input className="form-input" type="date" value={form.purchaseDate} onChange={set('purchaseDate')} disabled={minimumPriceOnly} />
           </div>
           <div className="form-group form-group-full">
             <label className="form-label">Photos (up to 12){uploading ? ' · compressing…' : ''}</label>
-            <input className="form-input" type="file" accept="image/*" multiple onChange={handlePhotos} disabled={uploading} />
+            <input className="form-input" type="file" accept="image/*" multiple onChange={handlePhotos} disabled={uploading || minimumPriceOnly} />
             {form.photos.length > 0 && (
               <div className="inv-add-item-photos">
                 {form.photos.map((src, i) => (
@@ -295,7 +334,7 @@ export default function AddEditItemModal({
           </div>
           <div className="form-group form-group-full">
             <label className="form-label">Notes</label>
-            <textarea className="form-input" value={form.notes} onChange={set('notes')} rows={2} />
+            <textarea className="form-input" value={form.notes} onChange={set('notes')} rows={2} disabled={minimumPriceOnly} />
           </div>
         </div>
       </form>

@@ -30,6 +30,7 @@ const EMPTY_FORM = {
   location: '',
   purchasePrice: '',
   targetPrice: '',
+  minimumPrice: '',
   photos: [],
   supplierId: '',
   purchaseDate: todayISO(),
@@ -76,6 +77,9 @@ export default function NewPurchasePage() {
       targetPrice: purchase.targetPrice != null && purchase.targetPrice !== ''
         ? fromXaf(purchase.targetPrice, currency)
         : '',
+      minimumPrice: purchase.minimumPrice
+        ? fromXaf(purchase.minimumPrice, currency)
+        : '',
       photos: purchase.photos || [],
       supplierId: purchase.supplier?.supplierId || purchase.supplierId || '',
       purchaseDate: purchase.purchaseDate
@@ -105,6 +109,10 @@ export default function NewPurchasePage() {
       showToast('Target price is required');
       return false;
     }
+    if (form.minimumPrice && Number(form.minimumPrice) > Number(form.targetPrice)) {
+      showToast(t('Minimum price cannot be higher than the target price'));
+      return false;
+    }
     if (!form.supplierId) {
       showToast('Please select a supplier');
       return false;
@@ -125,6 +133,7 @@ export default function NewPurchasePage() {
       location: form.location,
       purchasePrice: toXaf(form.purchasePrice, currency),
       targetPrice: toXaf(form.targetPrice, currency),
+      minimumPrice: form.minimumPrice ? toXaf(form.minimumPrice, currency) : 0,
       supplierId: form.supplierId,
       purchaseDate: form.purchaseDate,
       notes: buildPurchaseNotes(form.notes, form.condition),

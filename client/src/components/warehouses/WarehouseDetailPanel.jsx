@@ -65,7 +65,7 @@ export default function WarehouseDetailPanel({
 }) {
   const translate = useT();
   const locale = useLocale();
-  const { canViewCost, canManageInventory } = usePermissions();
+  const { canViewCost, canManageInventory, canViewPriceRange } = usePermissions();
   const sortOptions = inventorySortOptions({ includeCost: canViewCost });
   const { groups: catalogGroups } = useInventoryMeta();
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -137,7 +137,8 @@ export default function WarehouseDetailPanel({
     }
     const slug = (wh?.name || 'warehouse').toLowerCase().replace(/\s+/g, '-');
     const ok = exportInventoryCsv(stockRows, {
-      filename: `warehouse-${slug}-stock-${stockRows.length}.csv`
+      filename: `warehouse-${slug}-stock-${stockRows.length}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${stockRows.length} item(s)`, 'success');
   };
@@ -148,7 +149,8 @@ export default function WarehouseDetailPanel({
       return;
     }
     const ok = exportInventoryCsv(selection.selectedRows, {
-      filename: `warehouse-stock-selected-${selection.count}.csv`
+      filename: `warehouse-stock-selected-${selection.count}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${selection.count} selected item(s)`, 'success');
   };
@@ -172,6 +174,7 @@ export default function WarehouseDetailPanel({
       return;
     }
     const ok = printInventoryReport(stockRows, {
+      includePriceRange: canViewPriceRange,
       title: translate('Warehouse Inventory — {name}', {
         name: wh?.name || translate('Warehouse')
       })
@@ -440,6 +443,7 @@ export default function WarehouseDetailPanel({
                           <col className="wh-stock-col-qty" />
                           <col className="wh-stock-col-location" />
                           <col className="wh-stock-col-price" />
+                          {canViewPriceRange && <col className="wh-stock-col-price" />}
                           <col className="wh-stock-col-price" />
                           <col className="wh-stock-col-date" />
                           <col className="wh-stock-col-actions" />
@@ -463,6 +467,7 @@ export default function WarehouseDetailPanel({
                             <th>{translate('Qty')}</th>
                             <th>{translate('Location')}</th>
                             <th>{translate('Purchase Price')}</th>
+                            {canViewPriceRange && <th>{translate('Minimum Price')}</th>}
                             <th>{translate('Target Price')}</th>
                             <th>{translate('Purchased')}</th>
                             <th>{translate('Actions')}</th>
@@ -470,7 +475,7 @@ export default function WarehouseDetailPanel({
                         </thead>
                         <tbody>
                           {!stockRows.length && (
-                            <tr><td colSpan={12} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>No items in this warehouse</td></tr>
+                            <tr><td colSpan={canViewPriceRange ? 13 : 12} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>No items in this warehouse</td></tr>
                           )}
                           {stockRows.map((row) => {
                             const sid = row.selectId;
@@ -503,6 +508,11 @@ export default function WarehouseDetailPanel({
                                 <Td label="Qty">{row.qty}</Td>
                                 <Td label="Location">{row.location}</Td>
                                 <Td label="Purchase Price" className="val-cell">{formatXaf(row.purchasePrice)}</Td>
+                                {canViewPriceRange && (
+                                  <Td label="Minimum Price" className="val-cell">
+                                    {Number(row.minimumPrice) > 0 ? formatXaf(row.minimumPrice) : '—'}
+                                  </Td>
+                                )}
                                 <Td label="Target Price" className="val-cell">{formatXaf(row.targetPrice)}</Td>
                                 <Td label="Purchased">{row.purchaseDate || '—'}</Td>
                                 <Td label="Actions" className="at-card-actions" onClick={(e) => e.stopPropagation()}>

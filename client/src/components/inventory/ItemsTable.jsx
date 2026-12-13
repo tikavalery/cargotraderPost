@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { itemGroupLabel, UNGROUPED_FILTER } from '../../hooks/useInventory';
 import { useSyncedSearch } from '../../context/SearchContext';
-import { CategoryFilterOptions, itemPurchasePrice, itemTargetPrice } from '../../theme/inventoryConstants';
+import { CategoryFilterOptions, itemPurchasePrice, itemTargetPrice, itemMinimumPrice } from '../../theme/inventoryConstants';
 import { categoryLabel } from '../../constants/categories';
 import { formatXaf } from '../../utils/format';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -36,19 +36,21 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, inventoryReadOnly, canManageInventory, assignedStoreName } = usePermissions();
+  const { canViewCost, canViewPriceRange, inventoryReadOnly, canManageInventory, assignedStoreName } = usePermissions();
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
-  const colCount = inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11);
+  const colCount = (inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11))
+    + (canViewPriceRange ? 1 : 0);
 
   const colWidths = useMemo(() => {
     const parts = [];
     if (!inventoryReadOnly) parts.push(4);
     parts.push(5, canViewCost ? 15 : 19, 8, 8, 9, 5, canViewCost ? 13 : 16);
     if (canViewCost) parts.push(9);
+    if (canViewPriceRange) parts.push(9);
     parts.push(9, 8, 5);
     const total = parts.reduce((sum, w) => sum + w, 0);
     return parts.map((w) => `${((w / total) * 100).toFixed(3)}%`);
-  }, [inventoryReadOnly, canViewCost]);
+  }, [inventoryReadOnly, canViewCost, canViewPriceRange]);
 
   return (
   <>
@@ -304,6 +306,7 @@ export default function ItemsTable({
                   <th>{t('Qty')}</th>
                   <th>{t('Location')}</th>
                   {canViewCost && <th>{t('Purchase Price')}</th>}
+                  {canViewPriceRange && <th>{t('Minimum Price')}</th>}
                   <th>{t('Target Price')}</th>
                   <th>{t('Purchased')}</th>
                   <th className="inv-qr-col">QR</th>
@@ -396,6 +399,11 @@ export default function ItemsTable({
                         </Td>
                         {canViewCost && (
                           <Td label="Purchase Price" className="value-cell">{formatXaf(itemPurchasePrice(item))}</Td>
+                        )}
+                        {canViewPriceRange && (
+                          <Td label="Minimum Price" className="value-cell">
+                            {itemMinimumPrice(item) > 0 ? formatXaf(itemMinimumPrice(item)) : '—'}
+                          </Td>
                         )}
                         <Td label="Target Price" className="value-cell">{formatXaf(itemTargetPrice(item))}</Td>
                         <Td label="Purchased" title={item.purchaseDate || undefined}>{item.purchaseDate || '—'}</Td>

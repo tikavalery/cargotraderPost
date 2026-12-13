@@ -6,9 +6,15 @@ import { Link } from 'react-router-dom';
 import PhotoThumbnail from '../inventory/PhotoThumbnail';
 import { useT } from '../../i18n/LanguageContext';
 import { categoryLabel } from '../../constants/categories';
+import { usePermissions } from '../../hooks/usePermissions';
+import { priceRangeLabel } from '../../utils/priceRange';
 
 export default function PurchaseDetailCard({ purchase }) {
   const t = useT();
+  const { canViewPriceRange } = usePermissions();
+  const range = canViewPriceRange
+    ? priceRangeLabel(purchase?.minimumPrice, purchase?.targetPrice, t)
+    : '';
   const [mainPhoto, setMainPhoto] = useState(0);
   if (!purchase) return null;
 
@@ -52,9 +58,9 @@ export default function PurchaseDetailCard({ purchase }) {
             <i className="fas fa-bullseye" />
           </div>
           <div>
-            <div className="at-detail-stat-label">Target Price</div>
+            <div className="at-detail-stat-label">{t('Target Price')}</div>
             <div className="at-detail-stat-value">{formatCurrency(purchase.targetPrice)}</div>
-            <div className="at-detail-stat-sub">per unit</div>
+            <div className="at-detail-stat-sub">{range || t('per unit')}</div>
           </div>
         </div>
         <div className="at-detail-stat">
@@ -121,8 +127,14 @@ export default function PurchaseDetailCard({ purchase }) {
               <Field label="SKU" value={purchase.sku || '—'} />
               <Field label="Quantity" value={`${purchase.quantity} units`} />
               <Field label="Location" value={purchase.location || '—'} />
-              <Field label="Purchase Price" value={formatCurrency(purchase.purchasePrice)} />
-              <Field label="Target Price" value={formatCurrency(purchase.targetPrice)} />
+              <Field label={t('Purchase Price')} value={formatCurrency(purchase.purchasePrice)} />
+              {canViewPriceRange && (
+                <Field
+                  label={t('Minimum Price')}
+                  value={Number(purchase.minimumPrice) > 0 ? formatCurrency(purchase.minimumPrice) : '—'}
+                />
+              )}
+              <Field label={t('Target Price')} value={formatCurrency(purchase.targetPrice)} />
               <Field
                 label="Supplier"
                 value={

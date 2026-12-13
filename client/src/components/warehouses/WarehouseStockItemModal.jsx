@@ -5,6 +5,7 @@ import { fromXaf, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useT } from '../../i18n/LanguageContext';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useToast } from '../../context/ToastContext';
 
 const EMPTY = {
   name: '',
@@ -15,6 +16,7 @@ const EMPTY = {
   location: '',
   purchasePrice: '',
   targetPrice: '',
+  minimumPrice: '',
   purchaseDate: new Date().toISOString().slice(0, 10),
   notes: ''
 };
@@ -30,8 +32,9 @@ export default function WarehouseStockItemModal({
   saving
 }) {
   const t = useT();
-  const { isInventoryController } = usePermissions();
+  const { isInventoryController, canEditMinimumPrice } = usePermissions();
   const { currency } = useCurrency();
+  const { showToast } = useToast();
   const [form, setForm] = useState(EMPTY);
   const isEdit = Boolean(item);
 
@@ -51,6 +54,7 @@ export default function WarehouseStockItemModal({
         targetPrice: item.targetPrice != null && item.targetPrice !== ''
           ? fromXaf(item.targetPrice, currency)
           : '',
+        minimumPrice: Number(item.minimumPrice) > 0 ? fromXaf(item.minimumPrice, currency) : '',
         purchaseDate: item.purchaseDate || new Date().toISOString().slice(0, 10),
         notes: item.notes || ''
       });
@@ -83,11 +87,20 @@ export default function WarehouseStockItemModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (form.minimumPrice !== '' && Number(form.targetPrice) > 0 && Number(form.minimumPrice) > Number(form.targetPrice)) {
+              showToast(t('Minimum price cannot be higher than the target price'));
+              return;
+            }
+            const minimumPrice = form.minimumPrice === '' || form.minimumPrice == null
+              ? 0
+              : toXaf(form.minimumPrice, currency);
             const payload = {
               ...form,
               group: form.group.trim() || null,
-              targetPrice: toXaf(form.targetPrice, currency)
+              targetPrice: toXaf(form.targetPrice, currency),
+              minimumPrice: canEditMinimumPrice ? minimumPrice : undefined
             };
+            if (!canEditMinimumPrice) delete payload.minimumPrice;
             delete payload.sku;
             // Qty and purchase cost must not change via stock edit — use proper flows.
             if (isEdit) {
@@ -192,6 +205,19 @@ export default function WarehouseStockItemModal({
                 <label className="form-label">{t('Target Price')} ({currency})</label>
                 <input type="number" className="form-input" value={form.targetPrice} onChange={set('targetPrice')} />
               </div>
+              {canEditMinimumPrice && (
+                <div>
+                  <label className="form-label">{t('Minimum Price')} ({currency})</label>
+                  <input
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    placeholder={t('Optional')}
+                    value={form.minimumPrice}
+                    onChange={set('minimumPrice')}
+                  />
+                </div>
+              )}
             </div>
             <label className="form-label">Purchased</label>
             <input type="date" className="form-input" value={form.purchaseDate} onChange={set('purchaseDate')} />

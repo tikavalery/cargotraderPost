@@ -6,9 +6,11 @@ import { FLAGS } from '../../utils/countryFlags';
 import Td from '../common/Td';
 import { useT } from '../../i18n/LanguageContext';
 import { categoryLabel } from '../../constants/categories';
+import { usePermissions } from '../../hooks/usePermissions';
 
 export default function PurchaseTableRow({ purchase, selected, onToggle, onClick }) {
   const t = useT();
+  const { canViewPriceRange } = usePermissions();
   const id = purchase.selectId || purchase.id;
   const supplier = purchase.supplier;
   const supplierId = supplier?.supplierId || purchase.supplierId;
@@ -52,6 +54,11 @@ export default function PurchaseTableRow({ purchase, selected, onToggle, onClick
       <Td label="Qty">{purchase.quantity}</Td>
       <Td label="Initial Location">{purchase.location || '—'}</Td>
       <Td label="Purchase Price" className="value-cell">{formatCurrency(purchase.purchasePrice)}</Td>
+      {canViewPriceRange && (
+        <Td label="Minimum Price" className="value-cell">
+          {Number(purchase.minimumPrice) > 0 ? formatCurrency(purchase.minimumPrice) : '—'}
+        </Td>
+      )}
       <Td label="Target Price" className="value-cell">{formatCurrency(purchase.targetPrice)}</Td>
       <Td label="Purchased">{purchase.purchaseDate || '—'}</Td>
       <Td label="Record Status">

@@ -3,7 +3,7 @@ import { formatXaf } from './format';
 import { categoryLabel } from '../constants/categories';
 import fr from '../i18n/fr';
 import { formatMessage, readStoredLang } from '../i18n/storage';
-import { itemPurchasePrice, itemTargetPrice } from '../theme/inventoryConstants';
+import { itemPurchasePrice, itemTargetPrice, itemMinimumPrice } from '../theme/inventoryConstants';
 import { fromXaf } from '../constants/financeConstants';
 import { readStoredCurrency } from './resolveCurrency';
 import { buildItemQrPayload } from './itemQr';
@@ -68,7 +68,7 @@ function stamp() {
 }
 
 /** Build inventory rows for CSV / reports. */
-export function inventoryExportRows(items = [], { includeCost = true } = {}) {
+export function inventoryExportRows(items = [], { includeCost = true, includePriceRange = false } = {}) {
   return items.map((item) => {
     const row = {
       [tr('Item Name')]: item.name || '',
@@ -79,6 +79,9 @@ export function inventoryExportRows(items = [], { includeCost = true } = {}) {
       [tr('Location')]: item.location || '',
       [tr('Status')]: item.status ? tr(item.status) : '',
       [`${tr('Target Price')} (${reportCurrency()})`]: reportMoney(itemTargetPrice(item) || 0),
+      ...(includePriceRange
+        ? { [`${tr('Minimum Price')} (${reportCurrency()})`]: reportMoney(itemMinimumPrice(item) || 0) }
+        : {}),
       [tr('Purchased')]: formatReportDate(item.purchaseDate),
       [tr('Notes')]: item.notes || ''
     };
@@ -90,8 +93,8 @@ export function inventoryExportRows(items = [], { includeCost = true } = {}) {
 }
 
 /** Download inventory as CSV (opens in Excel). */
-export function exportInventoryCsv(items, { filename, includeCost = true } = {}) {
-  const rows = inventoryExportRows(items, { includeCost });
+export function exportInventoryCsv(items, { filename, includeCost = true, includePriceRange = false } = {}) {
+  const rows = inventoryExportRows(items, { includeCost, includePriceRange });
   if (!rows.length) return false;
 
   const headers = Object.keys(rows[0]);
@@ -223,7 +226,7 @@ export async function printInventoryLabels(items = []) {
 }
 
 /** Print a simple inventory summary report. */
-export function printInventoryReport(items = [], { includeCost = true, title = 'Inventory Report' } = {}) {
+export function printInventoryReport(items = [], { includeCost = true, includePriceRange = false, title = 'Inventory Report' } = {}) {
   const heading = tr(title);
   const totalUnits = items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const totalValue = items.reduce((s, i) => s + (itemTargetPrice(i) || 0) * (Number(i.qty) || 0), 0);
@@ -242,6 +245,10 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
         escapeHtml(item.location || '—')
       ];
       if (includeCost) cells.push(escapeHtml(formatXaf(itemPurchasePrice(item) || 0)));
+      if (includePriceRange) {
+        const min = itemMinimumPrice(item);
+        cells.push(escapeHtml(min > 0 ? formatXaf(min) : '—'));
+      }
       cells.push(escapeHtml(formatXaf(itemTargetPrice(item) || 0)));
       cells.push(escapeHtml(item.purchaseDate || '—'));
       return `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
@@ -256,13 +263,14 @@ export function printInventoryReport(items = [], { includeCost = true, title = '
     tr('Qty'),
     tr('Location'),
     ...(includeCost ? [tr('Purchase')] : []),
+    ...(includePriceRange ? [tr('Minimum')] : []),
     tr('Target'),
     tr('Purchased')
   ]
     .map((h) => `<th>${escapeHtml(h)}</th>`)
     .join('');
 
-  const colCount = (includeCost ? 9 : 8);
+  const colCount = (includeCost ? 9 : 8) + (includePriceRange ? 1 : 0);
   const generated = tr('Generated {when} · CargoTrader', {
     when: new Date().toLocaleString(reportLocale())
   });

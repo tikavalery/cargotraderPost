@@ -30,7 +30,7 @@ import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 
 export default function IndividualItemsPage() {
-  const { inventoryReadOnly, canManageInventory, canViewCost } = usePermissions();
+  const { inventoryReadOnly, canManageInventory, canViewCost, canViewPriceRange } = usePermissions();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const { search, setSearch } = useSyncedSearch();
@@ -145,7 +145,8 @@ export default function IndividualItemsPage() {
       }
       const ok = exportInventoryCsv(displayItems, {
         filename: `inventory-all-${displayItems.length}.csv`,
-        includeCost: canViewCost
+        includeCost: canViewCost,
+        includePriceRange: canViewPriceRange
       });
       if (ok) showToast(`Exported ${displayItems.length} item(s)`, 'success');
       return;
@@ -157,6 +158,7 @@ export default function IndividualItemsPage() {
       }
       const ok = printInventoryReport(displayItems, {
         includeCost: canViewCost,
+        includePriceRange: canViewPriceRange,
         title: t('Individual Items Inventory Report')
       });
       if (!ok) showToast('Allow pop-ups to print the inventory report');
@@ -169,7 +171,8 @@ export default function IndividualItemsPage() {
       }
       const ok = exportInventoryCsv(selection.selectedItems, {
         filename: `inventory-selected-${selection.count}.csv`,
-        includeCost: canViewCost
+        includeCost: canViewCost,
+        includePriceRange: canViewPriceRange
       });
       if (ok) showToast(`Exported ${selection.count} selected item(s)`, 'success');
       return;

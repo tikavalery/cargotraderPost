@@ -1,8 +1,13 @@
 import { categoryMeta } from '../../../theme/inventoryConstants';
 import { formatXaf } from '../../../utils/format';
 import PosProductThumb from '../PosProductThumb';
+import { useT } from '../../../i18n/LanguageContext';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { priceRangeLabel } from '../../../utils/priceRange';
 
 export default function TransactionLineDetailCard({ line, variant = 'sale' }) {
+  const t = useT();
+  const { canViewPriceRange } = usePermissions();
   if (!line) return null;
 
   const meta = categoryMeta(line.category);
@@ -49,6 +54,9 @@ export default function TransactionLineDetailCard({ line, variant = 'sale' }) {
           <span>
             {formatXaf(unitPrice)} × {qty ?? 0} {qtyLabel}
           </span>
+          {canViewPriceRange && priceRangeLabel(line.minimumPrice, line.targetPrice, t) && (
+            <span className="pos-price-range">{priceRangeLabel(line.minimumPrice, line.targetPrice, t)}</span>
+          )}
         </div>
       </div>
       <div className="pos-txn-line-total">{formatXaf(lineTotal)}</div>

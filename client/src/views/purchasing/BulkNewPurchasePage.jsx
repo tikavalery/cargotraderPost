@@ -30,6 +30,7 @@ function emptyLine() {
     quantity: 1,
     purchasePrice: '',
     targetPrice: '',
+    minimumPrice: '',
     condition: '',
     notes: ''
   };
@@ -44,6 +45,7 @@ function lineFromAi(item, currency) {
     quantity: Math.max(1, Number(item.quantity) || 1),
     purchasePrice: price(item.estimatedPurchasePrice),
     targetPrice: price(item.suggestedTargetPrice),
+    minimumPrice: '',
     condition: item.condition || '',
     notes: item.suggestedDescription || ''
   };
@@ -154,6 +156,10 @@ export default function BulkNewPurchasePage() {
         showToast(`Line ${i + 1}: target price is required`);
         return false;
       }
+      if (row.minimumPrice !== '' && Number(row.minimumPrice) > Number(row.targetPrice)) {
+        showToast(t('Line {n}: minimum price cannot be higher than the target price', { n: i + 1 }));
+        return false;
+      }
     }
     return true;
   };
@@ -180,6 +186,9 @@ export default function BulkNewPurchasePage() {
           quantity: Number(row.quantity) || 1,
           purchasePrice: toXaf(row.purchasePrice, currency),
           targetPrice: toXaf(row.targetPrice, currency),
+          minimumPrice: row.minimumPrice !== '' && row.minimumPrice != null
+            ? toXaf(row.minimumPrice, currency)
+            : 0,
           notes: [row.condition, row.notes].filter(Boolean).join(' · ').slice(0, 500),
           photos: readyPhotos
         });
@@ -332,6 +341,7 @@ export default function BulkNewPurchasePage() {
                     <th>Qty</th>
                     <th>{t('Cost')} ({currency})</th>
                     <th>{t('Target')} ({currency})</th>
+                    <th>{t('Minimum')} ({currency})</th>
                     <th>Notes</th>
                     <th />
                   </tr>
@@ -394,6 +404,16 @@ export default function BulkNewPurchasePage() {
                             min="0"
                             value={row.targetPrice}
                             onChange={(e) => updateLine(row.key, { targetPrice: e.target.value })}
+                          />
+                        </td>
+                        <td data-label="Minimum">
+                          <input
+                            className="form-input"
+                            type="number"
+                            min="0"
+                            placeholder={t('Optional')}
+                            value={row.minimumPrice}
+                            onChange={(e) => updateLine(row.key, { minimumPrice: e.target.value })}
                           />
                         </td>
                         <td data-label="Notes">

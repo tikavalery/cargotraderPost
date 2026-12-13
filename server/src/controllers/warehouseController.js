@@ -10,6 +10,7 @@ import {
   StockMovement
 } from '../models/Warehouse.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
+import { assertMinimumPrice } from '../utils/priceRange.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createNoopSession } from '../utils/noopSession.js';
 import {
@@ -276,6 +277,7 @@ export const addStock = asyncHandler(async (req, res) => {
   const qty = Math.max(Number(req.body.qty) || 1, 1);
   const purchasePrice = Number(req.body.purchasePrice) || 0;
   const targetPrice = Number(req.body.targetPrice) || 0;
+  const minimumPrice = assertMinimumPrice(req.body.minimumPrice, targetPrice);
   const photos = await ensureCloudPhotos(req.body.photos || [], { businessId: req.businessId });
   const category = normalizeCategory(req.body.category, 'Clothes');
   const sku = await generateCategorySku(req.businessId, category);
@@ -290,6 +292,7 @@ export const addStock = asyncHandler(async (req, res) => {
     reorder: Number(req.body.reorder) || 5,
     purchasePrice,
     targetPrice,
+    minimumPrice,
     purchaseValue: purchasePrice * qty,
     value: targetPrice * qty,
     priceXaf: targetPrice,
@@ -327,6 +330,11 @@ export const updateStock = asyncHandler(async (req, res) => {
   if (body.targetPrice != null) {
     body.value = Number(body.targetPrice) * onHand;
     body.priceXaf = Number(body.targetPrice);
+  }
+  if ('minimumPrice' in body || body.targetPrice != null) {
+    const nextTarget = body.targetPrice != null ? body.targetPrice : existing.targetPrice;
+    const nextMin = 'minimumPrice' in body ? body.minimumPrice : existing.minimumPrice;
+    body.minimumPrice = assertMinimumPrice(nextMin, nextTarget);
   }
 
   if (body.photos) {

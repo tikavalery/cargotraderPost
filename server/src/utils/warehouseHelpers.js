@@ -325,6 +325,7 @@ export function formatStockItem(doc, { nameFrom } = {}) {
     status: o.status,
     purchasePrice: o.purchasePrice,
     targetPrice: o.targetPrice || o.priceXaf,
+    minimumPrice: o.minimumPrice || 0,
     value: o.value,
     purchaseDate: o.purchaseDate,
     photos: o.photos || [],

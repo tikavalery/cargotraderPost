@@ -5,6 +5,7 @@ import { normalizeCategory } from '../constants/categories.js';
 import { currentItemRetailValue } from '../constants/inventory.js';
 import { freezeContextNames } from './nameSnapshots.js';
 import { compareInventoryItems } from './inventorySort.js';
+import { resolveBargainedPrice } from './priceRange.js';
 
 export const STORE_LOCATION_MAP = {
   'store-yde': ['Yaoundé', 'Yaoundé Hub', 'Yde', 'yde'],
@@ -180,6 +181,8 @@ export function mapItemToProduct(item) {
     category: normalizeCategory(item.category, 'Clothes'),
     catLabel: normalizeCategory(item.category, 'Clothes'),
     price,
+    targetPrice: price,
+    minimumPrice: Math.round(Number(item.minimumPrice) || 0),
     qty: item.qty,
     image: item.photos?.[0] || '',
     icon: item.icon || 'fa-box',
@@ -534,12 +537,16 @@ export async function prepareStoreSaleLines(businessId, storeId, lines) {
       throw new Error(`Only ${onHand} of "${item.name}" are on the ${storeName} shelf.`);
     }
     requested.set(productId, nextQty);
+    const bargained = resolveBargainedPrice(line, item);
     prepared.push({
       ...line,
       productId,
       sku: item.sku,
       name: item.name,
-      qty
+      qty,
+      price: bargained.price,
+      targetPrice: bargained.targetPrice,
+      minimumPrice: bargained.minimumPrice
     });
   }
 

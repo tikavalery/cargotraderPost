@@ -97,7 +97,7 @@ function openPrintWindow(title, bodyHtml) {
   return true;
 }
 
-export function purchasesExportRows(purchases = []) {
+export function purchasesExportRows(purchases = [], { includePriceRange = false } = {}) {
   const currency = readStoredCurrency() || 'USD';
   const money = (xaf) => fromXaf(xaf, currency);
   return purchases.map((p) => ({
@@ -109,6 +109,9 @@ export function purchasesExportRows(purchases = []) {
     Qty: p.quantity ?? 0,
     Location: p.location || '',
     [`Purchase Price (${currency})`]: money(p.purchasePrice || 0),
+    ...(includePriceRange
+      ? { [`Minimum Price (${currency})`]: money(p.minimumPrice || 0) }
+      : {}),
     [`Target Price (${currency})`]: money(p.targetPrice || 0),
     [`Purchase Value (${currency})`]: money(p.purchaseValue || 0),
     Purchased: p.purchaseDate || '',
@@ -118,8 +121,8 @@ export function purchasesExportRows(purchases = []) {
 }
 
 /** Download purchases as CSV (opens in Excel). */
-export function exportPurchasesCsv(purchases, { filename } = {}) {
-  const rows = purchasesExportRows(purchases);
+export function exportPurchasesCsv(purchases, { filename, includePriceRange = false } = {}) {
+  const rows = purchasesExportRows(purchases, { includePriceRange });
   if (!rows.length) return false;
 
   const headers = Object.keys(rows[0]);
@@ -133,7 +136,7 @@ export function exportPurchasesCsv(purchases, { filename } = {}) {
 }
 
 /** Print detail slips for selected purchases. */
-export function printSelectedPurchases(purchases = []) {
+export function printSelectedPurchases(purchases = [], { includePriceRange = false } = {}) {
   if (!purchases.length) return false;
 
   const slips = purchases
@@ -155,6 +158,7 @@ export function printSelectedPurchases(purchases = []) {
           <div><span>Qty</span>${p.quantity ?? 0}</div>
           <div><span>Location</span>${escapeHtml(p.location || '—')}</div>
           <div><span>Purchase Price</span>${escapeHtml(formatXaf(p.purchasePrice || 0))}</div>
+          ${includePriceRange ? `<div><span>Minimum Price</span>${escapeHtml(Number(p.minimumPrice) > 0 ? formatXaf(p.minimumPrice) : '—')}</div>` : ''}
           <div><span>Target Price</span>${escapeHtml(formatXaf(p.targetPrice || 0))}</div>
           <div><span>Purchased</span>${escapeHtml(p.purchaseDate || '—')}</div>
           <div><span>Status</span>${escapeHtml(statusLabel(p.status))}</div>
@@ -176,7 +180,7 @@ export function printSelectedPurchases(purchases = []) {
 }
 
 /** Print a purchases summary report. */
-export function printPurchasesReport(purchases = [], { title = 'Purchase Report' } = {}) {
+export function printPurchasesReport(purchases = [], { title = 'Purchase Report', includePriceRange = false } = {}) {
   const totalQty = purchases.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
   const totalCost = purchases.reduce((s, p) => s + (Number(p.purchaseValue) || 0), 0);
   const totalTarget = purchases.reduce((s, p) => s + (Number(p.value) || 0), 0);
@@ -193,6 +197,9 @@ export function printPurchasesReport(purchases = [], { title = 'Purchase Report'
         p.quantity ?? 0,
         escapeHtml(p.location || '—'),
         escapeHtml(formatXaf(p.purchasePrice || 0)),
+        ...(includePriceRange
+          ? [escapeHtml(Number(p.minimumPrice) > 0 ? formatXaf(p.minimumPrice) : '—')]
+          : []),
         escapeHtml(formatXaf(p.targetPrice || 0)),
         escapeHtml(p.purchaseDate || '—'),
         escapeHtml(statusLabel(p.status))
@@ -209,6 +216,7 @@ export function printPurchasesReport(purchases = [], { title = 'Purchase Report'
     'Qty',
     'Location',
     'Purchase',
+    ...(includePriceRange ? ['Minimum'] : []),
     'Target',
     'Date',
     'Status'

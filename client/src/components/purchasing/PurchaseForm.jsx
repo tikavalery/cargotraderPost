@@ -182,6 +182,23 @@ export default function PurchaseForm({
                 onChange={set('targetPrice')}
               />
             </div>
+            <div className="form-group">
+              <label className="form-label">
+                {t('Minimum Price')} ({currency})
+              </label>
+              <input
+                type="number"
+                min="0"
+                step={priceStep}
+                className="form-input"
+                placeholder={t('Optional')}
+                value={form.minimumPrice || ''}
+                onChange={set('minimumPrice')}
+              />
+              <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
+                {t('Optional. Lowest price staff may accept. Leave blank to sell at the target price only.')}
+              </p>
+            </div>
           </div>
           <PhotoUpload
             photos={form.photos}

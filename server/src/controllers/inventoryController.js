@@ -28,8 +28,9 @@ import {
   activityFacets
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
-import { matchesStoreLocation } from '../utils/posHelpers.js';
-import { isStoreScopedRole } from '../constants/roles.js';
+import { itemBelongsToStore, matchesStoreLocation } from '../utils/posHelpers.js';
+import { assertMinimumPrice } from '../utils/priceRange.js';
+import { isStoreScopedRole, isStoreStaffLead, PERMISSIONS } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
   buildWarehouseItemScopeFilter,
@@ -844,6 +845,9 @@ export const createLoose = asyncHandler(async (req, res) => {
   if ('group' in body) body.group = normalizeGroup(body.group);
   applyCategoryDefaults(body);
   syncItemPricing(body);
+  if (body.minimumPrice != null && body.minimumPrice !== '') {
+    body.minimumPrice = assertMinimumPrice(body.minimumPrice, body.targetPrice || body.priceXaf);
+  }
   if (body.location !== undefined) {
     await syncItemPlacementFromLocation(req.businessId, body);
   } else {
@@ -864,10 +868,33 @@ export const createLoose = asyncHandler(async (req, res) => {
   res.status(201).json({ ok: true, data: doc });
 });
 
+function roleCan(role, permission) {
+  return (PERMISSIONS[permission] || []).includes(role);
+}
+
 export const updateLoose = asyncHandler(async (req, res) => {
   const existing = await Item.findOne({ _id: req.params.id, business: req.businessId });
   if (!existing) throw new ApiError(404, 'Item not found');
   await assertWorkerItemAccess(req, existing);
+
+  const fullEdit = roleCan(req.businessRole, 'manageInventory') || roleCan(req.businessRole, 'adjustInventory');
+  if (!fullEdit) {
+    if (!roleCan(req.businessRole, 'editMinimumPrice')) {
+      throw new ApiError(403, 'You cannot change the minimum price');
+    }
+    const storeId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
+    if (isStoreStaffLead(req.businessRole)) {
+      if (!storeId) throw new ApiError(403, 'No store assigned — ask your business owner to assign a store');
+      const store = await loadAssignedStore(req.businessId, storeId);
+      const onShelf = String(existing.storeId || '') === String(storeId)
+        || itemBelongsToStore(existing, storeId, store);
+      if (!onShelf) throw new ApiError(403, 'You can only set the minimum price for items in your store');
+    }
+    const target = Number(existing.targetPrice) || Number(existing.priceXaf) || 0;
+    existing.minimumPrice = assertMinimumPrice(req.body?.minimumPrice, target);
+    await existing.save();
+    return res.json({ ok: true, data: existing });
+  }
 
   const body = { ...req.body };
   delete body.business;
@@ -898,6 +925,17 @@ export const updateLoose = asyncHandler(async (req, res) => {
   } else {
     syncItemPricing({ ...body, qty: existing.qty, purchasePrice: existing.purchasePrice });
   }
+  if ('minimumPrice' in body || body.targetPrice != null) {
+    const nextTarget = body.targetPrice != null
+      ? body.targetPrice
+      : (Number(existing.targetPrice) || Number(existing.priceXaf) || 0);
+    const nextMin = 'minimumPrice' in body ? body.minimumPrice : existing.minimumPrice;
+    if (!roleCan(req.businessRole, 'editMinimumPrice')) {
+      delete body.minimumPrice;
+    } else {
+      body.minimumPrice = assertMinimumPrice(nextMin, nextTarget);
+    }
+  }
   if (body.location !== undefined) {
     await syncItemPlacementFromLocation(req.businessId, body, { existing: existing.toObject() });
   } else if (body.warehouse === undefined && existing.warehouse) {
@@ -913,7 +951,7 @@ export const updateLoose = asyncHandler(async (req, res) => {
   const fields = [
     'name', 'category', 'group', 'reorder', 'location',
     'storeNameSnapshot', 'shipmentNameSnapshot',
-    'targetPrice', 'value', 'priceXaf',
+    'targetPrice', 'minimumPrice', 'value', 'priceXaf',
     'supplierId', 'purchaseDate', 'notes', 'photos', 'icon', 'color',
     'storeId', 'warehouse', 'shipment', 'status'
   ];
@@ -1006,6 +1044,15 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
   delete updates.sku;
   delete updates.storeNameSnapshot;
   delete updates.shipmentNameSnapshot;
+  const fullEdit = roleCan(req.businessRole, 'manageInventory') || roleCan(req.businessRole, 'adjustInventory');
+  if (!fullEdit) {
+    if (!roleCan(req.businessRole, 'editMinimumPrice') || updates.minimumPrice == null) {
+      throw new ApiError(403, 'You cannot change these items');
+    }
+    const minimumPrice = updates.minimumPrice;
+    for (const key of Object.keys(updates)) delete updates[key];
+    updates.minimumPrice = minimumPrice;
+  }
   if ('category' in updates) updates.category = normalizeCategory(updates.category, 'Clothes');
   if ('group' in updates) updates.group = normalizeGroup(updates.group);
   if (updates.category) applyCategoryDefaults(updates);
@@ -1025,6 +1072,26 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
       body.priceXaf = unitXaf;
       body.value = unitXaf * onHand;
     }
+    if ('minimumPrice' in body || body.targetPrice != null) {
+      const nextTarget = body.targetPrice != null
+        ? body.targetPrice
+        : (Number(existing.targetPrice) || Number(existing.priceXaf) || 0);
+      const nextMin = 'minimumPrice' in body ? body.minimumPrice : existing.minimumPrice;
+      if (!roleCan(req.businessRole, 'editMinimumPrice')) {
+        delete body.minimumPrice;
+      } else if (isStoreStaffLead(req.businessRole)) {
+        const storeId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
+        const store = storeId ? await loadAssignedStore(req.businessId, storeId) : null;
+        const onShelf = storeId && (
+          String(existing.storeId || '') === String(storeId)
+          || itemBelongsToStore(existing, storeId, store)
+        );
+        if (!onShelf) throw new ApiError(403, 'You can only set the minimum price for items in your store');
+        body.minimumPrice = assertMinimumPrice(nextMin, nextTarget);
+      } else {
+        body.minimumPrice = assertMinimumPrice(nextMin, nextTarget);
+      }
+    }
 
     if (body.location !== undefined) {
       await syncItemPlacementFromLocation(req.businessId, body, { existing: existing.toObject() });
@@ -1038,7 +1105,7 @@ export const bulkUpdateLoose = asyncHandler(async (req, res) => {
     const fields = [
       'name', 'category', 'group', 'reorder', 'location',
       'storeNameSnapshot', 'shipmentNameSnapshot',
-      'targetPrice', 'value', 'priceXaf',
+      'targetPrice', 'minimumPrice', 'value', 'priceXaf',
       'supplierId', 'purchaseDate', 'notes', 'photos', 'icon', 'color',
       'storeId', 'warehouse', 'shipment', 'status'
     ];

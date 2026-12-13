@@ -47,6 +47,8 @@ export function usePermissions() {
     assignedWarehousesLabel: user?.assignedWarehousesLabel || assignedWarehouseNames.join(', '),
     warehouseScopeMessage: warehouseScopeMessage(assignedWarehouseNames),
     canViewCost: canViewCost(role),
+    canViewPriceRange: can(role, 'viewPriceRange'),
+    canEditMinimumPrice: can(role, 'editMinimumPrice'),
     canManageInventory: canManageInventory(role),
     canViewStores: canViewStores(role),
     canManageStores: can(role, 'manageBusiness'),

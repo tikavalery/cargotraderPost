@@ -103,6 +103,7 @@ model Item {
   purchasePrice        Float    @default(0)
   purchaseValue        Float    @default(0)
   targetPrice          Float    @default(0)
+  minimumPrice         Float    @default(0)
   priceXaf             Float    @default(0)
   value                Float    @default(0)
   currency             String   @default("XAF")
@@ -348,6 +349,7 @@ model Purchase {
   purchasePrice Float    @default(0)
   purchaseValue Float    @default(0)
   targetPrice  Float     @default(0)
+  minimumPrice Float     @default(0)
   value        Float     @default(0)
   supplierId   String?
   supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)

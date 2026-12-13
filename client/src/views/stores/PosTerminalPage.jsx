@@ -216,6 +216,19 @@ export default function PosTerminalPage() {
 
   const handleComplete = async () => {
     if (!cart.lines.length) return;
+    for (const line of cart.lines) {
+      const target = Number(line.targetPrice) || 0;
+      const minimum = Number(line.minimumPrice) || 0;
+      const price = Number(line.price) || 0;
+      if (target > 0 && price > target) {
+        showToast(t('Selling price cannot be higher than the target price'));
+        return;
+      }
+      if (minimum > 0 && price < minimum) {
+        showToast(t('Selling price cannot be lower than the minimum price'));
+        return;
+      }
+    }
     if (!displayTenderedCovers(cart.tendered, cart.totals.total, currency)) {
       showToast(t('Insufficient tendered amount'));
       return;
@@ -302,6 +315,7 @@ export default function PosTerminalPage() {
               onPromoApply={handlePromoApply}
               onPromoClear={() => { cart.setPromoCode(''); cart.setPromoPct(0); }}
               onUpdateQty={cart.updateQty}
+              onUpdatePrice={cart.updatePrice}
               onRemoveLine={cart.removeLine}
               onHold={handleHold}
               onCancel={handleCancel}

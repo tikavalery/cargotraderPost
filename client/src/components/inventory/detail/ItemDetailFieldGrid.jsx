@@ -1,5 +1,5 @@
 import { formatXaf } from '../../../utils/format';
-import { itemPurchasePrice, itemTargetPrice } from '../../../theme/inventoryConstants';
+import { itemPurchasePrice, itemTargetPrice, itemMinimumPrice } from '../../../theme/inventoryConstants';
 import { formatSupplierLabel, resolveSupplierFromList } from '../../../utils/itemDetail';
 import { usePermissions } from '../../../hooks/usePermissions';
 import { useT } from '../../../i18n/LanguageContext';
@@ -12,6 +12,7 @@ const ALL_FIELDS = [
   { label: 'Quantity', key: 'qty' },
   { label: 'Location', key: 'location' },
   { label: 'Purchase Price', key: 'purchasePrice', format: 'xaf', costOnly: true },
+  { label: 'Minimum Price', key: 'minimumPrice', format: 'minimum', rangeOnly: true },
   { label: 'Target Price', key: 'targetPrice', format: 'xaf' },
   { label: 'Supplier', key: 'supplier', format: 'supplier', costOnly: true },
   { label: 'Date Purchased', key: 'purchaseDate' },
@@ -20,6 +21,10 @@ const ALL_FIELDS = [
 
 function fieldValue(item, field, suppliers, t) {
   if (field.key === 'category') return categoryLabel(item.category, t) || '—';
+  if (field.key === 'minimumPrice') {
+    const min = itemMinimumPrice(item);
+    return min > 0 ? formatXaf(min) : '—';
+  }
   if (field.format === 'xaf') {
     if (field.key === 'purchasePrice') return formatXaf(itemPurchasePrice(item));
     return formatXaf(itemTargetPrice(item));
@@ -46,15 +51,15 @@ function fieldValue(item, field, suppliers, t) {
 }
 
 export default function ItemDetailFieldGrid({ item, suppliers }) {
-  const { canViewCost } = usePermissions();
+  const { canViewCost, canViewPriceRange } = usePermissions();
   const t = useT();
-  const fields = ALL_FIELDS.filter((f) => !f.costOnly || canViewCost);
+  const fields = ALL_FIELDS.filter((f) => (!f.costOnly || canViewCost) && (!f.rangeOnly || canViewPriceRange));
 
   return (
     <div className="at-detail-field-grid">
       {fields.map((field) => (
         <div key={field.label} className="at-detail-field">
-          <div className="at-detail-field-label">{field.label}</div>
+          <div className="at-detail-field-label">{t(field.label)}</div>
           <div className="at-detail-field-value">{fieldValue(item, field, suppliers, t)}</div>
         </div>
       ))}

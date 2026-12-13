@@ -48,6 +48,8 @@ export function usePosCart(initial = {}) {
         sku: product.sku,
         name: product.name,
         price: product.price,
+        targetPrice: product.targetPrice || product.price,
+        minimumPrice: Number(product.minimumPrice) || 0,
         qty: Math.min(qty, product.qty),
         image: product.image,
         category: product.category,
@@ -58,6 +60,14 @@ export function usePosCart(initial = {}) {
       }];
     });
     return true;
+  }, []);
+
+  const updatePrice = useCallback((key, priceXaf) => {
+    const price = Math.round(Number(priceXaf) || 0);
+    if (!price) return;
+    setLines((prev) => prev.map((l) => (
+      cartLineKey(l) === String(key) ? { ...l, price } : l
+    )));
   }, []);
 
   const updateQty = useCallback((key, delta) => {
@@ -139,6 +149,7 @@ export function usePosCart(initial = {}) {
     isMobileMoney,
     totals,
     addProduct,
+    updatePrice,
     updateQty,
     removeLine,
     clearCart,

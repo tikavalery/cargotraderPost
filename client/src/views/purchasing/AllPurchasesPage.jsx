@@ -38,7 +38,7 @@ export default function AllPurchasesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const supplierFilter = searchParams.get('supplier') || '';
   const { showToast } = useToast();
-  const { canManagePurchases, isOperationsReadOnly } = usePermissions();
+  const { canManagePurchases, canViewPriceRange, isOperationsReadOnly } = usePermissions();
   const canManage = canManagePurchases && !isOperationsReadOnly;
   const { search, setSearch } = useSyncedSearch();
   const { suppliers } = useSuppliers();
@@ -104,7 +104,8 @@ export default function AllPurchasesPage() {
       return;
     }
     const ok = exportPurchasesCsv(purchases, {
-      filename: `purchases-all-${purchases.length}.csv`
+      filename: `purchases-all-${purchases.length}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${purchases.length} purchase(s)`, 'success');
   };
@@ -114,7 +115,7 @@ export default function AllPurchasesPage() {
       showToast('No purchases to print');
       return;
     }
-    const ok = printPurchasesReport(purchases, { title: 'Purchase Report' });
+    const ok = printPurchasesReport(purchases, { title: 'Purchase Report', includePriceRange: canViewPriceRange });
     if (!ok) showToast('Allow pop-ups to print the purchase report');
   };
 
@@ -124,7 +125,8 @@ export default function AllPurchasesPage() {
       return;
     }
     const ok = exportPurchasesCsv(selection.selectedRows, {
-      filename: `purchases-selected-${selection.count}.csv`
+      filename: `purchases-selected-${selection.count}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${selection.count} selected purchase(s)`, 'success');
   };
@@ -134,7 +136,7 @@ export default function AllPurchasesPage() {
       showToast('Select purchases to print');
       return;
     }
-    const ok = printSelectedPurchases(selection.selectedRows);
+    const ok = printSelectedPurchases(selection.selectedRows, { includePriceRange: canViewPriceRange });
     if (!ok) showToast('Allow pop-ups to print selected purchases');
   };
 

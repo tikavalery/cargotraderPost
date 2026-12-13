@@ -57,6 +57,9 @@ function validateSavedPurchase(data, supplier) {
   if (!data.quantity || data.quantity <= 0) throw new ApiError(400, 'Quantity is required');
   if (!data.purchasePrice) throw new ApiError(400, 'Purchase price is required');
   if (!data.targetPrice) throw new ApiError(400, 'Target price is required');
+  if (data.minimumPrice > data.targetPrice) {
+    throw new ApiError(400, 'Minimum price cannot be higher than the target price');
+  }
   if (!supplier) throw new ApiError(400, 'Please select a supplier');
   if (!data.purchaseDate) throw new ApiError(400, 'Purchase date is required');
 }
@@ -824,6 +827,7 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
         quantity: line.quantity,
         purchasePrice: line.purchasePrice,
         targetPrice: line.targetPrice,
+        minimumPrice: line.minimumPrice,
         location: sharedLocation,
         supplierId: supplier.supplierId,
         purchaseDate,

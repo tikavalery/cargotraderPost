@@ -31,3 +31,13 @@ export function itemPurchasePrice(item) {
 export function itemTargetPrice(item) {
   return item.targetPrice || item.priceXaf || 0;
 }
+
+export function itemMinimumPrice(item) {
+  return Number(item?.minimumPrice) || 0;
+}
+
+export function minimumAboveTarget(minimum, target) {
+  const min = Number(minimum) || 0;
+  const tgt = Number(target) || 0;
+  return min > 0 && tgt > 0 && min > tgt;
+}

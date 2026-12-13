@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import PosProductThumb from './PosProductThumb';
 import { useT } from '../../i18n/LanguageContext';
 import { formatXaf } from '../../utils/format';
+import { priceRangeLabel } from '../../utils/priceRange';
 
 export default function ProductCard({ product, onPreview, onQuickAdd }) {
   const t = useT();
@@ -17,6 +18,7 @@ export default function ProductCard({ product, onPreview, onQuickAdd }) {
     lastTap.current = now;
   };
 
+  const range = priceRangeLabel(product.minimumPrice, product.targetPrice || product.price, t);
   const stockLabel = product.outOfStock
     ? t('Out of stock')
     : product.lowStock || product.qty <= 3
@@ -67,6 +69,7 @@ export default function ProductCard({ product, onPreview, onQuickAdd }) {
         <div className="pos-product-sku">{product.sku}</div>
         <div className="pos-product-price">
           {formatXaf(product.price)}
+          {range && <span className="pos-price-range">{range}</span>}
         </div>
         <div className={product.lowStock || product.qty <= 3 ? 'pos-stock-low' : 'pos-stock-ok'}>
           {stockLabel}

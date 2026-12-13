@@ -419,6 +419,26 @@ const fr = {
   'Initial Location': 'Emplacement initial',
   'Purchase Price': 'Prix d’achat',
   'Target Price': 'Prix cible',
+  'Minimum Price': 'Prix minimum',
+  Minimum: 'Minimum',
+  'Optional. Lowest price staff may accept. Leave blank to sell at the target price only.':
+    'Facultatif. Prix le plus bas que le personnel peut accepter. Laissez vide pour vendre uniquement au prix cible.',
+  'Minimum price cannot be higher than the target price':
+    'Le prix minimum ne peut pas être supérieur au prix cible',
+  'Line {n}: minimum price cannot be higher than the target price':
+    'Ligne {n} : le prix minimum ne peut pas être supérieur au prix cible',
+  'Min: {min} | Target: {target}': 'Min : {min} | Cible : {target}',
+  'Selling price': 'Prix de vente',
+  'Selling price cannot be higher than the target price':
+    'Le prix de vente ne peut pas être supérieur au prix cible',
+  'Selling price cannot be lower than the minimum price':
+    'Le prix de vente ne peut pas être inférieur au prix minimum',
+  'Set minimum price': 'Définir le prix minimum',
+  'Minimum price saved': 'Prix minimum enregistré',
+  'Edit Item': 'Modifier l’article',
+  'Item updated': 'Article mis à jour',
+  'Bargain within this range': 'Négociez dans cette fourchette',
+  'per unit': 'par unité',
   'Changing the purchase price updates the linked purchase and the Expenses total.':
     'Modifier le prix d’achat met à jour l’achat lié et le total des dépenses.',
   'Quantity is locked to protect stock and financial values. Adjust stock via transfers or sales.':
@@ -1270,6 +1290,7 @@ const fr = {
 
   'Purchase Price (XAF)': 'Prix d’achat (XAF)',
   'Target Price (XAF)': 'Prix cible (XAF)',
+  'Minimum Price (XAF)': 'Prix minimum (XAF)',
   Cost: 'Coût',
   Target: 'Cible',
   'Est. cost': 'Coût est.',

@@ -16,6 +16,7 @@ import {
 import { logInventoryActivity } from './inventoryActivityLog.js';
 import Shipment from '../models/Shipment.js';
 import { generateCategorySku, normalizeSku } from './uniqueItemSku.js';
+import { assertMinimumPrice, roundMoney } from './priceRange.js';
 import { stampNameSnapshots } from './nameSnapshots.js';
 import { purchaseExpenseDate } from './financeHelpers.js';
 
@@ -43,6 +44,10 @@ export function normalizePurchaseBody(body, existing = null) {
   const quantity = Math.max(Number(quantityRaw) || 0, body.status === 'draft' ? 0 : 1);
   const purchasePrice = Number(body.purchasePrice) || 0;
   const targetPrice = Number(body.targetPrice) || 0;
+  const minimumPrice = assertMinimumPrice(
+    body.minimumPrice != null && body.minimumPrice !== '' ? body.minimumPrice : existing?.minimumPrice,
+    targetPrice || existing?.targetPrice
+  );
   const location = body.location || existing?.location || '';
 
   const data = {
@@ -58,6 +63,7 @@ export function normalizePurchaseBody(body, existing = null) {
     purchasePrice,
     purchaseValue: purchasePrice * Math.max(quantity, 1),
     targetPrice,
+    minimumPrice,
     value: targetPrice * Math.max(quantity, 1),
     notes: (body.notes || '').slice(0, 500),
     photos: Array.isArray(body.photos) ? body.photos.slice(0, 12) : []
@@ -191,6 +197,7 @@ export function normalizePurchaseRecord(doc, supplierDoc = null) {
   let purchasePrice = parseInt(raw.purchasePrice, 10) || 0;
   let purchaseValue = parseInt(raw.purchaseValue, 10) || purchasePrice * qty;
   let targetPrice = parseInt(raw.targetPrice, 10) || 0;
+  const minimumPrice = roundMoney(raw.minimumPrice);
   let value = parseInt(raw.value, 10) || targetPrice * qty;
 
   if (!purchasePrice && purchaseValue && qty) purchasePrice = Math.round(purchaseValue / qty);
@@ -219,6 +226,7 @@ export function normalizePurchaseRecord(doc, supplierDoc = null) {
     purchasePrice,
     purchaseValue,
     targetPrice,
+    minimumPrice,
     value,
     purchaseDate,
     notes: raw.notes || '',
@@ -468,6 +476,7 @@ export async function syncPurchaseToInventory(
     location,
     status,
     targetPrice: Number(purchase.targetPrice) || 0,
+    minimumPrice: roundMoney(purchase.minimumPrice),
     purchasePrice: Number(purchase.purchasePrice) || 0,
     supplierId: supplierDoc?.supplierId || '',
     purchaseDate: purchase.purchaseDate

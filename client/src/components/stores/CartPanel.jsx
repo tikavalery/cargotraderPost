@@ -5,6 +5,69 @@ import { posApi } from '../../services/posApi';
 import PosProductThumb from './PosProductThumb';
 import { useT } from '../../i18n/LanguageContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import { fromXaf, toXaf } from '../../constants/financeConstants';
+import { priceRangeLabel } from '../../utils/priceRange';
+import { useToast } from '../../context/ToastContext';
+
+function SalePriceEditor({ line, onCommit }) {
+  const t = useT();
+  const { currency } = useCurrency();
+  const { showToast } = useToast();
+  const [draft, setDraft] = useState('');
+  const [focused, setFocused] = useState(false);
+  const display = fromXaf(line.price, currency);
+  const range = priceRangeLabel(line.minimumPrice, line.targetPrice || line.price, t);
+  const canBargain = Number(line.minimumPrice) > 0
+    && Number(line.targetPrice || line.price) > Number(line.minimumPrice);
+
+  const commit = () => {
+    setFocused(false);
+    const typed = Number(draft);
+    if (!draft || !Number.isFinite(typed) || typed <= 0) return;
+    const target = Number(line.targetPrice) || Number(line.price) || 0;
+    const minimum = Number(line.minimumPrice) || 0;
+    let xaf = Math.round(Number(toXaf(typed, currency)) || 0);
+    if (target > 0 && xaf > target) {
+      xaf = target;
+      showToast(t('Selling price cannot be higher than the target price'));
+    } else if (minimum > 0 && xaf < minimum) {
+      xaf = minimum;
+      showToast(t('Selling price cannot be lower than the minimum price'));
+    }
+    onCommit(xaf);
+  };
+
+  return (
+    <>
+      {range && <div className="pos-price-range">{range}</div>}
+      {canBargain ? (
+        <label className="pos-sale-price">
+          <span>{t('Selling price')}</span>
+          <input
+            className="pos-sale-price-input"
+            type="number"
+            min="0"
+            step="any"
+            value={focused ? draft : display}
+            onFocus={() => {
+              setFocused(true);
+              setDraft(display == null ? '' : String(display));
+            }}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            aria-label={t('Selling price')}
+          />
+        </label>
+      ) : (
+        <div className="pos-cart-line-price">{formatXaf(line.price)}</div>
+      )}
+    </>
+  );
+}
 
 export default function CartPanel({
   lines,
@@ -17,6 +80,7 @@ export default function CartPanel({
   onPromoApply,
   onPromoClear,
   onUpdateQty,
+  onUpdatePrice,
   onRemoveLine,
   onHold,
   onCancel
@@ -94,7 +158,10 @@ export default function CartPanel({
                     <div className="pos-cart-line-meta">
                       {t(line.catLabel || line.category || '')}
                     </div>
-                    <div className="pos-cart-line-price">{formatXaf(line.price)}</div>
+                    <SalePriceEditor
+                      line={line}
+                      onCommit={(priceXaf) => onUpdatePrice?.(cartLineKey(line), priceXaf)}
+                    />
                   </div>
                   <button
                     type="button"

@@ -1,4 +1,5 @@
 import { formatXaf } from '../../utils/format';
+import { priceRangeLabel } from '../../utils/priceRange';
 import PosProductThumb from './PosProductThumb';
 import { useT } from '../../i18n/LanguageContext';
 
@@ -35,6 +36,12 @@ export default function ProductDetailModal({ product, open, onClose, onAdd }) {
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--primary)' }}>
             {formatXaf(product.price)}
           </div>
+          {priceRangeLabel(product.minimumPrice, product.targetPrice || product.price, t) && (
+            <div className="pos-price-range pos-price-range-detail">
+              {priceRangeLabel(product.minimumPrice, product.targetPrice || product.price, t)}
+              <span className="pos-price-range-hint">{t('Bargain within this range')}</span>
+            </div>
+          )}
           <dl className="pos-detail-meta">
             <div>
               <dt>{t('Category')}</dt>

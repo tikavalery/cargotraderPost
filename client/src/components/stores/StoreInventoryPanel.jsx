@@ -43,7 +43,7 @@ export default function StoreInventoryPanel({
 }) {
   const t = useT();
   const { showToast } = useToast();
-  const { canViewCost, canManageSales, isInventoryController } = usePermissions();
+  const { canViewCost, canManageSales, canViewPriceRange, canEditMinimumPrice, canManageInventory, isInventoryController } = usePermissions();
   const [tab, setTab] = useState('stock');
   const [editItem, setEditItem] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
@@ -121,7 +121,8 @@ export default function StoreInventoryPanel({
     }
     const slug = (store?.name || storeId || 'store').replace(/\s+/g, '-').toLowerCase();
     const ok = exportInventoryCsv(stockRows, {
-      filename: `store-inventory-${slug}-${stockRows.length}.csv`
+      filename: `store-inventory-${slug}-${stockRows.length}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${stockRows.length} item(s)`, 'success');
   };
@@ -132,6 +133,7 @@ export default function StoreInventoryPanel({
       return;
     }
     const ok = printInventoryReport(stockRows, {
+      includePriceRange: canViewPriceRange,
       title: t('Store Inventory Report — {name}', {
         name: store?.name || t('Store')
       })
@@ -145,7 +147,8 @@ export default function StoreInventoryPanel({
       return;
     }
     const ok = exportInventoryCsv(selection.selectedRows, {
-      filename: `store-inventory-selected-${selection.count}.csv`
+      filename: `store-inventory-selected-${selection.count}.csv`,
+      includePriceRange: canViewPriceRange
     });
     if (ok) showToast(`Exported ${selection.count} selected item(s)`, 'success');
   };
@@ -402,6 +405,7 @@ export default function StoreInventoryPanel({
                 <col className="wh-stock-col-category" />
                 <col className="wh-stock-col-qty" />
                 <col className="wh-stock-col-price" />
+                {canViewPriceRange && <col className="wh-stock-col-price" />}
                 <col className="wh-stock-col-price" />
                 <col className="wh-stock-col-date" />
                 <col className="wh-stock-col-actions" />
@@ -425,6 +429,7 @@ export default function StoreInventoryPanel({
                   <th>{t('Category')}</th>
                   <th>{t('Qty')}</th>
                   <th>{t('Purchase Price')}</th>
+                  {canViewPriceRange && <th>{t('Minimum Price')}</th>}
                   <th>{t('Target Price')}</th>
                   <th>{t('Purchased')}</th>
                   <th>{t('Actions')}</th>
@@ -433,7 +438,7 @@ export default function StoreInventoryPanel({
               <tbody>
                 {!stockRows.length && !loading && (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                    <td colSpan={canViewPriceRange ? 11 : 10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                       {category || searchDebounced
                         ? t('No items match these filters.')
                         : 'No items on this store shelf yet — transfer stock from a warehouse'}
@@ -442,7 +447,7 @@ export default function StoreInventoryPanel({
                 )}
                 {loading && !stockRows.length && (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
+                    <td colSpan={canViewPriceRange ? 11 : 10} style={{ textAlign: 'center', padding: 32, color: 'var(--text-light)' }}>
                       <i className="fas fa-spinner fa-spin" /> Loading…
                     </td>
                   </tr>
@@ -479,6 +484,11 @@ export default function StoreInventoryPanel({
                       <Td label="Purchase Price" className="val-cell">
                         {formatXaf(row.purchasePrice)}
                       </Td>
+                      {canViewPriceRange && (
+                        <Td label="Minimum Price" className="val-cell">
+                          {Number(row.minimumPrice) > 0 ? formatXaf(row.minimumPrice) : '—'}
+                        </Td>
+                      )}
                       <Td label="Target Price" className="val-cell">
                         {formatXaf(row.targetPrice)}
                       </Td>
@@ -502,11 +512,11 @@ export default function StoreInventoryPanel({
                             <i className="fas fa-exchange-alt" />
                           </button>
                         )}
-                        {isInventoryController && (
+                        {(canEditMinimumPrice || isInventoryController) && (
                           <button
                             type="button"
                             className="btn-action-icon edit"
-                            title="Adjust quantity"
+                            title={canManageInventory ? t('Edit Item') : t('Set minimum price')}
                             onClick={() => setEditItem(row)}
                           >
                             <i className="fas fa-pen" />
@@ -544,6 +554,7 @@ export default function StoreInventoryPanel({
         open={Boolean(editItem)}
         mode="edit"
         item={editItem}
+        minimumPriceOnly={canEditMinimumPrice && !canManageInventory}
         locations={editItem?.location ? [editItem.location] : []}
         suppliers={[]}
         onClose={() => { if (!editSaving) setEditItem(null); }}
@@ -553,7 +564,7 @@ export default function StoreInventoryPanel({
           setEditSaving(true);
           try {
             await inventoryItemsApi.update(id, payload);
-            showToast(t('Quantity updated'), 'success');
+            showToast(t(canManageInventory ? 'Item updated' : 'Minimum price saved'), 'success');
             setEditItem(null);
             emitInventoryChanged();
             await refetch?.();

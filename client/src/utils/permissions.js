@@ -20,6 +20,18 @@ export const PERMISSIONS = {
   pickWarehouse: ['Business Owner', 'Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
   viewCost: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
+  viewPriceRange: [
+    'Business Owner',
+    'Manager',
+    'Accountant',
+    'Store Clerk',
+    'Cashier',
+    'Stock Clerk',
+    'Store Supervisor',
+    'Store Manager',
+    'Admin'
+  ],
+  editMinimumPrice: ['Business Owner', 'Manager', 'Store Supervisor', 'Store Manager', 'Admin'],
   viewPurchases: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
   viewPurchasingStats: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
   managePurchases: ['Business Owner', 'Manager', 'Admin'],

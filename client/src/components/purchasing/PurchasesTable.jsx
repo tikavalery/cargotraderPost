@@ -3,6 +3,7 @@ import PurchaseTableFooter from './PurchaseTableFooter';
 import PurchaseBulkActions from './PurchaseBulkActions';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import { useT } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../hooks/usePermissions';
 
 export default function PurchasesTable({
   rows,
@@ -18,6 +19,8 @@ export default function PurchasesTable({
   emptyMessage = 'No purchases recorded yet'
 }) {
   const t = useT();
+  const { canViewPriceRange } = usePermissions();
+  const colSpan = canViewPriceRange ? 13 : 12;
   const { selectedIds, toggleRow, toggleAll, visibleIds, allVisibleSelected, someVisibleSelected } =
     selection;
   const count = selection.count;
@@ -154,6 +157,7 @@ export default function PurchasesTable({
               <th>Qty</th>
               <th>{t('Initial Location')}</th>
               <th>Purchase Price</th>
+              {canViewPriceRange && <th>{t('Minimum Price')}</th>}
               <th>Target Price</th>
               <th>Purchased</th>
               <th>Record Status</th>
@@ -162,21 +166,21 @@ export default function PurchasesTable({
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={12} className="pur-empty-cell">
+                <td colSpan={colSpan} className="pur-empty-cell">
                   <i className="fas fa-spinner fa-spin" /> Loading purchases…
                 </td>
               </tr>
             )}
             {!loading && error && (
               <tr>
-                <td colSpan={12} className="pur-empty-cell pur-error-cell">
+                <td colSpan={colSpan} className="pur-empty-cell pur-error-cell">
                   {error}
                 </td>
               </tr>
             )}
             {!loading && !error && rows.length === 0 && (
               <tr>
-                <td colSpan={12} className="pur-empty-cell">
+                <td colSpan={colSpan} className="pur-empty-cell">
                   {t(emptyMessage)}
                 </td>
               </tr>
