@@ -671,12 +671,7 @@ const fr = {
   'Promo code': 'Code promo',
   'Clear promo': 'Effacer le code promo',
   'Invalid promo code': 'Code promo invalide',
-  'Only cash is accepted for now. Card/POS is coming soon.':
-    'Seul le paiement en espèces est accepté pour le moment. Carte/POS arrive bientôt.',
   Cash: 'Espèces',
-  'Card / POS': 'Carte / POS',
-  'Coming soon': 'Bientôt',
-  'Card / POS payments coming soon': 'Paiements Carte / POS bientôt disponibles',
   'AMOUNT TENDERED': 'MONTANT REÇU',
   'CHANGE DUE': 'MONNAIE À RENDRE',
   'COMPLETE SALE': 'FINALISER LA VENTE',

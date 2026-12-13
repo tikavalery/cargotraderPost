@@ -1,7 +1,5 @@
 /* Stores & Sales / POS module */
 :root {
-  --mtn: #FFCC00;
-  --orange-money: #FF6600;
   --whatsapp: #25D366;
 }
 
@@ -1863,16 +1861,6 @@
 }
 
 /* Payment */
-.pos-pay-note {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  border: 1px solid rgba(26, 60, 94, 0.15);
-  background: rgba(26, 60, 94, 0.05);
-  font-size: 12px;
-  color: var(--text-mid);
-  line-height: 1.4;
-}
 .pos-pay-methods { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .pos-pay-btn {
   width: 100%; min-height: 44px; padding: 10px 14px; border-radius: var(--radius);
@@ -1881,38 +1869,6 @@
 }
 .pos-pay-btn i { width: 20px; text-align: center; }
 .pos-pay-btn.active-cash { background: var(--success); border-color: var(--success); color: #fff; }
-.pos-pay-btn.pos-pay-coming-soon {
-  justify-content: space-between;
-  opacity: 0.55;
-  cursor: not-allowed;
-  background: var(--bg, #f5f6f8);
-  color: var(--text-light);
-}
-.pos-pay-btn.pos-pay-coming-soon:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.pos-pay-btn-main {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.pos-pay-soon-badge {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.06);
-  color: var(--text-mid);
-  white-space: nowrap;
-}
-.pos-pay-btn.mtn { background: var(--mtn); border-color: var(--mtn); font-weight: 800; }
-.pos-pay-btn.mtn.active { box-shadow: 0 0 0 2px var(--secondary); }
-.pos-pay-btn.orange-money { background: var(--orange-money); border-color: var(--orange-money); color: #fff; }
-.pos-pay-btn.orange-money.active { box-shadow: 0 0 0 2px var(--secondary); }
-.pos-pay-btn.card.active { border-color: var(--secondary); background: var(--bg); }
 
 .pos-cash-section label { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; color: var(--text-light); margin-bottom: 6px; }
 .pos-tendered-input {

@@ -48,10 +48,6 @@ export default function PaymentPanel({
         </div>
       </div>
       <div className="pos-card-body">
-        <p className="pos-pay-note" role="status">
-          {t('Only cash is accepted for now. Card/POS is coming soon.')}
-        </p>
-
         <div className="pos-pay-methods">
           <button
             type="button"
@@ -59,18 +55,6 @@ export default function PaymentPanel({
             onClick={() => onPaymentChange('Cash')}
           >
             <i className="fas fa-money-bill-wave" /> {t('Cash')}
-          </button>
-          <button
-            type="button"
-            className="pos-pay-btn pos-pay-coming-soon"
-            disabled
-            title={t('Card / POS payments coming soon')}
-            aria-disabled="true"
-          >
-            <span className="pos-pay-btn-main">
-              <i className="fas fa-credit-card" /> {t('Card / POS')}
-            </span>
-            <span className="pos-pay-soon-badge">{t('Coming soon')}</span>
           </button>
         </div>
 
