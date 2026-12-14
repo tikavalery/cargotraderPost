@@ -188,7 +188,7 @@ export const purchasesApi = {
   update: (id, data) => api.put(`/purchases/${id}`, data),
   bulkUpdate: (ids, updates) => api.patch('/purchases/bulk', { ids, updates }),
   remove: (id) => api.delete(`/purchases/${id}`),
-  bulkDelete: (ids) => api.delete('/purchases/bulk', { data: { ids } })
+  bulkDelete: (ids, extra = {}) => api.delete('/purchases/bulk', { data: { ids, ...extra } })
 };
 
 export const suppliersApi = {

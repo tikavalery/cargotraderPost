@@ -4,6 +4,7 @@ import AppShell from '../../layout/AppShell';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import PurchasesTable from '../../components/purchasing/PurchasesTable';
 import PurchaseViewModal from '../../components/purchasing/PurchaseViewModal';
+import PurchaseDeleteModal from '../../components/purchasing/PurchaseDeleteModal';
 import TablePagination from '../../components/common/TablePagination';
 import { usePurchases } from '../../hooks/usePurchases';
 import { useSuppliers } from '../../hooks/useSuppliers';
@@ -68,6 +69,8 @@ export default function AllPurchasesPage() {
   });
   const [viewId, setViewId] = useState(null);
   const [viewPreview, setViewPreview] = useState(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteSaving, setDeleteSaving] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => setQuerySearch(search.trim()), 300);
@@ -149,20 +152,26 @@ export default function AllPurchasesPage() {
     if (id) navigate(`/purchasing/new?edit=${encodeURIComponent(id)}`);
   };
 
-  const handleBulkDelete = async () => {
-    const ids = [...selection.selectedIds];
+  const deleteLines = selection.selectedRows.map((row) => ({
+    id: row.selectId || row.id,
+    name: row.itemName || 'Purchase',
+    sku: row.sku || '',
+    supplier: row.supplierName || '',
+    qty: row.quantity ?? 0,
+    status: row.status || ''
+  }));
+
+  const handleBulkDelete = () => {
+    if (!deleteLines.length || deleteSaving) return;
+    setDeleteOpen(true);
+  };
+
+  const handleConfirmDelete = async ({ reason, note, ids }) => {
     if (!ids.length) return;
-
-    const names = selection.selectedRows.map((r) => r.itemName).filter(Boolean);
-    const msg =
-      ids.length === 1 && names[0]
-        ? `Delete purchase "${names[0]}"?`
-        : `Delete ${ids.length} selected purchase record(s)?`;
-
-    if (!window.confirm(msg)) return;
-
+    setDeleteSaving(true);
     try {
-      const deleted = await bulkDelete(ids);
+      const deleted = await bulkDelete(ids, { reason, note });
+      setDeleteOpen(false);
       selection.clearSelection();
       showToast(
         deleted === 1 ? 'Purchase deleted' : `${deleted} purchase(s) deleted`,
@@ -170,6 +179,8 @@ export default function AllPurchasesPage() {
       );
     } catch (e) {
       showToast(e.response?.data?.message || 'Failed to delete purchases');
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -406,6 +417,15 @@ export default function AllPurchasesPage() {
         preview={viewPreview}
         onClose={closeView}
         canEdit={canManage}
+      />
+      <PurchaseDeleteModal
+        open={deleteOpen && canManage}
+        lines={deleteLines}
+        saving={deleteSaving}
+        onClose={() => {
+          if (!deleteSaving) setDeleteOpen(false);
+        }}
+        onConfirm={handleConfirmDelete}
       />
     </AppShell>
   );

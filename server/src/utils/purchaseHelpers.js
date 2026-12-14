@@ -382,7 +382,7 @@ export async function assertPurchaseQuantityEditable(businessId, purchaseOrId, p
 /** Write inbound/outbound log for purchase stock changes. */
 export async function logPurchaseStockMovement(
   purchase,
-  { qtyDelta, userName = 'System', action = 'edit' } = {}
+  { qtyDelta, userName = 'System', action = 'edit', reason = '', note = '' } = {}
 ) {
   const delta = Number(qtyDelta) || 0;
   if (!delta) return;
@@ -398,6 +398,8 @@ export async function logPurchaseStockMovement(
   let desc;
   if (action === 'delete' || action === 'remove') {
     desc = `Removed ${absQty}× ${itemName} — purchase deleted${pid}`;
+    const why = [String(reason || '').trim(), String(note || '').trim()].filter(Boolean).join('. ');
+    if (why) desc = `${desc}. ${why}`.slice(0, 500);
   } else if (type === 'inbound') {
     if (action === 'restock') desc = `Restocked ${absQty}× ${itemName} from purchase${pid}`;
     else if (action === 'edit') desc = `Increased ${absQty}× ${itemName} from purchase edit${pid}`;
@@ -571,7 +573,7 @@ export async function syncPurchaseToInventory(
 export async function removeInventoryForPurchase(
   businessId,
   purchaseId,
-  { userName = 'System', purchase = null } = {}
+  { userName = 'System', purchase = null, reason = '', note = '' } = {}
 ) {
   const purchaseOid = purchase?._id || purchase?.id;
   const or = [
@@ -587,7 +589,7 @@ export async function removeInventoryForPurchase(
       const qty = Math.max(Number(purchase.quantity) || 0, 1);
       await logPurchaseStockMovement(
         { ...purchase, business: businessId, purchaseId },
-        { qtyDelta: -qty, userName, action: 'delete' }
+        { qtyDelta: -qty, userName, action: 'delete', reason, note }
       );
     }
     return null;
@@ -604,7 +606,7 @@ export async function removeInventoryForPurchase(
       storeId: item.storeId,
       purchaseDate: purchase?.purchaseDate
     },
-    { qtyDelta: -qty, userName, action: 'delete' }
+    { qtyDelta: -qty, userName, action: 'delete', reason, note }
   );
   await Item.deleteOne({ _id: item._id });
   return item;
@@ -667,7 +669,7 @@ export async function applyRestockToInventory(purchase, previousQuantity = 0, { 
   return item;
 }
 
-export async function reverseRestockFromInventory(purchase, { userName = 'System' } = {}) {
+export async function reverseRestockFromInventory(purchase, { userName = 'System', reason = '', note = '' } = {}) {
   if (!purchase?.restockOf) return;
   const qty = Math.max(Number(purchase.quantity) || 0, 0);
   if (!qty) return;
@@ -685,6 +687,6 @@ export async function reverseRestockFromInventory(purchase, { userName = 'System
       warehouse: item.warehouse,
       storeId: item.storeId
     },
-    { qtyDelta: -qty, userName, action: 'delete' }
+    { qtyDelta: -qty, userName, action: 'delete', reason, note }
   );
 }
