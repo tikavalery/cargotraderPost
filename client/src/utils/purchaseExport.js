@@ -61,6 +61,15 @@ function openPrintWindow(title, bodyHtml) {
     .kpi div { background: #F4F7FA; border-radius: 8px; padding: 10px 14px; min-width: 120px; }
     .kpi strong { display: block; font-size: 18px; color: #1A3C5E; }
     .kpi span { font-size: 11px; color: #8A97A8; }
+    .slip {
+      border: 1.5px solid #1A3C5E; border-radius: 10px; padding: 18px 20px;
+      margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid;
+    }
+    .slip-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .slip-id { font-family: ui-monospace, monospace; font-weight: 700; color: #1A3C5E; }
+    .slip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 12px; }
+    .slip-grid span { color: #8A97A8; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
+    .slip-notes { margin-top: 12px; font-size: 12px; color: #5A6A7A; }
     @media print {
       body { margin: 12px; }
       .no-print { display: none !important; }
@@ -126,20 +135,58 @@ export function exportPurchasesCsv(purchases, { filename, includePriceRange = fa
   return true;
 }
 
-function purchaseReportTable(purchases = [], { includePriceRange = false } = {}) {
-  const headers = [
-    'ID',
-    'Item',
-    'SKU',
-    'Supplier',
-    'Qty',
-    'Location',
-    'Purchase',
-    ...(includePriceRange ? ['Minimum'] : []),
-    'Target',
-    'Date',
-    'Status'
-  ];
+/** Print detail slips for selected purchases. */
+export function printSelectedPurchases(purchases = [], { includePriceRange = false } = {}) {
+  if (!purchases.length) return false;
+
+  const slips = purchases
+    .map((p) => {
+      const id = p.purchaseId || p.id || '—';
+      return `<div class="slip">
+        <div class="slip-head">
+          <div>
+            <h1 style="font-size:16px;margin:0">Purchase Record</h1>
+            <div class="sub" style="margin:4px 0 0">CargoTrader</div>
+          </div>
+          <div class="slip-id">${escapeHtml(id)}</div>
+        </div>
+        <div class="slip-grid">
+          <div><span>Item</span>${escapeHtml(p.itemName || '—')}</div>
+          <div><span>SKU</span>${escapeHtml(p.sku || '—')}</div>
+          <div><span>Category</span>${escapeHtml(p.category || '—')}</div>
+          <div><span>Supplier</span>${escapeHtml(supplierName(p) || '—')}</div>
+          <div><span>Qty</span>${p.quantity ?? 0}</div>
+          <div><span>Location</span>${escapeHtml(p.location || '—')}</div>
+          <div><span>Purchase Price</span>${escapeHtml(formatXaf(p.purchasePrice || 0))}</div>
+          ${includePriceRange ? `<div><span>Minimum Price</span>${escapeHtml(Number(p.minimumPrice) > 0 ? formatXaf(p.minimumPrice) : '—')}</div>` : ''}
+          <div><span>Target Price</span>${escapeHtml(formatXaf(p.targetPrice || 0))}</div>
+          <div><span>Purchased</span>${escapeHtml(p.purchaseDate || '—')}</div>
+          <div><span>Status</span>${escapeHtml(statusLabel(p.status))}</div>
+        </div>
+        ${
+          p.notes
+            ? `<div class="slip-notes"><strong>Notes:</strong> ${escapeHtml(p.notes)}</div>`
+            : ''
+        }
+      </div>`;
+    })
+    .join('');
+
+  return openPrintWindow(
+    'Selected Purchases',
+    `<p class="sub">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
+     ${slips}`
+  );
+}
+
+/** Print a purchases summary report. */
+export function printPurchasesReport(purchases = [], { title = 'Purchase Report', includePriceRange = false } = {}) {
+  const totalQty = purchases.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+  const totalCost = purchases.reduce((s, p) => s + (Number(p.purchaseValue) || 0), 0);
+  const totalTarget = purchases.reduce((s, p) => s + (Number(p.value) || 0), 0);
+  const saved = purchases.filter((p) => p.status === 'saved').length;
+  const drafts = purchases.filter((p) => p.status === 'draft').length;
+
   const rows = purchases
     .map((p) => {
       const cells = [
@@ -160,33 +207,22 @@ function purchaseReportTable(purchases = [], { includePriceRange = false } = {})
       return `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
     })
     .join('');
-  const head = headers.map((h) => `<th>${h}</th>`).join('');
-  const empty = `<tr><td colspan="${headers.length}">No purchases</td></tr>`;
-  return `<table>
-       <thead><tr>${head}</tr></thead>
-       <tbody>${rows || empty}</tbody>
-     </table>`;
-}
 
-/** Print selected purchases in the same table as the purchase report, without the totals. */
-export function printSelectedPurchases(purchases = [], { includePriceRange = false } = {}) {
-  if (!purchases.length) return false;
-
-  return openPrintWindow(
-    'Selected Purchases',
-    `<h1>Selected Purchases</h1>
-     <p class="sub">Generated ${escapeHtml(new Date().toLocaleString())} · CargoTrader</p>
-     ${purchaseReportTable(purchases, { includePriceRange })}`
-  );
-}
-
-/** Print a purchases summary report. */
-export function printPurchasesReport(purchases = [], { title = 'Purchase Report', includePriceRange = false } = {}) {
-  const totalQty = purchases.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
-  const totalCost = purchases.reduce((s, p) => s + (Number(p.purchaseValue) || 0), 0);
-  const totalTarget = purchases.reduce((s, p) => s + (Number(p.value) || 0), 0);
-  const saved = purchases.filter((p) => p.status === 'saved').length;
-  const drafts = purchases.filter((p) => p.status === 'draft').length;
+  const head = [
+    'ID',
+    'Item',
+    'SKU',
+    'Supplier',
+    'Qty',
+    'Location',
+    'Purchase',
+    ...(includePriceRange ? ['Minimum'] : []),
+    'Target',
+    'Date',
+    'Status'
+  ]
+    .map((h) => `<th>${h}</th>`)
+    .join('');
 
   return openPrintWindow(
     title,
@@ -200,6 +236,9 @@ export function printPurchasesReport(purchases = [], { title = 'Purchase Report'
        <div><strong>${saved}</strong><span>Saved</span></div>
        <div><strong>${drafts}</strong><span>Drafts</span></div>
      </div>
-     ${purchaseReportTable(purchases, { includePriceRange })}`
+     <table>
+       <thead><tr>${head}</tr></thead>
+       <tbody>${rows || '<tr><td colspan="10">No purchases</td></tr>'}</tbody>
+     </table>`
   );
 }

@@ -47,6 +47,7 @@ import { canViewCost } from '../utils/costRedaction.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
 import { generateCategorySku, normalizeSku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
+import { deleteInventoryStock } from '../utils/inventoryItemDelete.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 
@@ -1000,6 +1001,29 @@ export const removeLoose = asyncHandler(async (req, res) => {
   await Item.deleteOne({ _id: doc._id });
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, message: 'Deleted' });
+});
+
+export const removeInventoryStock = asyncHandler(async (req, res) => {
+  let result;
+  try {
+    result = await deleteInventoryStock(req.businessId, req.body.lines, {
+      reason: req.body.reason,
+      note: req.body.note,
+      userName: req.userDoc?.name || req.userDoc?.email || 'Staff',
+      assertAccess: (item) => assertWorkerItemAccess(req, item)
+    });
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(err.statusCode || 400, err.message);
+  }
+  invalidateFinanceSync(req.businessId);
+  const units = result.units;
+  res.json({
+    ok: true,
+    removed: result.removed,
+    units,
+    message: units === 1 ? '1 unit deleted' : `${units} units deleted`
+  });
 });
 
 export const bulkDeleteLoose = asyncHandler(async (req, res) => {

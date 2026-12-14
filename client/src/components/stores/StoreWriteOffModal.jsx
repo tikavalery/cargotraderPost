@@ -10,7 +10,8 @@ export default function StoreWriteOffModal({
   onConfirm,
   title = 'Write off store stock',
   subtitle = 'These units leave the shelf. The purchase stays on record, and the store inventory value drops by what you remove.',
-  notePlaceholder = 'Why are these goods leaving the shelf?'
+  notePlaceholder = 'Why are these goods leaving the shelf?',
+  confirmLabel = 'Write off'
 }) {
   const t = useT();
   const [reason, setReason] = useState('');
@@ -29,7 +30,7 @@ export default function StoreWriteOffModal({
   if (!open) return null;
 
   const noteOk = note.trim().length > 0;
-  const canSubmit = Boolean(reason) && noteOk && !saving;
+  const canSubmit = Boolean(reason) && noteOk && !saving && lines.length > 0;
 
   const submit = (event) => {
     event.preventDefault();
@@ -130,7 +131,7 @@ export default function StoreWriteOffModal({
               {t('Cancel')}
             </button>
             <button type="submit" className="store-writeoff-submit" disabled={!canSubmit}>
-              {saving ? t('Saving…') : t('Write off')}
+              {saving ? t('Saving…') : t(confirmLabel)}
             </button>
           </div>
         </form>

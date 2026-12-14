@@ -76,8 +76,8 @@ export function usePurchases(options = {}) {
   }, [refetch]);
 
   const bulkDelete = useCallback(
-    async (ids, extra = {}) => {
-      const res = await purchasesApi.bulkDelete(ids, extra);
+    async (ids) => {
+      const res = await purchasesApi.bulkDelete(ids);
       emitInventoryChanged();
       await refetch();
       return res.data.deleted ?? ids.length;

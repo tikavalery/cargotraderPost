@@ -22,6 +22,7 @@ router.get('/items', authorizePermission('viewInventory'), ctrl.listLoose);
 router.get('/items/scan/:code', authorizePermission('viewInventory'), ctrl.scanItem);
 router.get('/items/:id', authorizePermission('viewInventory'), ctrl.getLooseOne);
 router.post('/items', authorizePermission('manageInventory'), enforceInventoryLimit, ctrl.createLoose);
+router.post('/items/removals', authorizePermission('manageInventory'), ctrl.removeInventoryStock);
 const adjustAuth = authorizeAnyPermission('manageInventory', 'adjustInventory', 'editMinimumPrice');
 router.put('/items/:id', adjustAuth, ctrl.updateLoose);
 router.patch('/items/bulk', adjustAuth, ctrl.bulkUpdateLoose);

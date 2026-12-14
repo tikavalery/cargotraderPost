@@ -188,7 +188,7 @@ export const purchasesApi = {
   update: (id, data) => api.put(`/purchases/${id}`, data),
   bulkUpdate: (ids, updates) => api.patch('/purchases/bulk', { ids, updates }),
   remove: (id) => api.delete(`/purchases/${id}`),
-  bulkDelete: (ids, extra = {}) => api.delete('/purchases/bulk', { data: { ids, ...extra } })
+  bulkDelete: (ids) => api.delete('/purchases/bulk', { data: { ids } })
 };
 
 export const suppliersApi = {
@@ -232,6 +232,7 @@ export const inventoryItemsApi = {
   update: (id, data) => api.put(`/inventory/items/${id}`, data),
   remove: (id) => api.delete(`/inventory/items/${id}`),
   bulkDelete: (ids) => api.delete('/inventory/items', { data: { ids } }),
+  removeStock: (data) => api.post('/inventory/items/removals', data),
   bulkUpdate: (ids, updates) => api.patch('/inventory/items/bulk', { ids, updates }),
   scan: (code) => api.get(`/inventory/items/scan/${encodeURIComponent(code)}`),
   stats: () => api.get('/inventory/stats'),

@@ -18,6 +18,7 @@ import AddEditItemModal from '../../components/inventory/modals/AddEditItemModal
 import ManageGroupsModal from '../../components/inventory/modals/ManageGroupsModal';
 import ViewItemModal from '../../components/inventory/modals/ViewItemModal';
 import ScanQrModal from '../../components/inventory/modals/ScanQrModal';
+import StoreWriteOffModal from '../../components/stores/StoreWriteOffModal';
 import ViewQrModal from '../../components/inventory/modals/ViewQrModal';
 import { useInventoryQr } from '../../hooks/useInventoryQr';
 import { useInventoryScanHandlers } from '../../hooks/useInventoryScanHandlers';
@@ -81,6 +82,8 @@ export default function IndividualItemsPage() {
   }, [canViewCost, sort]);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteSaving, setDeleteSaving] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [viewItemId, setViewItemId] = useState(null);
@@ -218,16 +221,43 @@ export default function IndividualItemsPage() {
       return;
     }
     if (action === 'bulk-delete') {
-      if (!canManageInventory) return;
-      if (!window.confirm(`Delete ${selection.count} selected item(s)? This cannot be undone.`)) return;
-      inventoryItemsApi
-        .bulkDelete([...selection.selected])
-        .then(() => {
-          showToast('Items deleted', 'success');
-          selection.clear();
-          refreshAll();
-        })
-        .catch((err) => showToast(err.response?.data?.message || 'Delete failed'));
+      if (!canManageInventory || !selection.count) return;
+      const removable = selection.selectedItems.some((item) => Math.floor(Number(item.qty) || 0) > 0);
+      if (!removable) {
+        showToast(t('These items have no units to delete'));
+        return;
+      }
+      setDeleteOpen(true);
+    }
+  };
+
+  const deleteLines = selection.selectedItems
+    .map((item) => ({
+      id: item._id || item.id,
+      name: item.name || t('Item'),
+      sku: item.sku || '',
+      onHand: Math.max(0, Math.floor(Number(item.qty) || 0))
+    }))
+    .filter((item) => item.id && item.onHand > 0);
+
+  const handleDelete = async ({ reason, note, lines }) => {
+    if (!canManageInventory) return;
+    setDeleteSaving(true);
+    try {
+      const res = await inventoryItemsApi.removeStock({ reason, note, lines });
+      const units = Number(res.data?.units) || lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+      showToast(
+        units === 1 ? t('1 unit deleted') : t('{count} units deleted', { count: units }),
+        'success'
+      );
+      setDeleteOpen(false);
+      selection.clear();
+      emitInventoryChanged();
+      await refreshAll();
+    } catch (err) {
+      showToast(t(err.response?.data?.message || 'Could not delete this stock'));
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -355,6 +385,22 @@ export default function IndividualItemsPage() {
           onScan={handleScanCode}
           loading={lookupLoading}
         />
+
+        {canManageInventory && (
+          <StoreWriteOffModal
+            open={deleteOpen}
+            lines={deleteLines}
+            saving={deleteSaving}
+            title="Delete inventory items"
+            subtitle="These units leave inventory. The purchase stays on record. Remove every unit and the item disappears from this list."
+            notePlaceholder="Why are these items leaving inventory?"
+            confirmLabel="Delete"
+            onClose={() => {
+              if (!deleteSaving) setDeleteOpen(false);
+            }}
+            onConfirm={handleDelete}
+          />
+        )}
       </div>
     </AppShell>
   );
