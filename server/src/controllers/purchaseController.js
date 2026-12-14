@@ -23,6 +23,10 @@ import {
 } from '../utils/purchaseHelpers.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import {
+  normalizePurchaseDeleteNote,
+  normalizePurchaseDeleteReason
+} from '../constants/purchaseDelete.js';
+import {
   analyzePurchaseImageFromDataUrl,
   analyzePurchaseReceiptFromDataUrl,
   matchBulkItemPhotosToLines
@@ -104,15 +108,17 @@ async function removePurchaseFinanceEntry(businessId, purchaseId) {
   });
 }
 
-async function removePurchaseInventoryImpact(doc, { userName } = {}) {
+async function removePurchaseInventoryImpact(doc, { userName, reason = '', note = '' } = {}) {
   if (doc.status !== 'saved') return;
   if (doc.restockOf) {
-    await reverseRestockFromInventory(doc, { userName });
+    await reverseRestockFromInventory(doc, { userName, reason, note });
     return;
   }
   await removeInventoryForPurchase(doc.business, doc.purchaseId, {
     userName,
-    purchase: doc.toObject?.() || doc
+    purchase: doc.toObject?.() || doc,
+    reason,
+    note
   });
 }
 
@@ -379,16 +385,25 @@ export const bulkUpdatePurchases = asyncHandler(async (req, res) => {
   });
 });
 
+function readPurchaseDeleteReason(body) {
+  const reason = normalizePurchaseDeleteReason(body?.reason);
+  if (!reason) throw new ApiError(400, 'Choose why this purchase is being deleted.');
+  const note = normalizePurchaseDeleteNote(body?.note);
+  if (!note) throw new ApiError(400, 'A note is required so the deletion can be reviewed later.');
+  return { reason, note };
+}
+
 export const bulkDeletePurchases = asyncHandler(async (req, res) => {
   const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
   if (!ids.length) throw new ApiError(400, 'No purchase ids provided');
+  const { reason, note } = readPurchaseDeleteReason(req.body);
   const userName = req.userDoc?.name || req.userDoc?.email || 'System';
 
   let deleted = 0;
   for (const id of ids) {
     const doc = await Purchase.findOneAndDelete(purchaseFilter(req.businessId, id));
     if (doc) {
-      await removePurchaseInventoryImpact(doc, { userName });
+      await removePurchaseInventoryImpact(doc, { userName, reason, note });
       await removePurchaseFinanceEntry(doc.business, doc.purchaseId);
       deleted += 1;
     }
@@ -399,10 +414,13 @@ export const bulkDeletePurchases = asyncHandler(async (req, res) => {
 });
 
 export const deletePurchase = asyncHandler(async (req, res) => {
+  const { reason, note } = readPurchaseDeleteReason(req.body);
   const doc = await Purchase.findOneAndDelete(purchaseFilter(req.businessId, req.params.purchaseId));
   if (!doc) throw new ApiError(404, 'Purchase not found');
   await removePurchaseInventoryImpact(doc, {
-    userName: req.userDoc?.name || req.userDoc?.email || 'System'
+    userName: req.userDoc?.name || req.userDoc?.email || 'System',
+    reason,
+    note
   });
   await removePurchaseFinanceEntry(doc.business, doc.purchaseId);
   invalidateFinanceSync(req.businessId);

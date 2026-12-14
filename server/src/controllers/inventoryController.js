@@ -5,7 +5,7 @@ import Shipment from '../models/Shipment.js';
 import { Warehouse, WarehouseLog } from '../models/Warehouse.js';
 import Store, { StoreLog } from '../models/Store.js';
 import { Purchase, Supplier } from '../models/Purchase.js';
-import { applyPurchasePrices } from '../utils/purchaseHelpers.js';
+import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createResourceController } from './resourceController.js';
@@ -29,7 +29,7 @@ import {
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
 import { itemBelongsToStore, matchesStoreLocation } from '../utils/posHelpers.js';
-import { assertMinimumPrice, roundMoney } from '../utils/priceRange.js';
+import { assertMinimumPrice } from '../utils/priceRange.js';
 import { isStoreScopedRole, isStoreStaffLead, PERMISSIONS } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
@@ -47,7 +47,6 @@ import { canViewCost } from '../utils/costRedaction.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
 import { generateCategorySku, normalizeSku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
-import { deleteInventoryStock } from '../utils/inventoryItemDelete.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 
@@ -892,14 +891,8 @@ export const updateLoose = asyncHandler(async (req, res) => {
       if (!onShelf) throw new ApiError(403, 'You can only set the minimum price for items in your store');
     }
     const target = Number(existing.targetPrice) || Number(existing.priceXaf) || 0;
-    const previousMinimum = roundMoney(existing.minimumPrice);
     existing.minimumPrice = assertMinimumPrice(req.body?.minimumPrice, target);
     await existing.save();
-    if (existing.purchaseId && roundMoney(existing.minimumPrice) !== previousMinimum) {
-      await applyPurchasePrices(req.businessId, existing.purchaseId, {
-        minimumPrice: existing.minimumPrice
-      });
-    }
     return res.json({ ok: true, data: existing });
   }
 
@@ -973,27 +966,18 @@ export const updateLoose = asyncHandler(async (req, res) => {
 
   await existing.save();
 
-  const nextTarget = Math.round(Number(existing.targetPrice) || Number(existing.priceXaf) || 0);
-  const nextMinimum = roundMoney(existing.minimumPrice);
-  const purchasePrices = {};
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
-    const qtyOnHand = Math.max(Number(existing.qty) || 0, 0);
+    const onHand = Math.max(Number(existing.qty) || 0, 0);
     existing.purchasePrice = postedPurchasePrice;
-    existing.purchaseValue = postedPurchasePrice * qtyOnHand;
+    existing.purchaseValue = postedPurchasePrice * onHand;
     await existing.save();
-    purchasePrices.purchasePrice = postedPurchasePrice;
-  }
-  if (body.targetPrice != null && nextTarget > 0) purchasePrices.targetPrice = nextTarget;
-  if ('minimumPrice' in body) purchasePrices.minimumPrice = nextMinimum;
-
-  if (existing.purchaseId && Object.keys(purchasePrices).length) {
-    const purchase = await applyPurchasePrices(req.businessId, existing.purchaseId, purchasePrices);
-    if (purchasePrices.purchasePrice) {
-      try {
-        await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
-      } catch (err) {
-        console.warn('[finance] item cost sync failed:', err?.message || err);
-      }
+    const purchase = existing.purchaseId
+      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+      : null;
+    try {
+      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+    } catch (err) {
+      console.warn('[finance] item cost sync failed:', err?.message || err);
     }
   }
 
@@ -1016,29 +1000,6 @@ export const removeLoose = asyncHandler(async (req, res) => {
   await Item.deleteOne({ _id: doc._id });
   invalidateFinanceSync(req.businessId);
   res.json({ ok: true, message: 'Deleted' });
-});
-
-export const removeInventoryStock = asyncHandler(async (req, res) => {
-  let result;
-  try {
-    result = await deleteInventoryStock(req.businessId, req.body.lines, {
-      reason: req.body.reason,
-      note: req.body.note,
-      userName: req.userDoc?.name || req.userDoc?.email || 'Staff',
-      assertAccess: (item) => assertWorkerItemAccess(req, item)
-    });
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    throw new ApiError(err.statusCode || 400, err.message);
-  }
-  invalidateFinanceSync(req.businessId);
-  const units = result.units;
-  res.json({
-    ok: true,
-    removed: result.removed,
-    units,
-    message: units === 1 ? '1 unit deleted' : `${units} units deleted`
-  });
 });
 
 export const bulkDeleteLoose = asyncHandler(async (req, res) => {

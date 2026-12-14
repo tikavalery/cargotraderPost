@@ -133,68 +133,28 @@ async function resolveInventoryItemId(businessId, purchase, existingItem) {
   return idConflict ? nextInventoryItemId(businessId) : preferred;
 }
 
-/**
- * Copy unit prices from an inventory edit onto the saved purchase.
- * Purchase price updates the cost total. Target price updates the retail total.
- * Minimum price is the unit floor. Quantity on the purchase stays as recorded.
- */
-export async function applyPurchasePrices(businessId, purchaseId, prices = {}) {
-  if (!businessId || !purchaseId) return null;
+/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
+export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
+  const unit = Math.round(Number(unitPrice) || 0);
+  if (!businessId || !purchaseId || !(unit > 0)) return null;
   const purchase = await Purchase.findOne({
     business: businessId,
     purchaseId: String(purchaseId),
     status: 'saved'
   });
   if (!purchase) return null;
-
   const qty = Math.max(Number(purchase.quantity) || 1, 1);
-  let changed = false;
-
-  if (prices.purchasePrice != null && prices.purchasePrice !== '') {
-    const unit = Math.round(Number(prices.purchasePrice) || 0);
-    if (unit > 0) {
-      const total = unit * qty;
-      if (
-        Math.round(Number(purchase.purchasePrice) || 0) !== unit ||
-        Math.round(Number(purchase.purchaseValue) || 0) !== total
-      ) {
-        purchase.purchasePrice = unit;
-        purchase.purchaseValue = total;
-        changed = true;
-      }
-    }
+  const total = unit * qty;
+  if (
+    Math.round(Number(purchase.purchasePrice) || 0) === unit &&
+    Math.round(Number(purchase.purchaseValue) || 0) === total
+  ) {
+    return purchase;
   }
-
-  if (prices.targetPrice != null && prices.targetPrice !== '') {
-    const unit = Math.round(Number(prices.targetPrice) || 0);
-    if (unit > 0) {
-      const total = unit * qty;
-      if (
-        Math.round(Number(purchase.targetPrice) || 0) !== unit ||
-        Math.round(Number(purchase.value) || 0) !== total
-      ) {
-        purchase.targetPrice = unit;
-        purchase.value = total;
-        changed = true;
-      }
-    }
-  }
-
-  if (prices.minimumPrice != null && prices.minimumPrice !== '') {
-    const unit = assertMinimumPrice(prices.minimumPrice, purchase.targetPrice);
-    if (roundMoney(purchase.minimumPrice) !== unit) {
-      purchase.minimumPrice = unit;
-      changed = true;
-    }
-  }
-
-  if (changed) await purchase.save();
+  purchase.purchasePrice = unit;
+  purchase.purchaseValue = total;
+  await purchase.save();
   return purchase;
-}
-
-/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
-export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
-  return applyPurchasePrices(businessId, purchaseId, { purchasePrice: unitPrice });
 }
 
 export async function resolveSupplier(businessId, supplierRef) {
@@ -422,7 +382,7 @@ export async function assertPurchaseQuantityEditable(businessId, purchaseOrId, p
 /** Write inbound/outbound log for purchase stock changes. */
 export async function logPurchaseStockMovement(
   purchase,
-  { qtyDelta, userName = 'System', action = 'edit' } = {}
+  { qtyDelta, userName = 'System', action = 'edit', reason = '', note = '' } = {}
 ) {
   const delta = Number(qtyDelta) || 0;
   if (!delta) return;
@@ -437,7 +397,8 @@ export async function logPurchaseStockMovement(
 
   let desc;
   if (action === 'delete' || action === 'remove') {
-    desc = `Removed ${absQty}× ${itemName} — purchase deleted${pid}`;
+    const why = [reason, note].map((part) => String(part || '').trim()).filter(Boolean).join('. ');
+    desc = `Removed ${absQty}× ${itemName} — purchase deleted${pid}${why ? ` · ${why}` : ''}`;
   } else if (type === 'inbound') {
     if (action === 'restock') desc = `Restocked ${absQty}× ${itemName} from purchase${pid}`;
     else if (action === 'edit') desc = `Increased ${absQty}× ${itemName} from purchase edit${pid}`;
@@ -611,7 +572,7 @@ export async function syncPurchaseToInventory(
 export async function removeInventoryForPurchase(
   businessId,
   purchaseId,
-  { userName = 'System', purchase = null } = {}
+  { userName = 'System', purchase = null, reason = '', note = '' } = {}
 ) {
   const purchaseOid = purchase?._id || purchase?.id;
   const or = [
@@ -627,7 +588,7 @@ export async function removeInventoryForPurchase(
       const qty = Math.max(Number(purchase.quantity) || 0, 1);
       await logPurchaseStockMovement(
         { ...purchase, business: businessId, purchaseId },
-        { qtyDelta: -qty, userName, action: 'delete' }
+        { qtyDelta: -qty, userName, action: 'delete', reason, note }
       );
     }
     return null;
@@ -644,7 +605,7 @@ export async function removeInventoryForPurchase(
       storeId: item.storeId,
       purchaseDate: purchase?.purchaseDate
     },
-    { qtyDelta: -qty, userName, action: 'delete' }
+    { qtyDelta: -qty, userName, action: 'delete', reason, note }
   );
   await Item.deleteOne({ _id: item._id });
   return item;
@@ -707,7 +668,7 @@ export async function applyRestockToInventory(purchase, previousQuantity = 0, { 
   return item;
 }
 
-export async function reverseRestockFromInventory(purchase, { userName = 'System' } = {}) {
+export async function reverseRestockFromInventory(purchase, { userName = 'System', reason = '', note = '' } = {}) {
   if (!purchase?.restockOf) return;
   const qty = Math.max(Number(purchase.quantity) || 0, 0);
   if (!qty) return;
@@ -725,6 +686,6 @@ export async function reverseRestockFromInventory(purchase, { userName = 'System
       warehouse: item.warehouse,
       storeId: item.storeId
     },
-    { qtyDelta: -qty, userName, action: 'delete' }
+    { qtyDelta: -qty, userName, action: 'delete', reason, note }
   );
 }

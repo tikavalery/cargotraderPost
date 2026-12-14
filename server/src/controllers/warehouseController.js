@@ -10,7 +10,7 @@ import {
   StockMovement
 } from '../models/Warehouse.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
-import { assertMinimumPrice, roundMoney } from '../utils/priceRange.js';
+import { assertMinimumPrice } from '../utils/priceRange.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createNoopSession } from '../utils/noopSession.js';
 import {
@@ -34,7 +34,7 @@ import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore }
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
 import { isStoreScopedRole, ROLES } from '../constants/roles.js';
 import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
-import { applyPurchasePrices } from '../utils/purchaseHelpers.js';
+import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { writeOffWarehouseStock as applyWarehouseWriteOff } from '../utils/warehouseWriteOff.js';
@@ -353,27 +353,18 @@ export const updateStock = asyncHandler(async (req, res) => {
   Object.assign(existing, body);
   await existing.save();
 
-  const nextTarget = Math.round(Number(existing.targetPrice) || Number(existing.priceXaf) || 0);
-  const nextMinimum = roundMoney(existing.minimumPrice);
-  const purchasePrices = {};
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
-    const qtyOnHand = Math.max(Number(existing.qty) || 0, 0);
+    const onHand = Math.max(Number(existing.qty) || 0, 0);
     existing.purchasePrice = postedPurchasePrice;
-    existing.purchaseValue = postedPurchasePrice * qtyOnHand;
+    existing.purchaseValue = postedPurchasePrice * onHand;
     await existing.save();
-    purchasePrices.purchasePrice = postedPurchasePrice;
-  }
-  if (body.targetPrice != null && nextTarget > 0) purchasePrices.targetPrice = nextTarget;
-  if ('minimumPrice' in body) purchasePrices.minimumPrice = nextMinimum;
-
-  if (existing.purchaseId && Object.keys(purchasePrices).length) {
-    const purchase = await applyPurchasePrices(req.businessId, existing.purchaseId, purchasePrices);
-    if (purchasePrices.purchasePrice) {
-      try {
-        await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
-      } catch (err) {
-        console.warn('[finance] stock cost sync failed:', err?.message || err);
-      }
+    const purchase = existing.purchaseId
+      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+      : null;
+    try {
+      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+    } catch (err) {
+      console.warn('[finance] stock cost sync failed:', err?.message || err);
     }
   }
   res.json({ ok: true, data: formatStockItem(existing) });
