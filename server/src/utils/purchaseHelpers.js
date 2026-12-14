@@ -133,28 +133,68 @@ async function resolveInventoryItemId(businessId, purchase, existingItem) {
   return idConflict ? nextInventoryItemId(businessId) : preferred;
 }
 
-/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
-export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
-  const unit = Math.round(Number(unitPrice) || 0);
-  if (!businessId || !purchaseId || !(unit > 0)) return null;
+/**
+ * Copy unit prices from an inventory edit onto the saved purchase.
+ * Purchase price updates the cost total. Target price updates the retail total.
+ * Minimum price is the unit floor. Quantity on the purchase stays as recorded.
+ */
+export async function applyPurchasePrices(businessId, purchaseId, prices = {}) {
+  if (!businessId || !purchaseId) return null;
   const purchase = await Purchase.findOne({
     business: businessId,
     purchaseId: String(purchaseId),
     status: 'saved'
   });
   if (!purchase) return null;
+
   const qty = Math.max(Number(purchase.quantity) || 1, 1);
-  const total = unit * qty;
-  if (
-    Math.round(Number(purchase.purchasePrice) || 0) === unit &&
-    Math.round(Number(purchase.purchaseValue) || 0) === total
-  ) {
-    return purchase;
+  let changed = false;
+
+  if (prices.purchasePrice != null && prices.purchasePrice !== '') {
+    const unit = Math.round(Number(prices.purchasePrice) || 0);
+    if (unit > 0) {
+      const total = unit * qty;
+      if (
+        Math.round(Number(purchase.purchasePrice) || 0) !== unit ||
+        Math.round(Number(purchase.purchaseValue) || 0) !== total
+      ) {
+        purchase.purchasePrice = unit;
+        purchase.purchaseValue = total;
+        changed = true;
+      }
+    }
   }
-  purchase.purchasePrice = unit;
-  purchase.purchaseValue = total;
-  await purchase.save();
+
+  if (prices.targetPrice != null && prices.targetPrice !== '') {
+    const unit = Math.round(Number(prices.targetPrice) || 0);
+    if (unit > 0) {
+      const total = unit * qty;
+      if (
+        Math.round(Number(purchase.targetPrice) || 0) !== unit ||
+        Math.round(Number(purchase.value) || 0) !== total
+      ) {
+        purchase.targetPrice = unit;
+        purchase.value = total;
+        changed = true;
+      }
+    }
+  }
+
+  if (prices.minimumPrice != null && prices.minimumPrice !== '') {
+    const unit = assertMinimumPrice(prices.minimumPrice, purchase.targetPrice);
+    if (roundMoney(purchase.minimumPrice) !== unit) {
+      purchase.minimumPrice = unit;
+      changed = true;
+    }
+  }
+
+  if (changed) await purchase.save();
   return purchase;
+}
+
+/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
+export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
+  return applyPurchasePrices(businessId, purchaseId, { purchasePrice: unitPrice });
 }
 
 export async function resolveSupplier(businessId, supplierRef) {

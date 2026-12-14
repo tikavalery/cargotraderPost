@@ -5,7 +5,7 @@ import Shipment from '../models/Shipment.js';
 import { Warehouse, WarehouseLog } from '../models/Warehouse.js';
 import Store, { StoreLog } from '../models/Store.js';
 import { Purchase, Supplier } from '../models/Purchase.js';
-import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
+import { applyPurchasePrices } from '../utils/purchaseHelpers.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createResourceController } from './resourceController.js';
@@ -29,7 +29,7 @@ import {
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
 import { itemBelongsToStore, matchesStoreLocation } from '../utils/posHelpers.js';
-import { assertMinimumPrice } from '../utils/priceRange.js';
+import { assertMinimumPrice, roundMoney } from '../utils/priceRange.js';
 import { isStoreScopedRole, isStoreStaffLead, PERMISSIONS } from '../constants/roles.js';
 import {
   getAssignedWarehouseIds,
@@ -892,8 +892,14 @@ export const updateLoose = asyncHandler(async (req, res) => {
       if (!onShelf) throw new ApiError(403, 'You can only set the minimum price for items in your store');
     }
     const target = Number(existing.targetPrice) || Number(existing.priceXaf) || 0;
+    const previousMinimum = roundMoney(existing.minimumPrice);
     existing.minimumPrice = assertMinimumPrice(req.body?.minimumPrice, target);
     await existing.save();
+    if (existing.purchaseId && roundMoney(existing.minimumPrice) !== previousMinimum) {
+      await applyPurchasePrices(req.businessId, existing.purchaseId, {
+        minimumPrice: existing.minimumPrice
+      });
+    }
     return res.json({ ok: true, data: existing });
   }
 
@@ -967,18 +973,27 @@ export const updateLoose = asyncHandler(async (req, res) => {
 
   await existing.save();
 
+  const nextTarget = Math.round(Number(existing.targetPrice) || Number(existing.priceXaf) || 0);
+  const nextMinimum = roundMoney(existing.minimumPrice);
+  const purchasePrices = {};
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
-    const onHand = Math.max(Number(existing.qty) || 0, 0);
+    const qtyOnHand = Math.max(Number(existing.qty) || 0, 0);
     existing.purchasePrice = postedPurchasePrice;
-    existing.purchaseValue = postedPurchasePrice * onHand;
+    existing.purchaseValue = postedPurchasePrice * qtyOnHand;
     await existing.save();
-    const purchase = existing.purchaseId
-      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
-      : null;
-    try {
-      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
-    } catch (err) {
-      console.warn('[finance] item cost sync failed:', err?.message || err);
+    purchasePrices.purchasePrice = postedPurchasePrice;
+  }
+  if (body.targetPrice != null && nextTarget > 0) purchasePrices.targetPrice = nextTarget;
+  if ('minimumPrice' in body) purchasePrices.minimumPrice = nextMinimum;
+
+  if (existing.purchaseId && Object.keys(purchasePrices).length) {
+    const purchase = await applyPurchasePrices(req.businessId, existing.purchaseId, purchasePrices);
+    if (purchasePrices.purchasePrice) {
+      try {
+        await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+      } catch (err) {
+        console.warn('[finance] item cost sync failed:', err?.message || err);
+      }
     }
   }
 
