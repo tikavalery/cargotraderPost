@@ -1,3 +1,6 @@
+import { formatUsdAmount } from './formatUsd';
+import { readStoredCurrency } from './resolveCurrency';
+
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -36,7 +39,7 @@ export function exportWarehousesCsv(rows = [], { filename } = {}) {
     'Staff',
     'Capacity (m³)',
     'Utilization %',
-    'Value (USD)'
+    `Value (${readStoredCurrency() || 'USD'})`
   ];
   const lines = [headers.map(csvEscape).join(',')];
   rows.forEach((w) => {
@@ -51,7 +54,7 @@ export function exportWarehousesCsv(rows = [], { filename } = {}) {
       w.staffCount ?? '',
       w.capacityM3 ?? '',
       w.utilization ?? '',
-      w.value ?? ''
+      w.value == null || w.value === '' ? '' : formatUsdAmount(w.value)
     ].map(csvEscape).join(','));
   });
   downloadTextFile(filename || `warehouses-${stamp()}.csv`, `\uFEFF${lines.join('\r\n')}`);

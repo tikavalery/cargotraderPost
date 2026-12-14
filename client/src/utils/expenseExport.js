@@ -1,4 +1,5 @@
-import { groupDigits } from './numberFormat';
+import { formatXaf } from './format';
+import { readStoredCurrency } from './resolveCurrency';
 
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
@@ -100,7 +101,7 @@ function totalXaf(rows = []) {
 /** Export expense rows as Excel-compatible CSV. */
 export function exportExpensesCsv(rows = [], { filename } = {}) {
   if (!rows.length) return false;
-  const headers = ['Date', 'Category', 'Description', 'XAF', 'USD', 'Related', 'Reference', 'Status'];
+  const headers = ['Date', 'Category', 'Description', 'XAF', readStoredCurrency() || 'USD', 'Related', 'Reference', 'Status'];
   const lines = [headers.map(csvEscape).join(',')];
   rows.forEach((r) => {
     lines.push([
@@ -108,7 +109,7 @@ export function exportExpensesCsv(rows = [], { filename } = {}) {
       r.category || '',
       r.description || '',
       r.amountXaf ?? '',
-      r.amountUsd ?? '',
+      formatXaf(r.amountXaf ?? 0),
       r.relatedTo || '',
       r.reference || '',
       r.status || ''
@@ -126,8 +127,7 @@ export function printExpensesReport(rows = [], { title = 'Expenses Report' } = {
     <td>${escapeHtml(rowDate(r))}</td>
     <td>${escapeHtml(r.category || '')}</td>
     <td>${escapeHtml(r.description || '')}</td>
-    <td>${escapeHtml(groupDigits(r.amountXaf ?? 0))}</td>
-    <td>$${escapeHtml(r.amountUsd ?? 0)}</td>
+    <td>${escapeHtml(formatXaf(r.amountXaf ?? 0))}</td>
     <td>${escapeHtml(r.relatedTo || '')}</td>
     <td>${escapeHtml(r.status || '')}</td>
   </tr>`).join('');
@@ -138,12 +138,12 @@ export function printExpensesReport(rows = [], { title = 'Expenses Report' } = {
      <p class="sub">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · CargoTrader · ${escapeHtml(new Date().toLocaleString())}</p>
      <div class="kpi">
        <div><span>Entries</span><strong>${rows.length}</strong></div>
-       <div><span>Total (XAF)</span><strong>${groupDigits(sum)}</strong></div>
+       <div><span>Total (${escapeHtml(readStoredCurrency() || 'USD')})</span><strong>${escapeHtml(formatXaf(sum))}</strong></div>
      </div>
      <table>
        <thead><tr>
-         <th>Date</th><th>Category</th><th>Description</th><th>XAF</th>
-         <th>USD</th><th>Related</th><th>Status</th>
+         <th>Date</th><th>Category</th><th>Description</th><th>${escapeHtml(readStoredCurrency() || 'USD')}</th>
+         <th>Related</th><th>Status</th>
        </tr></thead>
        <tbody>${bodyRows}</tbody>
      </table>
@@ -162,8 +162,7 @@ export function printSelectedExpenses(rows = []) {
     <div class="slip-grid">
       <div><span>Category</span>${escapeHtml(r.category || '—')}</div>
       <div><span>Status</span>${escapeHtml(r.status || '—')}</div>
-      <div><span>XAF</span>${escapeHtml(groupDigits(r.amountXaf ?? 0))}</div>
-      <div><span>USD</span>$${escapeHtml(r.amountUsd ?? 0)}</div>
+      <div><span>${escapeHtml(readStoredCurrency() || 'USD')}</span>${escapeHtml(formatXaf(r.amountXaf ?? 0))}</div>
       <div><span>Related</span>${escapeHtml(r.relatedTo || '—')}</div>
       <div style="grid-column:1/-1"><span>Description</span>${escapeHtml(r.description || '—')}</div>
     </div>

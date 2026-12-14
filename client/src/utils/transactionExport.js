@@ -1,4 +1,6 @@
+import { fromXaf } from '../constants/financeConstants';
 import { formatXaf } from './format';
+import { readStoredCurrency } from './resolveCurrency';
 import { txnStatusLabel } from '../constants/salesReturns';
 
 function csvEscape(value) {
@@ -109,7 +111,7 @@ export function transactionsExportRows(transactions = []) {
     ID: t.transactionId || t.id || '',
     Store: t.storeName || '',
     Items: t.itemCount || t.lines?.length || 0,
-    'Total (XAF)': t.total || 0,
+    [`Total (${readStoredCurrency() || 'USD'})`]: fromXaf(t.total || 0, readStoredCurrency() || 'USD'),
     Payment: t.payment || '',
     Status: txnStatusLabel(t.status),
     Customer: t.customerName || t.customer?.name || '',

@@ -80,6 +80,21 @@ export function fromXaf(xaf, currency = 'USD') {
   return Math.round((n / rate) * 100) / 100;
 }
 
+/** Format an amount that is already in `currency` (no XAF conversion). */
+export function formatNativeAmount(amount, currency = 'USD') {
+  const code = String(currency || 'USD').toUpperCase();
+  const n = Number(amount) || 0;
+  const cents = code !== 'XAF' && code !== 'XOF' && !Number.isInteger(n);
+  const num = groupDigits(n, cents ? { maximumFractionDigits: 2, minimumFractionDigits: 2 } : {});
+  if (code === 'XAF') return `${num} XAF`;
+  if (code === 'XOF') return `${num} XOF`;
+  if (code === 'EUR') return `€${num}`;
+  if (code === 'GBP') return `£${num}`;
+  if (code === 'USD') return `$${num}`;
+  const sym = CURRENCY_SYMBOLS[code] || '';
+  return `${sym}${num} ${code}`.trim();
+}
+
 export function fmtCurrency(currency, amountXaf) {
   const code = String(currency || 'USD').toUpperCase();
   const amt = fromXaf(amountXaf, code);

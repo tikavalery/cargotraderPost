@@ -1,3 +1,4 @@
+import { formatXaf } from './format';
 import { groupDigits } from './numberFormat';
 
 function csvEscape(value) {
@@ -94,7 +95,7 @@ function fmtKpi(kpis = {}, key, fallback = '0') {
 function statementAmount(row) {
   if (row?.amountFmt) return row.amountFmt;
   if (row?.amountXaf == null) return '';
-  return groupDigits(row.amountXaf);
+  return formatXaf(row.amountXaf);
 }
 
 /** Build a plain-text P&L summary for clipboard / email. */

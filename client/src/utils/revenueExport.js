@@ -1,4 +1,6 @@
-import { groupDigits } from './numberFormat';
+import { formatNativeAmount } from '../constants/financeConstants';
+import { formatXaf } from './format';
+import { readStoredCurrency } from './resolveCurrency';
 
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
@@ -42,10 +44,11 @@ function rowDate(r) {
 }
 
 function formatAmount(amount, currency) {
-  const n = Number(amount) || 0;
-  if (currency === 'XAF') return groupDigits(n);
-  if (currency === 'EUR') return `€${groupDigits(n, { maximumFractionDigits: 2 })}`;
-  return `$${groupDigits(n, { maximumFractionDigits: 2 })}`;
+  return formatNativeAmount(amount, currency);
+}
+
+function displayCode() {
+  return readStoredCurrency() || 'USD';
 }
 
 function openPrintWindow(title, bodyHtml) {
@@ -107,7 +110,7 @@ function totalXaf(rows = []) {
 /** Export revenue rows as Excel-compatible CSV. */
 export function exportRevenueCsv(rows = [], { filename } = {}) {
   if (!rows.length) return false;
-  const headers = ['Date', 'Source', 'Description', 'Amount', 'Currency', 'XAF', 'Reference', 'Status'];
+  const headers = ['Date', 'Source', 'Description', 'Amount', 'Currency', displayCode(), 'Reference', 'Status'];
   const lines = [headers.map(csvEscape).join(',')];
   rows.forEach((r) => {
     lines.push([
@@ -116,7 +119,7 @@ export function exportRevenueCsv(rows = [], { filename } = {}) {
       r.description || '',
       r.amount ?? '',
       r.currency || 'XAF',
-      r.amountXaf ?? '',
+      formatXaf(r.amountXaf ?? 0),
       r.reference || '',
       r.status || ''
     ].map(csvEscape).join(','));
@@ -135,7 +138,7 @@ export function printRevenueReport(rows = [], { title = 'Revenue Report' } = {})
     <td>${escapeHtml(r.description || '')}</td>
     <td>${escapeHtml(formatAmount(r.amount, r.currency))}</td>
     <td>${escapeHtml(r.currency || 'XAF')}</td>
-    <td>${escapeHtml(groupDigits(r.amountXaf ?? 0))}</td>
+    <td>${escapeHtml(formatXaf(r.amountXaf ?? 0))}</td>
     <td>${escapeHtml(r.reference || '')}</td>
     <td>${escapeHtml(r.status || '')}</td>
   </tr>`).join('');
@@ -146,7 +149,7 @@ export function printRevenueReport(rows = [], { title = 'Revenue Report' } = {})
      <p class="sub">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · CargoTrader · ${escapeHtml(new Date().toLocaleString())}</p>
      <div class="kpi">
        <div><span>Entries</span><strong>${rows.length}</strong></div>
-       <div><span>Total (XAF)</span><strong>${groupDigits(sum)}</strong></div>
+       <div><span>Total (${escapeHtml(displayCode())})</span><strong>${escapeHtml(formatXaf(sum))}</strong></div>
      </div>
      <table>
        <thead><tr>
@@ -171,7 +174,7 @@ export function printSelectedRevenue(rows = []) {
       <div><span>Source</span>${escapeHtml(r.source || '—')}</div>
       <div><span>Status</span>${escapeHtml(r.status || '—')}</div>
       <div><span>Amount</span>${escapeHtml(formatAmount(r.amount, r.currency))} ${escapeHtml(r.currency || '')}</div>
-      <div><span>XAF</span>${escapeHtml(groupDigits(r.amountXaf ?? 0))}</div>
+      <div><span>${escapeHtml(displayCode())}</span>${escapeHtml(formatXaf(r.amountXaf ?? 0))}</div>
       <div style="grid-column:1/-1"><span>Description</span>${escapeHtml(r.description || '—')}</div>
     </div>
   </div>`).join('');

@@ -11,7 +11,7 @@ function normalizeCode(code) {
 }
 
 export function CurrencyProvider({ children }) {
-  const { user } = useAuth();
+  const { user, patchUser } = useAuth();
   const [currency, setCurrencyState] = useState(() => readStoredCurrency() || DEFAULT_USER_CURRENCY);
 
   useEffect(() => {
@@ -34,11 +34,14 @@ export function CurrencyProvider({ children }) {
 
       if (user) {
         userApi.updateProfile({ preferredCurrency: next }).catch(() => {});
-        const stored = { ...user, preferredCurrency: next, currency: next, preferredCurrencies: [next] };
-        localStorage.setItem('afritrade_user', JSON.stringify(stored));
+        patchUser?.({
+          preferredCurrency: next,
+          currency: next,
+          preferredCurrencies: [next]
+        });
       }
     },
-    [user]
+    [user, patchUser]
   );
 
   const value = useMemo(() => ({ currency, setCurrency }), [currency, setCurrency]);

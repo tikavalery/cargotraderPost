@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { shippingApi } from '../../services/shippingApi';
 import { fmtCurrency, fromXaf, toXaf } from '../../constants/financeConstants';
+import { CURRENCY_SYMBOLS } from '../../theme/authConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 import {
   DEFAULT_LANDED_RATES,
   applyLandedCostEstimates,
@@ -17,31 +19,34 @@ function numOrEmpty(v) {
   return Number.isFinite(n) ? n : '';
 }
 
-function usdTextFromXaf(value) {
+function displayTextFromXaf(value, currency) {
   if (value === '' || value == null) return '';
   const n = Number(value);
   if (!Number.isFinite(n)) return '';
-  return String(fromXaf(n, 'USD'));
+  return String(fromXaf(n, currency));
 }
 
-/** Freight and clearing are stored in XAF. The field shows and accepts US dollars. */
-function UsdInput({ id, valueXaf, onChangeXaf, disabled, ariaLabel }) {
+/** Amounts are stored in XAF. The field shows and accepts the preferred currency. */
+function MoneyInput({ id, valueXaf, onChangeXaf, disabled, ariaLabel, currency }) {
   const [draft, setDraft] = useState(null);
-  const shown = draft != null ? draft : usdTextFromXaf(valueXaf);
+  const code = currency || 'USD';
+  const whole = code === 'XAF' || code === 'XOF';
+  const shown = draft != null ? draft : displayTextFromXaf(valueXaf, code);
+  const symbol = CURRENCY_SYMBOLS[code] || code;
 
   return (
     <div className="ship-lc-usd">
-      <span className="ship-lc-usd-prefix" aria-hidden="true">$</span>
+      <span className="ship-lc-usd-prefix" aria-hidden="true">{symbol}</span>
       <input
         id={id}
         type="number"
         min="0"
-        step="0.01"
+        step={whole ? '1' : '0.01'}
         className="ship-lc-input ship-lc-input-usd"
         value={shown}
         disabled={disabled}
         aria-label={ariaLabel}
-        onFocus={() => setDraft(usdTextFromXaf(valueXaf))}
+        onFocus={() => setDraft(displayTextFromXaf(valueXaf, code))}
         onChange={(e) => {
           const raw = e.target.value;
           setDraft(raw);
@@ -51,7 +56,7 @@ function UsdInput({ id, valueXaf, onChangeXaf, disabled, ariaLabel }) {
           }
           const n = Number(raw);
           if (!Number.isFinite(n)) return;
-          onChangeXaf(toXaf(Math.max(0, n), 'USD'));
+          onChangeXaf(toXaf(Math.max(0, n), code));
         }}
         onBlur={() => setDraft(null)}
       />
@@ -68,6 +73,7 @@ export default function ShipmentLandedCostTab({
   onShipmentUpdated,
   onTotalsChange
 }) {
+  const { currency } = useCurrency();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rates, setRates] = useState(DEFAULT_LANDED_RATES);
@@ -275,18 +281,19 @@ export default function ShipmentLandedCostTab({
       <div className="ship-lc-rates">
         <div className="ship-lc-rate">
           <label htmlFor="lc-goods">
-            Cost of goods (USD)
+            Cost of goods ({currency})
             <span className="ship-lc-rate-hint">
               Original from individual items:{' '}
-              <strong className="ship-lc-origin-goods">{fmtCurrency('USD', originalGoodsXaf)}</strong>
+              <strong className="ship-lc-origin-goods">{fmtCurrency(currency, originalGoodsXaf)}</strong>
               . You can change the figure before calculating.
             </span>
           </label>
-          <UsdInput
+          <MoneyInput
             id="lc-goods"
+            currency={currency}
             valueXaf={rates.goodsTotalXaf}
             disabled={readOnly || !itemCount}
-            ariaLabel="Cost of goods in US dollars"
+            ariaLabel={`Cost of goods in ${currency}`}
             onChangeXaf={(v) => updateRate('goodsTotalXaf', v)}
           />
         </div>
@@ -330,22 +337,24 @@ export default function ShipmentLandedCostTab({
           />
         </div>
         <div className="ship-lc-rate">
-          <label htmlFor="lc-freight">Freight total (USD)</label>
-          <UsdInput
+          <label htmlFor="lc-freight">Freight total ({currency})</label>
+          <MoneyInput
             id="lc-freight"
+            currency={currency}
             valueXaf={rates.freightTotalXaf}
             disabled={readOnly || !itemCount}
-            ariaLabel="Freight total in US dollars"
+            ariaLabel={`Freight total in ${currency}`}
             onChangeXaf={(v) => updateRate('freightTotalXaf', v)}
           />
         </div>
         <div className="ship-lc-rate">
-          <label htmlFor="lc-clear">Clearing / handling (USD)</label>
-          <UsdInput
+          <label htmlFor="lc-clear">Clearing / handling ({currency})</label>
+          <MoneyInput
             id="lc-clear"
+            currency={currency}
             valueXaf={rates.clearingXaf}
             disabled={readOnly || !itemCount}
-            ariaLabel="Clearing and handling in US dollars"
+            ariaLabel={`Clearing and handling in ${currency}`}
             onChangeXaf={(v) => updateRate('clearingXaf', v)}
           />
         </div>
@@ -361,7 +370,7 @@ export default function ShipmentLandedCostTab({
           )}
         </div>
         <p className="ship-lc-sub">
-          Port storage, agent fees, demurrage, or anything else not covered above. Amounts are in US dollars.
+          Port storage, agent fees, demurrage, or anything else not covered above. Amounts use your preferred currency.
         </p>
         {!extraFees.length ? (
           <p className="ship-lc-extras-empty">No extra fees yet.</p>
@@ -376,10 +385,11 @@ export default function ShipmentLandedCostTab({
                   disabled={readOnly}
                   onChange={(e) => updateFee(fee.id, 'label', e.target.value)}
                 />
-                <UsdInput
+                <MoneyInput
+                  currency={currency}
                   valueXaf={fee.amountXaf}
                   disabled={readOnly}
-                  ariaLabel={`${fee.label || 'Fee'} amount in US dollars`}
+                  ariaLabel={`${fee.label || 'Fee'} amount in ${currency}`}
                   onChangeXaf={(v) => updateFee(fee.id, 'amountXaf', v)}
                 />
                 {!readOnly && (

@@ -1,4 +1,6 @@
-import { groupDigits } from './numberFormat';
+import { fromXaf } from '../constants/financeConstants';
+import { formatXaf } from './format';
+import { readStoredCurrency } from './resolveCurrency';
 
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
@@ -104,7 +106,7 @@ function typeLabel(r) {
 /** Export cash flow rows as Excel-compatible CSV. */
 export function exportCashFlowCsv(rows = [], { filename } = {}) {
   if (!rows.length) return false;
-  const headers = ['Date', 'Type', 'Description', 'Source', 'Category', 'Amount (XAF)', 'Status', 'Reference'];
+  const headers = ['Date', 'Type', 'Description', 'Source', 'Category', `Amount (${readStoredCurrency() || 'USD'})`, 'Status', 'Reference'];
   const lines = [headers.map(csvEscape).join(',')];
   rows.forEach((r) => {
     lines.push([
@@ -113,7 +115,7 @@ export function exportCashFlowCsv(rows = [], { filename } = {}) {
       r.description || '',
       r.source || '',
       r.category || '',
-      r.amountXaf ?? '',
+      fromXaf(r.amountXaf ?? 0, readStoredCurrency() || 'USD'),
       r.status || '',
       r.reference || ''
     ].map(csvEscape).join(','));
@@ -136,7 +138,7 @@ export function printCashFlowReport(rows = [], { title = 'Cash Flow Report' } = 
       <td>${escapeHtml(typeLabel(r))}</td>
       <td>${escapeHtml(r.description || '')}</td>
       <td>${escapeHtml(r.source || '')}</td>
-      <td class="${cls}">${escapeHtml(r.amountXafFmt || String(r.amountXaf ?? ''))}</td>
+      <td class="${cls}">${escapeHtml(r.amountXafFmt || formatXaf(r.amountXaf ?? 0))}</td>
       <td>${escapeHtml(r.status || '')}</td>
     </tr>`;
   }).join('');
@@ -146,9 +148,9 @@ export function printCashFlowReport(rows = [], { title = 'Cash Flow Report' } = 
     `<h1>${escapeHtml(title)}</h1>
      <p class="sub">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · CargoTrader · ${escapeHtml(new Date().toLocaleString())}</p>
      <div class="kpi">
-       <div><span>Inflow</span><strong class="pos">+${groupDigits(inflow)} XAF</strong></div>
-       <div><span>Outflow</span><strong class="neg">−${groupDigits(outflow)} XAF</strong></div>
-       <div><span>Net</span><strong class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${groupDigits(Math.abs(net))} XAF</strong></div>
+       <div><span>Inflow</span><strong class="pos">+${escapeHtml(formatXaf(inflow))}</strong></div>
+       <div><span>Outflow</span><strong class="neg">−${escapeHtml(formatXaf(outflow))}</strong></div>
+       <div><span>Net</span><strong class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${escapeHtml(formatXaf(Math.abs(net)))}</strong></div>
      </div>
      <table>
        <thead><tr>
@@ -174,7 +176,7 @@ export function printSelectedCashFlow(rows = []) {
         <div><span>Type</span>${escapeHtml(typeLabel(r))}</div>
         <div><span>Status</span>${escapeHtml(r.status || '—')}</div>
         <div><span>Source</span>${escapeHtml(r.source || '—')}</div>
-        <div><span>Amount</span><span class="${cls}">${escapeHtml(r.amountXafFmt || '')}</span></div>
+        <div><span>Amount</span><span class="${cls}">${escapeHtml(r.amountXafFmt || formatXaf(r.amountXaf ?? 0))}</span></div>
         <div style="grid-column:1/-1"><span>Description</span>${escapeHtml(r.description || '—')}</div>
       </div>
     </div>`;

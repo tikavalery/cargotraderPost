@@ -147,6 +147,18 @@ export function AuthProvider({ children }) {
     setUser((prev) => (prev ? { ...prev, defaultBusinessId: String(businessId) } : prev));
   };
 
+  const patchUser = (partial) => {
+    setUser((prev) => {
+      const next = normalizeUser({ ...(prev || {}), ...partial });
+      if (!next) return prev;
+      localStorage.setItem('afritrade_user', JSON.stringify(next));
+      if (next.preferredCurrency) {
+        localStorage.setItem('afritrade_currency', next.preferredCurrency);
+      }
+      return next;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -157,6 +169,7 @@ export function AuthProvider({ children }) {
         loginWithGoogle,
         logout,
         setActiveBusiness,
+        patchUser,
         isAuthenticated: !!user && !!localStorage.getItem('afritrade_token')
       }}
     >

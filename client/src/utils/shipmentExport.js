@@ -1,6 +1,7 @@
 import { exportInventoryCsv } from './inventoryExport';
 import { formatXaf } from './format';
 import { toXaf } from '../constants/financeConstants';
+import { readStoredCurrency } from './resolveCurrency';
 
 /** Same landed-cost figure the shipment table shows. */
 export function shipmentLandedCostXaf(shipment) {
@@ -108,7 +109,7 @@ export function exportShipmentsCsv(rows = [], { filename, includeLandedCost = tr
     'ETA',
     'Items',
     'Weight',
-    ...(includeLandedCost ? ['Landed Cost (USD)'] : []),
+    ...(includeLandedCost ? [`Landed Cost (${readStoredCurrency() || 'USD'})`] : []),
     'Tracking/Container',
     'Warehouse',
     'Updated',

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { EXPENSE_CATEGORY_GROUPS, OPERATING_EXPENSE_CATEGORIES, resolveExpenseCategory, REVENUE_SOURCES } from '../../constants/financeConstants';
+import { EXPENSE_CATEGORY_GROUPS, OPERATING_EXPENSE_CATEGORIES, resolveExpenseCategory, REVENUE_SOURCES, formatNativeAmount } from '../../constants/financeConstants';
 import { CURRENCY_OPTIONS } from '../../theme/authConstants';
+import { useCurrency } from '../../context/CurrencyContext';
 import { formatXaf } from '../../utils/format';
 import { groupDigits } from '../../utils/numberFormat';
 import ExpenseAiReceiptSection from './ExpenseAiReceiptSection';
@@ -38,10 +39,7 @@ function formatViewDate(date) {
 }
 
 function formatViewAmount(amount, currency) {
-  const n = Number(amount) || 0;
-  if (currency === 'XAF') return groupDigits(n);
-  if (currency === 'EUR') return `€${groupDigits(n, { maximumFractionDigits: 2 })}`;
-  return `$${groupDigits(n, { maximumFractionDigits: 2 })}`;
+  return formatNativeAmount(amount, currency);
 }
 
 function RevenueProductsList({ products, currency }) {
@@ -74,13 +72,21 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
   const isView = mode === 'view';
   const isEdit = mode === 'edit';
   const sourceLabel = useFinanceSourceLabel();
+  const { currency: preferredCurrency } = useCurrency();
   const [form, setForm] = useState(EMPTY_REVENUE);
 
   useEffect(() => {
-    if (open) {
-      setForm(isView ? EMPTY_REVENUE : revenueToForm(record));
+    if (!open) return;
+    if (record) {
+      setForm(revenueToForm(record));
+      return;
     }
-  }, [open, record, isView]);
+    setForm({
+      ...EMPTY_REVENUE,
+      date: new Date().toISOString().slice(0, 10),
+      currency: preferredCurrency || 'USD'
+    });
+  }, [open, record, preferredCurrency]);
 
   if (!open) return null;
 
@@ -260,15 +266,24 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
   const isEdit = mode === 'edit';
   const { showToast } = useToast();
   const sourceLabel = useFinanceSourceLabel();
+  const { currency: preferredCurrency } = useCurrency();
   const [form, setForm] = useState(EMPTY_EXPENSE);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setForm(isView ? EMPTY_EXPENSE : expenseToForm(record));
-      setUploading(false);
+    if (!open) return;
+    setUploading(false);
+    if (record) {
+      setForm(expenseToForm(record));
+      return;
     }
-  }, [open, record, isView]);
+    setForm({
+      ...EMPTY_EXPENSE,
+      date: new Date().toISOString().slice(0, 10),
+      receipts: [],
+      currency: preferredCurrency || 'USD'
+    });
+  }, [open, record, preferredCurrency]);
 
   if (!open) return null;
 

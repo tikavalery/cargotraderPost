@@ -12,7 +12,7 @@ import { CURRENCY_OPTIONS } from '../../theme/authConstants';
 const BUSINESS_OWNER_ROLE = 'Business Owner';
 
 export default function ProfileSettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, patchUser } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { canManageStores, role } = usePermissions();
@@ -65,9 +65,8 @@ export default function ProfileSettingsPage() {
       });
       const updated = res.data?.user;
       if (updated) {
-        const stored = { ...user, ...updated, preferredCurrency, currency: preferredCurrency };
-        localStorage.setItem('afritrade_user', JSON.stringify(stored));
-        localStorage.setItem('afritrade_currency', preferredCurrency);
+        const stored = { ...user, ...updated, preferredCurrency, currency: preferredCurrency, preferredCurrencies: [preferredCurrency] };
+        patchUser?.(stored);
         setCurrency(preferredCurrency);
       }
       showToast('Profile updated', 'success');

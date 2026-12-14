@@ -3,6 +3,8 @@ import { FLAGS } from '../../utils/countryFlags';
 import Td from '../common/Td';
 import MobileSelectAllBar from '../common/MobileSelectAllBar';
 import { useT } from '../../i18n/LanguageContext';
+import { useCurrency } from '../../context/CurrencyContext';
+import { formatMoney } from '../../utils/format';
 
 function supplierId(s) {
   return s.supplierId || s.id || s._id;
@@ -29,6 +31,7 @@ export default function SuppliersTable({
   onBulkDelete,
   emptyMessage = 'No suppliers yet. Add your first supplier to use on purchase records.'
 }) {
+  const { currency } = useCurrency();
   const t = useT();
   const {
     selectedIds,
@@ -179,7 +182,7 @@ export default function SuppliersTable({
                     </Td>
                     {showValue && (
                     <Td label="Total Value" className="value-cell">
-                      {s.totalPurchaseValue ? `$${Number(s.totalPurchaseValue).toLocaleString('en-US')}` : '—'}
+                      {s.totalPurchaseValue ? formatMoney(s.totalPurchaseValue, currency) : '—'}
                     </Td>
                     )}
                     {canManage && (

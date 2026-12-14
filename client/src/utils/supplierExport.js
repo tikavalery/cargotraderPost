@@ -1,4 +1,10 @@
+import { fromXaf } from '../constants/financeConstants';
 import { formatXaf } from './format';
+import { readStoredCurrency } from './resolveCurrency';
+
+function displayCurrency() {
+  return readStoredCurrency() || 'USD';
+}
 
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
@@ -93,7 +99,10 @@ export function suppliersExportRows(suppliers = [], { includeValue = true } = {}
       Phone: s.phone || '',
       Purchases: s.purchaseCount ?? 0
     };
-    if (includeValue) row['Total Value (XAF)'] = s.totalPurchaseValue || 0;
+    if (includeValue) {
+      const code = displayCurrency();
+      row[`Total Value (${code})`] = fromXaf(s.totalPurchaseValue || 0, code);
+    }
     return row;
   });
 }
