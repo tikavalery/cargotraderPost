@@ -23,7 +23,7 @@ router.get(
 router.get('/products/lookup', viewAuth, posCtrl.lookupProductHandler);
 router.get('/:storeId/inventory', viewAuth, storeCtrl.getStoreInventory);
 router.get('/:storeId/logs', viewAuth, storeCtrl.getStoreLogs);
-router.post('/:storeId/write-offs', inventoryAuth, storeCtrl.writeOffStoreInventory);
+router.post('/:storeId/write-offs', authorizePermission('writeOffInventory'), storeCtrl.writeOffStoreInventory);
 router.get('/:storeId/products', viewAuth, posCtrl.getStoreProductsHandler);
 router.get('/:storeId', viewAuth, storeCtrl.getStore);
 

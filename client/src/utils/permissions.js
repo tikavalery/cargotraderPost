@@ -19,6 +19,7 @@ export const PERMISSIONS = {
   receiveWarehouse: ['Business Owner', 'Manager', 'Admin'],
   pickWarehouse: ['Business Owner', 'Manager', 'Admin'],
   manageStoreStock: ['Business Owner', 'Manager', 'Stock Clerk', 'Store Manager', 'Admin'],
+  writeOffInventory: ['Business Owner', 'Manager', 'Store Manager', 'Admin'],
   viewCost: ['Business Owner', 'Manager', 'Accountant', 'Admin', 'Viewer'],
   viewPriceRange: [
     'Business Owner',

@@ -2,6 +2,7 @@ import Item from '../models/Item.js';
 import { StoreLog, StoreWriteOff } from '../models/Store.js';
 import { itemBelongsToStore } from './posHelpers.js';
 import { normalizeWriteOffNote, normalizeWriteOffReason } from '../constants/storeWriteOff.js';
+import { bookWriteOffExpenses } from '../services/financeSync.service.js';
 
 function lineId(raw) {
   return String(raw?.itemId || raw?.id || raw?._id || '').trim();
@@ -110,6 +111,7 @@ export async function writeOffStoreStock(businessId, store, lines, { reason, not
     }
 
     const skuBit = sku ? ` (${sku})` : '';
+    const place = store.name || storeId;
     await StoreLog.create({
       business: businessId,
       store: storeRef,
@@ -120,10 +122,16 @@ export async function writeOffStoreStock(businessId, store, lines, { reason, not
       user: actor,
       source: 'Write-off',
       ago: 'just now',
-      desc: `Wrote off ${qty}× ${name}${skuBit} — ${cleanReason}. ${cleanNote}`
+      desc: `Wrote off ${qty}× ${name}${skuBit} at ${place} — ${cleanReason}. ${cleanNote}`
     });
 
     records.push(record);
+  }
+
+  try {
+    await bookWriteOffExpenses(businessId, records, 'store');
+  } catch (err) {
+    console.warn('[finance] store write-off expense failed:', err?.message || err);
   }
 
   return records;

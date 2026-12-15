@@ -17,10 +17,10 @@ import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice'
 export default function StoreInventoryPage() {
   const { storeId } = usePosStore();
   const { showToast } = useToast();
-  const { canManageSales, canManageInventory, canManageStoreStock, isOperationsReadOnly, role } = usePermissions();
+  const { canManageSales, canManageInventory, canManageStoreStock, canWriteOffInventory, isOperationsReadOnly, role } = usePermissions();
   const registerOnly = role === 'Cashier';
   const canTransfer = !registerOnly && (canManageStoreStock || canManageInventory || canManageSales);
-  const canDelete = !registerOnly && (canManageStoreStock || (canManageInventory && !isOperationsReadOnly));
+  const canDelete = canWriteOffInventory && !isOperationsReadOnly;
 
   const [viewItemId, setViewItemId] = useState(null);
   const [viewItemPreview, setViewItemPreview] = useState(null);

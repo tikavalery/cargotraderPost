@@ -83,6 +83,7 @@ export function usePermissions() {
     canAccessWarehouses: canAny(role, ['viewWarehouses', 'manageInventory']),
     canAccessShipping: canAny(role, ['viewShipments', 'manageShipments']),
     canManageStoreStock: can(role, 'manageStoreStock'),
+    canWriteOffInventory: can(role, 'writeOffInventory'),
     inventoryReadOnly: isOperationsReadOnly(role) || (!canManageInventory(role) && !can(role, 'adjustInventory'))
   };
 }

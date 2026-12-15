@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import ModalPortal from '../common/ModalPortal';
+import { useBackdropDismiss } from '../common/useBackdropDismiss';
 
 function rowId(row) {
   const raw = row?._id ?? row?.id ?? row?.selectId ?? '';
@@ -42,6 +43,7 @@ export default function TransferModal({
   const [qtyById, setQtyById] = useState({});
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const dismissBackdrop = useBackdropDismiss(onClose, { disabled: saving || success });
 
   const destKey = allowedDestTypes.join(',');
   const sourceKey = [
@@ -211,11 +213,12 @@ export default function TransferModal({
       <div
         className="wh-modal-overlay open transfer-modal-overlay"
         id="transferModal"
-        onClick={onClose}
+        {...dismissBackdrop}
         role="presentation"
       >
         <div
           className="wh-modal wh-modal-lg transfer-modal"
+          onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"

@@ -91,6 +91,8 @@ export const PERMISSIONS = {
   receiveWarehouse: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.ADMIN],
   pickWarehouse: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.ADMIN],
   manageStoreStock: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.STOCK_CLERK, ROLES.STORE_MANAGER, ROLES.ADMIN],
+  /** Store shelf write-off. Warehouse write-off stays with manageInventory / adjustInventory. */
+  writeOffInventory: [ROLES.BUSINESS_OWNER, ROLES.MANAGER, ROLES.STORE_MANAGER, ROLES.ADMIN],
 
   viewCost: [
     ROLES.BUSINESS_OWNER,

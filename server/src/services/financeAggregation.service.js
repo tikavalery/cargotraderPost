@@ -1394,8 +1394,12 @@ function isSaleCogsEntry(entry) {
   return entry?.source === 'COGS' || String(entry?.linkedId || '').startsWith('cogs-');
 }
 
+function isWriteOffExpense(entry) {
+  return entry?.source === 'Write-off' || String(entry?.linkedId || '').startsWith('writeoff-');
+}
+
 function isCashOutflow(entry) {
-  if (!entry || isSaleCogsEntry(entry)) return false;
+  if (!entry || isSaleCogsEntry(entry) || isWriteOffExpense(entry)) return false;
   return entry.type === 'cash' || entry.type === 'expense';
 }
 
@@ -1425,7 +1429,7 @@ export async function getCashFlowPage(
     business: toBusinessObjectId(businessId),
     ...dateFilter,
     ...(storeClause || {}),
-    source: { $ne: 'COGS' }
+    source: { $nin: ['COGS', 'Write-off'] }
   };
   const listFilter = withFilter(baseFilter, cashFlowTabMongoFilter(tab));
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);

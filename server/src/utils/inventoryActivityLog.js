@@ -18,7 +18,8 @@ export const INVENTORY_STOCK_SOURCES = [
   'POS Sale',
   'Sale',
   'Sales Return',
-  'Return'
+  'Return',
+  'Write-off'
 ];
 
 export function isInventoryStockLog(entry) {
@@ -151,7 +152,8 @@ export async function logInventoryActivity({
 export const EXTRA_ACTIVITY_SOURCES = {
   transfer: ['Transfer', 'Warehouse Transfer', 'Store Transfer'],
   adjustment: ['Adjustment'],
-  shipping: ['Shipping']
+  shipping: ['Shipping'],
+  writeoff: ['Write-off']
 };
 
 export function parseMovementFields(desc) {
@@ -172,7 +174,7 @@ export function parseMovementFields(desc) {
 export function classifyInventoryAction(entry) {
   const source = String(entry?.source || '').trim().toLowerCase();
   const desc = String(entry?.desc || '').toLowerCase();
-  if (source === 'write-off' || desc.startsWith('wrote off')) return 'adjustment';
+  if (source === 'write-off' || desc.startsWith('wrote off')) return 'writeoff';
   if (source.includes('transfer') || /\btransferred\b/.test(desc)) return 'transfer';
   if (source.includes('adjust') || desc.includes('adjustment')) return 'adjustment';
   if (source === 'shipping' || source.includes('shipment')) return 'shipping';

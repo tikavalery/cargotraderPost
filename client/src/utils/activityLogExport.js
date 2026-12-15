@@ -7,6 +7,7 @@ const ACTION_LABELS = {
   sale: 'Sale',
   return: 'Return',
   transfer: 'Transfer',
+  writeoff: 'Write-off',
   adjustment: 'Manual adjustment',
   shipping: 'Shipping',
   manual: 'Inventory change'

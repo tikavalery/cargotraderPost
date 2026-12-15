@@ -242,7 +242,13 @@ export default function WarehouseDetailPanel({
 
   return (
     <>
-      <div className={`content-overlay${open ? ' open' : ''}`} onClick={onClose} />
+      <div
+        className={`content-overlay${open ? ' open' : ''}`}
+        onClick={() => {
+          if (itemFormOpen || groupsOpen || writeOffOpen || viewItem) return;
+          onClose?.();
+        }}
+      />
       <div className={`fw-modal wh-detail-modal${open ? ' open' : ''}`} role="dialog">
         {loading && !wh ? (
           <div style={{ padding: 48, textAlign: 'center' }}><i className="fas fa-spinner fa-spin" /> Loading…</div>
@@ -617,7 +623,7 @@ export default function WarehouseDetailPanel({
         lines={writeOffLines}
         saving={writeOffSaving}
         title="Write off warehouse stock"
-        subtitle="These units leave the warehouse. The purchase stays on record, and the warehouse stock value drops by what you remove."
+        subtitle="These units leave the warehouse. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense for this warehouse. No cash leaves the business."
         notePlaceholder="Why are these goods leaving the warehouse?"
         onClose={() => {
           if (!writeOffSaving) setWriteOffOpen(false);

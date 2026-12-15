@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ModalPortal from '../common/ModalPortal';
+import { useBackdropDismiss } from '../common/useBackdropDismiss';
 
 const EMPTY_EMPLOYEE = { name: '', title: '', phone: '' };
 
@@ -26,6 +27,8 @@ function employeesFromWarehouse(warehouse) {
 export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave, saving }) {
   const [form, setForm] = useState(EMPTY);
   const isEdit = Boolean(warehouse);
+  const dismissBackdrop = useBackdropDismiss(onClose, { disabled: saving });
+  const warehouseId = warehouse?.id || warehouse?._id || '';
 
   useEffect(() => {
     if (!open) return;
@@ -42,7 +45,9 @@ export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave
     } else {
       setForm({ ...EMPTY, employees: [{ ...EMPTY_EMPLOYEE }] });
     }
-  }, [open, warehouse]);
+    // Seed once when the dialog opens. A new warehouse object on later renders must not wipe typed fields.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, warehouseId]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,8 +83,14 @@ export default function AddEditWarehouseModal({ open, warehouse, onClose, onSave
 
   return (
     <ModalPortal>
-      <div className="wh-modal-overlay open" onClick={onClose} role="presentation">
-        <div className="wh-modal wh-modal-lg" onClick={(e) => e.stopPropagation()} role="dialog">
+      <div className="wh-modal-overlay open" {...dismissBackdrop} role="presentation">
+        <div
+          className="wh-modal wh-modal-lg"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+        >
           <div className="wh-modal-header">
             <div>
               <div className="wh-modal-title">{isEdit ? 'Edit Warehouse' : 'Add New Warehouse'}</div>

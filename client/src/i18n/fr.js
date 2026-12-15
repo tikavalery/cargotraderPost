@@ -599,8 +599,9 @@ const fr = {
   'Transfers, write-offs, and POS sales will appear in this log':
     'Les transferts, les radiations et les ventes au point de vente apparaîtront dans ce journal',
   'Write off store stock': 'Radier le stock du magasin',
-  'These units leave the shelf. The purchase stays on record, and the store inventory value drops by what you remove.':
-    'Ces unités quittent le rayon. L’achat reste enregistré, et la valeur du stock magasin baisse du montant retiré.',
+  'These units leave the shelf. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense for this store. No cash leaves the business.':
+    'Ces unités quittent le rayon. La valeur du stock baisse de leur coût, et ce coût est enregistré comme une dépense Radiation de stock pour ce magasin. Aucun argent ne sort.',
+  'Inventory Write-off': 'Radiation de stock',
   'Select a reason…': 'Choisir un motif…',
   Note: 'Note',
   'Why are these goods leaving the shelf?': 'Pourquoi ces articles quittent-ils le rayon ?',
@@ -620,8 +621,8 @@ const fr = {
   'Transfers and stock changes will appear in this log':
     'Les transferts et changements de stock apparaîtront ici',
   'Write off warehouse stock': 'Radier le stock de l’entrepôt',
-  'These units leave the warehouse. The purchase stays on record, and the warehouse stock value drops by what you remove.':
-    'Ces unités quittent l’entrepôt. L’achat reste enregistré, et la valeur du stock entrepôt baisse du montant retiré.',
+  'These units leave the warehouse. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense for this warehouse. No cash leaves the business.':
+    'Ces unités quittent l’entrepôt. La valeur du stock baisse de leur coût, et ce coût est enregistré comme une dépense Radiation de stock pour cet entrepôt. Aucun argent ne sort.',
   'Why are these goods leaving the warehouse?': 'Pourquoi ces articles quittent-ils l’entrepôt ?',
   'Transfers, write-offs, and stock changes will appear in this log':
     'Les transferts, les radiations et les changements de stock apparaîtront ici',

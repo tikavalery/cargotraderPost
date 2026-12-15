@@ -37,6 +37,7 @@ const ACTION_FILTERS = [
   { id: 'sale', label: 'Sale' },
   { id: 'return', label: 'Return' },
   { id: 'transfer', label: 'Transfer' },
+  { id: 'writeoff', label: 'Write-off' },
   { id: 'adjustment', label: 'Manual adjustment' },
   { id: 'shipping', label: 'Shipping' },
   { id: 'manual', label: 'Inventory change' }

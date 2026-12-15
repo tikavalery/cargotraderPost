@@ -9,7 +9,7 @@ export default function StoreWriteOffModal({
   onClose,
   onConfirm,
   title = 'Write off store stock',
-  subtitle = 'These units leave the shelf. The purchase stays on record, and the store inventory value drops by what you remove.',
+  subtitle = 'These units leave the shelf. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense for this store. No cash leaves the business.',
   notePlaceholder = 'Why are these goods leaving the shelf?'
 }) {
   const t = useT();

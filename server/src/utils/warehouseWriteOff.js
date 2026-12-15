@@ -2,6 +2,7 @@ import Item from '../models/Item.js';
 import { WarehouseLog, WarehouseWriteOff } from '../models/Warehouse.js';
 import { warehouseItemFilter } from './warehouseHelpers.js';
 import { normalizeWriteOffNote, normalizeWriteOffReason } from '../constants/storeWriteOff.js';
+import { bookWriteOffExpenses } from '../services/financeSync.service.js';
 
 function lineId(raw) {
   return String(raw?.itemId || raw?.id || raw?._id || '').trim();
@@ -113,6 +114,7 @@ export async function writeOffWarehouseStock(businessId, warehouse, lines, { rea
     }
 
     const skuBit = sku ? ` (${sku})` : '';
+    const place = warehouse.name || warehouse.warehouseId || 'warehouse';
     await WarehouseLog.create({
       business: businessId,
       warehouse: warehouseRef,
@@ -124,10 +126,16 @@ export async function writeOffWarehouseStock(businessId, warehouse, lines, { rea
       user: actor,
       source: 'Write-off',
       ago: 'just now',
-      desc: `Wrote off ${qty}× ${name}${skuBit} — ${cleanReason}. ${cleanNote}`
+      desc: `Wrote off ${qty}× ${name}${skuBit} at ${place} — ${cleanReason}. ${cleanNote}`
     });
 
     records.push(record);
+  }
+
+  try {
+    await bookWriteOffExpenses(businessId, records, 'warehouse');
+  } catch (err) {
+    console.warn('[finance] warehouse write-off expense failed:', err?.message || err);
   }
 
   return records;

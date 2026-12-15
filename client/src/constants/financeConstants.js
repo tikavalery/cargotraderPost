@@ -8,6 +8,9 @@ export const COGS_EXPENSE_CATEGORIES = [
   'Clearing & Handling'
 ];
 
+/** Non-cash loss when stock leaves without a sale. Not Cost of Goods Sold. */
+export const WRITE_OFF_EXPENSE_CATEGORY = 'Inventory Write-off';
+
 export const OPERATING_EXPENSE_CATEGORIES = [
   'Salaries & Wages',
   'Rent / Storage',
@@ -16,7 +19,8 @@ export const OPERATING_EXPENSE_CATEGORIES = [
   'Insurance',
   'Vehicle / Delivery',
   'Office / Software Supplies',
-  'Others (repairs, fees, misc.)'
+  'Others (repairs, fees, misc.)',
+  WRITE_OFF_EXPENSE_CATEGORY
 ];
 
 export const BELOW_LINE_EXPENSE_CATEGORIES = [

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import ModalPortal from '../common/ModalPortal';
+import { useBackdropDismiss } from '../common/useBackdropDismiss';
 import { CategorySelectOptions } from '../../theme/inventoryConstants';
 import { normalizeCategory } from '../../constants/categories';
 import { fromXaf, toXaf } from '../../constants/financeConstants';
@@ -37,6 +39,8 @@ export default function WarehouseStockItemModal({
   const { showToast } = useToast();
   const [form, setForm] = useState(EMPTY);
   const isEdit = Boolean(item);
+  const dismissBackdrop = useBackdropDismiss(onClose, { disabled: saving });
+  const itemId = item?.id || item?._id || item?.selectId || '';
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +65,9 @@ export default function WarehouseStockItemModal({
     } else {
       setForm({ ...EMPTY, location: warehouseName || '' });
     }
-  }, [open, item, warehouseName, currency]);
+    // Seed when the dialog opens for this item. Later stock refreshes must not wipe typed fields.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, itemId]);
 
   useEffect(() => {
     if (!open) return;
@@ -75,8 +81,15 @@ export default function WarehouseStockItemModal({
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="wh-modal-overlay open" style={{ zIndex: 260 }} onClick={onClose} role="presentation">
-      <div className="wh-modal wh-modal-lg" onClick={(e) => e.stopPropagation()} role="dialog">
+    <ModalPortal>
+    <div className="wh-modal-overlay open" style={{ zIndex: 260 }} {...dismissBackdrop} role="presentation">
+      <div
+        className="wh-modal wh-modal-lg"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="wh-modal-header">
           <div>
             <div className="wh-modal-title">{isEdit ? 'Edit Item' : 'Add Item'}</div>
@@ -233,5 +246,6 @@ export default function WarehouseStockItemModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

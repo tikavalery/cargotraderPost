@@ -4,6 +4,9 @@ import Sale from '../models/Sale.js';
 import { Purchase } from '../models/Purchase.js';
 import Shipment from '../models/Shipment.js';
 import Item from '../models/Item.js';
+import { StoreWriteOff } from '../models/Store.js';
+import { WarehouseWriteOff } from '../models/Warehouse.js';
+import { WRITE_OFF_EXPENSE_CATEGORY, WRITE_OFF_EXPENSE_SOURCE } from '../constants/financeConstants.js';
 import { areaKeyForChannel, loadLocationCatalog, locationKeyForPlace } from '../utils/financeLocations.js';
 import { netPosSaleAmount } from '../utils/posHelpers.js';
 import { purchaseExpenseDate, toXaf } from '../utils/financeHelpers.js';
@@ -16,7 +19,7 @@ const syncGeneration = new Map();
 
 /** Re-query operational rows so prune never drops entries created mid-sync. */
 async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
-  const [txns, sales, purchases, shipments, stockItems] = await Promise.all([
+  const [txns, sales, purchases, shipments, stockItems, storeWriteOffs, warehouseWriteOffs] = await Promise.all([
     PosTransaction.find({
       business: businessId,
       status: { $in: ['completed', 'partially_returned', 'returned'] }
@@ -55,7 +58,9 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
       ]
     })
       .select('itemId _id purchasePrice purchaseValue qty')
-      .lean()
+      .lean(),
+    StoreWriteOff.find({ business: businessId, totalCost: { $gt: 0 } }).select('_id').lean(),
+    WarehouseWriteOff.find({ business: businessId, totalCost: { $gt: 0 } }).select('_id').lean()
   ]);
 
   for (const t of txns) {
@@ -80,8 +85,18 @@ async function refreshActiveLinkedIds(businessId, activeLinkedIds) {
   for (const item of stockItems) {
     if (itemCogsAmount(item)) activeLinkedIds.add(itemCashLinkedId(item));
   }
+  for (const row of storeWriteOffs) {
+    if (row._id) activeLinkedIds.add(writeOffFinanceLinkedId('store', row._id));
+  }
+  for (const row of warehouseWriteOffs) {
+    if (row._id) activeLinkedIds.add(writeOffFinanceLinkedId('warehouse', row._id));
+  }
 
   return activeLinkedIds;
+}
+
+export function writeOffFinanceLinkedId(kind, id) {
+  return `writeoff-${kind}-${id}`;
 }
 
 function entryChanged(prev, next) {
@@ -122,6 +137,46 @@ function buildUpsert(businessId, linkedId, data) {
     },
     amountXaf
   };
+}
+
+function writeOffLocationKey(catalog, record, kind) {
+  if (kind === 'store') {
+    return locationKeyForPlace(catalog, {
+      storeId: record.storeId,
+      storeName: record.storeName,
+      locationName: record.storeName
+    });
+  }
+  return locationKeyForPlace(catalog, {
+    warehouseId: record.warehouseId,
+    warehouseRef: record.warehouse,
+    locationName: record.warehouseName
+  });
+}
+
+function queueWriteOffRecord(bulkOps, existing, activeLinkedIds, businessId, catalog, record, kind) {
+  const amount = Math.round(Number(record.totalCost) || 0);
+  const id = record._id || record.id;
+  if (!amount || !id) return;
+  const linkedId = writeOffFinanceLinkedId(kind, id);
+  activeLinkedIds.add(linkedId);
+  const locationName = kind === 'store' ? record.storeName : record.warehouseName;
+  const qty = Math.max(0, Number(record.quantity) || 0);
+  const name = record.itemName || 'Item';
+  const reason = record.reason || 'Stock loss';
+  const where = locationName ? ` · ${locationName}` : '';
+  const { doc } = buildUpsert(businessId, linkedId, {
+    type: 'expense',
+    date: record.createdAt || new Date(),
+    description: `Inventory write-off · ${qty}× ${name}${where} · ${reason}`,
+    source: WRITE_OFF_EXPENSE_SOURCE,
+    locationKey: writeOffLocationKey(catalog, record, kind),
+    category: WRITE_OFF_EXPENSE_CATEGORY,
+    amount,
+    currency: 'XAF',
+    reference: record.sku || record.itemId || ''
+  });
+  queueUpsert(bulkOps, existing, businessId, linkedId, doc);
 }
 
 function purchaseAmount(p) {
@@ -331,12 +386,12 @@ async function backfillSourcedFromPurchaseIds(businessId) {
 /** Full sync — bulk upserts from all operational sources, prunes stale auto rows */
 export async function syncFinanceLedger(businessId, generation = syncGeneration.get(String(businessId)) || 0) {
   const key = String(businessId);
-  const stats = { pos: 0, sales: 0, purchases: 0, inventory: 0, shipments: 0, returns: 0, upserts: 0 };
+  const stats = { pos: 0, sales: 0, purchases: 0, inventory: 0, shipments: 0, writeOffs: 0, returns: 0, upserts: 0 };
 
   await backfillSourcedFromPurchaseIds(businessId);
 
   const catalog = await loadLocationCatalog(businessId);
-  const [existingRows, txns, sales, purchases, shipments, stockItems, costItems] = await Promise.all([
+  const [existingRows, txns, sales, purchases, shipments, stockItems, costItems, storeWriteOffs, warehouseWriteOffs] = await Promise.all([
     FinanceEntry.find({ business: businessId, auto: true, linkedId: { $exists: true, $ne: '' } })
       .select('linkedId type amount amountXaf description category date source locationKey products')
       .lean(),
@@ -387,7 +442,9 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
       $or: [{ purchasePrice: { $gt: 0 } }, { purchaseValue: { $gt: 0 } }]
     })
       .select('_id sku purchasePrice purchaseValue qty')
-      .lean()
+      .lean(),
+    StoreWriteOff.find({ business: businessId }).lean(),
+    WarehouseWriteOff.find({ business: businessId }).lean()
   ]);
 
   const existing = new Map(existingRows.map((e) => [e.linkedId, e]));
@@ -612,6 +669,17 @@ export async function syncFinanceLedger(businessId, generation = syncGeneration.
     }
   }
 
+  for (const record of storeWriteOffs) {
+    const before = bulkOps.length;
+    queueWriteOffRecord(bulkOps, existing, activeLinkedIds, businessId, catalog, record, 'store');
+    if (bulkOps.length > before) stats.writeOffs += 1;
+  }
+  for (const record of warehouseWriteOffs) {
+    const before = bulkOps.length;
+    queueWriteOffRecord(bulkOps, existing, activeLinkedIds, businessId, catalog, record, 'warehouse');
+    if (bulkOps.length > before) stats.writeOffs += 1;
+  }
+
   if ((syncGeneration.get(key) || 0) !== generation) return stats;
 
   if (bulkOps.length) {
@@ -670,6 +738,30 @@ export function invalidateFinanceSync(businessId) {
   syncCache.delete(key);
   inflight.delete(key);
   syncGeneration.set(key, (syncGeneration.get(key) || 0) + 1);
+}
+
+/** Record the cost of written-off units as a non-cash operating expense. */
+export async function bookWriteOffExpenses(businessId, records, kind) {
+  const rows = (records || []).filter((row) => Math.round(Number(row.totalCost) || 0) > 0);
+  if (!rows.length) return 0;
+  const catalog = await loadLocationCatalog(businessId);
+  const linkedIds = rows
+    .map((row) => writeOffFinanceLinkedId(kind, row._id || row.id))
+    .filter(Boolean);
+  const existingRows = await FinanceEntry.find({
+    business: businessId,
+    linkedId: { $in: linkedIds }
+  })
+    .select('linkedId type amount amountXaf description category date source locationKey products')
+    .lean();
+  const existing = new Map(existingRows.map((entry) => [entry.linkedId, entry]));
+  const bulkOps = [];
+  const activeLinkedIds = new Set();
+  for (const record of rows) {
+    queueWriteOffRecord(bulkOps, existing, activeLinkedIds, businessId, catalog, record, kind);
+  }
+  if (bulkOps.length) await FinanceEntry.bulkWrite(bulkOps, { ordered: false });
+  return rows.length;
 }
 
 /** Record cash leaving for saved purchases. The cost stays inventory until a sale. */
