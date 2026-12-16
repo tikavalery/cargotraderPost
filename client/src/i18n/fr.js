@@ -1297,8 +1297,8 @@ const fr = {
   Purchases: 'Achats',
   'Cash Expenses': 'Dépenses en espèces',
   'Cash Expense': 'Dépense en espèces',
-  'Only expenses paid with cash. Non-cash items such as inventory write-offs are excluded.':
-    'Uniquement les dépenses payées en espèces. Les éléments sans sortie d’argent, comme les radiations de stock, sont exclus.',
+  'Only expenses paid with cash. Non-cash items such as inventory write-offs and COGS are excluded.':
+    'Uniquement les dépenses payées en espèces. Les éléments sans sortie d’argent, comme les radiations de stock et le coût des marchandises vendues, sont exclus.',
   'Record a cash expense / money out': 'Enregistrer une dépense en espèces / sortie d’argent',
   'No cash expenses in this view.': 'Aucune dépense en espèces dans cette vue.',
   'No transactions in this view.': 'Aucune écriture dans cette vue.',

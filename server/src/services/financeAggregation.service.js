@@ -1413,7 +1413,14 @@ function withFilter(base, extra) {
 }
 
 function isSaleCogsEntry(entry) {
-  return entry?.source === 'COGS' || String(entry?.linkedId || '').startsWith('cogs-');
+  const source = String(entry?.source || '');
+  const category = String(entry?.category || '').toLowerCase();
+  const desc = String(entry?.description || '').toLowerCase();
+  const linked = String(entry?.linkedId || '').toLowerCase();
+  return source === 'COGS'
+    || category === 'goods / cogs'
+    || desc.startsWith('cogs')
+    || linked.startsWith('cogs-');
 }
 
 function isWriteOffExpense(entry) {
@@ -1430,15 +1437,18 @@ function isWriteOffExpense(entry) {
 }
 
 /**
- * A write-off reduces inventory and is an expense on the profit and loss.
- * Cash already left when the goods were purchased, so it is not another cash outflow.
+ * COGS and write-offs reduce inventory and hit profit and loss.
+ * Cash already left when the goods were purchased, so neither is another cash outflow.
  */
-function cashFlowOmitsWriteOffs() {
+function cashFlowOmitsNonCash() {
   return {
-    source: { $nin: ['Write-off', 'write-off'] },
-    category: { $not: /write-?off/i },
-    description: { $not: /^(inventory write-off|wrote off)\b/i },
-    linkedId: { $not: /^writeoff-/i }
+    $and: [
+      { source: { $nin: ['Write-off', 'write-off', 'COGS'] } },
+      { category: { $not: /write-?off/i } },
+      { category: { $ne: 'Goods / COGS' } },
+      { description: { $not: /^(inventory write-off|wrote off|cogs)\b/i } },
+      { linkedId: { $not: /^(writeoff-|cogs-)/i } }
+    ]
   };
 }
 
@@ -1473,7 +1483,7 @@ export async function getCashFlowPage(
     business: toBusinessObjectId(businessId),
     ...dateFilter,
     ...(storeClause || {}),
-    ...cashFlowOmitsWriteOffs()
+    ...cashFlowOmitsNonCash()
   };
   const listFilter = withFilter(baseFilter, cashFlowTabMongoFilter(tab));
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
@@ -1504,7 +1514,7 @@ export async function getCashFlowPage(
         business: toBusinessObjectId(businessId),
         date: prevBounds,
         ...(storeClause || {}),
-        ...cashFlowOmitsWriteOffs()
+        ...cashFlowOmitsNonCash()
       })
       : Promise.resolve({ inflowXaf: 0, outflowXaf: 0 })
   ]);

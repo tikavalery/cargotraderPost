@@ -52,7 +52,7 @@ function displayStatus(status) {
   return status === 'Recorded' ? 'Pending' : status;
 }
 
-const CASH_EXPENSE_NOTE = 'Only expenses paid with cash. Non-cash items such as inventory write-offs are excluded.';
+const CASH_EXPENSE_NOTE = 'Only expenses paid with cash. Non-cash items such as inventory write-offs and COGS are excluded.';
 
 function AddEntryChooser({ open, onClose, onPickInflow, onPickOutflow }) {
   const t = useT();
