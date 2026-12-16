@@ -1417,7 +1417,29 @@ function isSaleCogsEntry(entry) {
 }
 
 function isWriteOffExpense(entry) {
-  return entry?.source === 'Write-off' || String(entry?.linkedId || '').startsWith('writeoff-');
+  const source = String(entry?.source || '').toLowerCase();
+  const category = String(entry?.category || '').toLowerCase();
+  const desc = String(entry?.description || '').toLowerCase();
+  const linked = String(entry?.linkedId || '').toLowerCase();
+  return source === 'write-off'
+    || category.includes('write-off')
+    || category.includes('write off')
+    || desc.startsWith('inventory write-off')
+    || desc.startsWith('wrote off')
+    || linked.startsWith('writeoff-');
+}
+
+/**
+ * A write-off reduces inventory and is an expense on the profit and loss.
+ * Cash already left when the goods were purchased, so it is not another cash outflow.
+ */
+function cashFlowOmitsWriteOffs() {
+  return {
+    source: { $nin: ['Write-off', 'write-off'] },
+    category: { $not: /write-?off/i },
+    description: { $not: /^(inventory write-off|wrote off)\b/i },
+    linkedId: { $not: /^writeoff-/i }
+  };
 }
 
 function isCashOutflow(entry) {
@@ -1426,7 +1448,7 @@ function isCashOutflow(entry) {
 }
 
 async function sumTypedAmounts(filter) {
-  const rows = await FinanceEntry.find(filter).select('type source linkedId amountXaf').lean();
+  const rows = await FinanceEntry.find(filter).select('type source category description linkedId amountXaf').lean();
   let inflowXaf = 0;
   let outflowXaf = 0;
   for (const e of rows) {
@@ -1450,7 +1472,8 @@ export async function getCashFlowPage(
   const baseFilter = {
     business: toBusinessObjectId(businessId),
     ...dateFilter,
-    ...(storeClause || {})
+    ...(storeClause || {}),
+    ...cashFlowOmitsWriteOffs()
   };
   const listFilter = withFilter(baseFilter, cashFlowTabMongoFilter(tab));
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
@@ -1477,7 +1500,12 @@ export async function getCashFlowPage(
     FinanceEntry.countDocuments(withFilter(baseFilter, { auto: true })),
     FinanceEntry.countDocuments({ ...baseFilter, auto: { $ne: true } }),
     prevBounds
-      ? sumTypedAmounts({ business: toBusinessObjectId(businessId), date: prevBounds, ...(storeClause || {}) })
+      ? sumTypedAmounts({
+        business: toBusinessObjectId(businessId),
+        date: prevBounds,
+        ...(storeClause || {}),
+        ...cashFlowOmitsWriteOffs()
+      })
       : Promise.resolve({ inflowXaf: 0, outflowXaf: 0 })
   ]);
 

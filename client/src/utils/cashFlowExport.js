@@ -100,7 +100,9 @@ function openPrintWindow(title, bodyHtml) {
 
 function typeLabel(r) {
   if (r?.isRefund) return 'Refund';
-  return r?.type === 'revenue' ? 'Inflow' : 'Outflow';
+  if (r?.type === 'revenue') return 'Inflow';
+  if (r?.type === 'expense') return 'Cash Expense';
+  return 'Outflow';
 }
 
 /** Export cash flow rows as Excel-compatible CSV. */
@@ -149,7 +151,7 @@ export function printCashFlowReport(rows = [], { title = 'Cash Flow Report' } = 
      <p class="sub">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'} · CargoTrader · ${escapeHtml(new Date().toLocaleString())}</p>
      <div class="kpi">
        <div><span>Inflow</span><strong class="pos">+${escapeHtml(formatXaf(inflow))}</strong></div>
-       <div><span>Outflow</span><strong class="neg">−${escapeHtml(formatXaf(outflow))}</strong></div>
+       <div><span>Cash Expenses</span><strong class="neg">−${escapeHtml(formatXaf(outflow))}</strong></div>
        <div><span>Net</span><strong class="${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${escapeHtml(formatXaf(Math.abs(net)))}</strong></div>
      </div>
      <table>

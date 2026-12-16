@@ -810,6 +810,7 @@
 }
 .cf-table-tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
 .cf-tab-count { background: var(--bg); border-radius: 10px; padding: 1px 7px; font-size: 10px; }
+.cf-tab-note { margin: 0; padding: 8px 16px 0; font-size: 12px; color: var(--text-light); }
 .cf-table-wrap { max-height: 520px; }
 .cf-desc { font-weight: 500; color: var(--text-dark); }
 .cf-usd-amt { color: var(--text-light); font-size: 11px; }

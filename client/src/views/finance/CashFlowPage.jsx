@@ -41,7 +41,7 @@ const TABLE_TABS = [
   { id: 'all', label: 'All' },
   { id: 'income', label: 'Income' },
   { id: 'purchases', label: 'Purchases' },
-  { id: 'expenses', label: 'Expenses' },
+  { id: 'expenses', label: 'Cash Expenses' },
   { id: 'refunds', label: 'Refunds' },
   { id: 'synced', label: 'Synced' }
 ];
@@ -52,7 +52,10 @@ function displayStatus(status) {
   return status === 'Recorded' ? 'Pending' : status;
 }
 
+const CASH_EXPENSE_NOTE = 'Only expenses paid with cash. Non-cash items such as inventory write-offs are excluded.';
+
 function AddEntryChooser({ open, onClose, onPickInflow, onPickOutflow }) {
+  const t = useT();
   if (!open) return null;
   return (
     <div className="pos-modal-overlay open" onClick={onClose} role="presentation">
@@ -76,7 +79,7 @@ function AddEntryChooser({ open, onClose, onPickInflow, onPickOutflow }) {
             <button type="button" className="cf-add-entry-choice outflow" onClick={onPickOutflow}>
               <i className="fas fa-arrow-up" />
               <strong>Outflow</strong>
-              <span>Record expense / money out</span>
+              <span>{t('Record a cash expense / money out')}</span>
             </button>
           </div>
         </div>
@@ -399,12 +402,16 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
               type="button"
               className={`cf-table-tab${tab === item.id ? ' active' : ''}`}
               onClick={() => setTab(item.id)}
+              title={item.id === 'expenses' ? t(CASH_EXPENSE_NOTE) : undefined}
             >
               {t(item.label)}
               <span className="cf-tab-count">{tabCounts[item.id] ?? 0}</span>
             </button>
           ))}
         </div>
+        {tab === 'expenses' && (
+          <p className="cf-tab-note">{t(CASH_EXPENSE_NOTE)}</p>
+        )}
 
         <div className="fin-table-wrap cf-table-wrap">
           <MobileSelectAllBar
@@ -462,7 +469,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
               }) : (
                 <tr>
                   <td colSpan={6} className="fin-empty">
-                    No transactions in this view.
+                    {tab === 'expenses' ? t('No cash expenses in this view.') : t('No transactions in this view.')}
                   </td>
                 </tr>
               )}
