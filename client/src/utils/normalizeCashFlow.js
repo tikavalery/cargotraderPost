@@ -22,7 +22,7 @@ export function emptyCashFlowData() {
       inflowTrendLabel: 'vs yesterday',
       netPositive: true
     },
-    tabCounts: { all: 0, income: 0, expenses: 0, refunds: 0, synced: 0 }
+    tabCounts: { all: 0, income: 0, purchases: 0, expenses: 0, refunds: 0, synced: 0 }
   };
 }
 

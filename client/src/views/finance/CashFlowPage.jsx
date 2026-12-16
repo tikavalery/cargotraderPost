@@ -40,6 +40,7 @@ const CASH_FLOW_SORT_OPTIONS = [
 const TABLE_TABS = [
   { id: 'all', label: 'All' },
   { id: 'income', label: 'Income' },
+  { id: 'purchases', label: 'Purchases' },
   { id: 'expenses', label: 'Expenses' },
   { id: 'refunds', label: 'Refunds' },
   { id: 'synced', label: 'Synced' }
@@ -177,6 +178,7 @@ function CashFlowHeaderActions({ onExport, openRecordRevenue, openRecordExpense 
 }
 
 function CashFlowBody({ tick, refresh, rowsRef }) {
+  const t = useT();
   const { showToast } = useToast();
   const { query } = useFinanceFilters();
   const sourceLabel = useFinanceSourceLabel();
@@ -391,15 +393,15 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
         )}
 
         <div className="cf-table-tabs">
-          {TABLE_TABS.map((t) => (
+          {TABLE_TABS.map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              className={`cf-table-tab${tab === t.id ? ' active' : ''}`}
-              onClick={() => setTab(t.id)}
+              className={`cf-table-tab${tab === item.id ? ' active' : ''}`}
+              onClick={() => setTab(item.id)}
             >
-              {t.label}
-              <span className="cf-tab-count">{tabCounts[t.id] ?? 0}</span>
+              {t(item.label)}
+              <span className="cf-tab-count">{tabCounts[item.id] ?? 0}</span>
             </button>
           ))}
         </div>

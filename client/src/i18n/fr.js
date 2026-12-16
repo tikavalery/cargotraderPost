@@ -1294,6 +1294,7 @@ const fr = {
   'This Month': 'Ce mois',
   'Last Month': 'Mois dernier',
   Income: 'Entrées',
+  Purchases: 'Achats',
   Refunds: 'Remboursements',
   Synced: 'Synchronisé',
 

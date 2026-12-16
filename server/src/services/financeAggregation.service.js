@@ -1288,11 +1288,22 @@ function isRefundEntry(e) {
   return cat.includes('refund') || desc.includes('return') || (e.linkedId || '').includes('sales-return');
 }
 
+function isInventoryPurchaseEntry(entry) {
+  if (!entry || isRefundEntry(entry)) return false;
+  if (entry.type === 'cash') return true;
+  const category = String(entry.category || '');
+  const source = String(entry.source || '');
+  const linked = String(entry.linkedId || '');
+  return category === 'Inventory purchase'
+    || source === 'Purchases'
+    || source === 'Inventory'
+    || /^(purchase-|item-cash-)/.test(linked);
+}
+
 function cashFlowTab(e) {
-  if (e.type === 'cash') return 'expenses';
-  if (e.auto) return 'synced';
-  if (e.type === 'revenue') return 'income';
   if (isRefundEntry(e)) return 'refunds';
+  if (e.type === 'revenue') return 'income';
+  if (isInventoryPurchaseEntry(e)) return 'purchases';
   return 'expenses';
 }
 
@@ -1356,9 +1367,21 @@ function trendLabelForRange(range) {
   return 'vs last month';
 }
 
+function inventoryPurchaseMongoFilter() {
+  return {
+    $or: [
+      { type: 'cash' },
+      { category: 'Inventory purchase' },
+      { source: { $in: ['Purchases', 'Inventory'] } },
+      { linkedId: { $regex: '^(purchase-|item-cash-)' } }
+    ]
+  };
+}
+
 function cashFlowTabMongoFilter(tab) {
   if (!tab || tab === 'all') return {};
   if (tab === 'income') return { type: 'revenue' };
+  if (tab === 'purchases') return inventoryPurchaseMongoFilter();
   if (tab === 'synced') return { auto: true };
   if (tab === 'refunds') {
     return {
@@ -1371,14 +1394,13 @@ function cashFlowTabMongoFilter(tab) {
   }
   if (tab === 'expenses') {
     return {
-      $or: [
-        { type: 'cash' },
-        {
-          type: 'expense',
-          category: { $not: /refund/i },
-          description: { $not: /return/i },
-          linkedId: { $not: /sales-return/i }
-        }
+      $and: [
+        { type: 'expense' },
+        { category: { $ne: 'Inventory purchase' } },
+        { category: { $not: /refund/i } },
+        { source: { $nin: ['Purchases', 'Inventory'] } },
+        { description: { $not: /return/i } },
+        { linkedId: { $not: /^(purchase-|item-cash-)|sales-return/i } }
       ]
     };
   }
@@ -1428,8 +1450,7 @@ export async function getCashFlowPage(
   const baseFilter = {
     business: toBusinessObjectId(businessId),
     ...dateFilter,
-    ...(storeClause || {}),
-    source: { $nin: ['COGS', 'Write-off'] }
+    ...(storeClause || {})
   };
   const listFilter = withFilter(baseFilter, cashFlowTabMongoFilter(tab));
   const prevBounds = previousRangeToDateBounds(range === 'month' ? 'month' : range);
@@ -1439,6 +1460,7 @@ export async function getCashFlowPage(
     matchedEntries,
     allCount,
     inCount,
+    purchaseCount,
     expenseNonRefund,
     refundCount,
     syncedCount,
@@ -1449,6 +1471,7 @@ export async function getCashFlowPage(
     FinanceEntry.find(listFilter).lean(),
     FinanceEntry.countDocuments(baseFilter),
     FinanceEntry.countDocuments(withFilter(baseFilter, { type: 'revenue' })),
+    FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('purchases'))),
     FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('expenses'))),
     FinanceEntry.countDocuments(withFilter(baseFilter, cashFlowTabMongoFilter('refunds'))),
     FinanceEntry.countDocuments(withFilter(baseFilter, { auto: true })),
@@ -1466,7 +1489,7 @@ export async function getCashFlowPage(
   const inflowXaf = totals.inflowXaf;
   const outflowXaf = totals.outflowXaf;
   const netXaf = inflowXaf - outflowXaf;
-  const outCount = expenseNonRefund + refundCount;
+  const outCount = purchaseCount + expenseNonRefund + refundCount;
   const prevIn = priorTotals.inflowXaf;
   const prevOut = priorTotals.outflowXaf;
 
@@ -1504,6 +1527,7 @@ export async function getCashFlowPage(
     tabCounts: {
       all: allCount,
       income: inCount,
+      purchases: purchaseCount,
       expenses: expenseNonRefund,
       refunds: refundCount,
       synced: syncedCount
