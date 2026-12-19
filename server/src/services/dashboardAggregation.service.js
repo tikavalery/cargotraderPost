@@ -150,6 +150,22 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
   const statusCounts = Object.fromEntries(shipmentStats.map((s) => [s._id || 'Unknown', s.count]));
   const inTransitCount = (statusCounts['In Transit'] || 0) + (statusCounts.Delayed || 0);
   const delayedCount = statusCounts.Delayed || 0;
+  // Item quantity on shipments that are still moving, not the number of shipments.
+  const transitStatuses = new Set(['In Transit', 'Active', 'Delayed']);
+  const transitShipments = shipments.filter((s) => transitStatuses.has(s.status));
+  const transitIds = new Set(transitShipments.map((s) => String(s._id || s.id || '')));
+  const qtyByShipment = new Map();
+  for (const it of items) {
+    const sid = String(it.shipment?._id || it.shipment || '');
+    if (!sid || !transitIds.has(sid)) continue;
+    const qty = Math.max(0, Number(it.qty) || 0);
+    if (!qty) continue;
+    qtyByShipment.set(sid, (qtyByShipment.get(sid) || 0) + qty);
+  }
+  const itemsInTransit = transitShipments.reduce((sum, s) => {
+    const linkedQty = qtyByShipment.get(String(s._id || s.id || '')) || 0;
+    return sum + (linkedQty > 0 ? linkedQty : Math.max(0, Number(s.items) || 0));
+  }, 0);
   const arrivedCount = statusCounts.Arrived || 0;
   const activeCount = activeList.length;
 
@@ -190,7 +206,8 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
       inventoryValue: fromXaf(totalValueXaf, currency),
       inventoryValueFmt,
       inventoryTrendPct: null,
-      itemsInTransit: inTransitCount,
+      itemsInTransit,
+      shipmentsInTransit: transitShipments.length,
       transitOnTime: Math.max(0, inTransitCount - delayedCount),
       transitDelayed: delayedCount,
       todaySalesUsd: Math.round(fromXaf(todayTotalXaf, 'USD')),

@@ -48,6 +48,9 @@ export default function DashboardKpiRow({ kpis, loading }) {
     {
       label: t('Items in Transit'),
       value: kpis.itemsInTransit ?? 0,
+      sub: (kpis.shipmentsInTransit ?? 0) === 1
+        ? t('1 shipment in transit')
+        : t('{count} shipments in transit', { count: kpis.shipmentsInTransit ?? 0 }),
       accent: 'navy'
     },
     {

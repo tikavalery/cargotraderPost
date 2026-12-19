@@ -918,6 +918,8 @@ const fr = {
   Retry: 'Réessayer',
   'Total Inventory Value': 'Valeur totale de l’inventaire',
   'Items in Transit': 'Articles en transit',
+  '1 shipment in transit': '1 expédition en transit',
+  '{count} shipments in transit': '{count} expéditions en transit',
   "Today's Sales": 'Ventes du jour',
   '{count} transactions': '{count} transactions',
   'Net Profit': 'Bénéfice net',
