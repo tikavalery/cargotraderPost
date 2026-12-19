@@ -9,6 +9,8 @@ import ShippingSummaryCard from '../components/dashboard/ShippingSummaryCard';
 import FinanceSummaryCard from '../components/dashboard/FinanceSummaryCard';
 import { useLanguage, useT } from '../i18n/LanguageContext';
 import { usePermissions } from '../hooks/usePermissions';
+import TimeFilterSelect from '../components/common/TimeFilterSelect';
+import { DEFAULT_TIME_FILTER } from '../constants/timeFilters';
 
 function formatShortDate(lang) {
   return new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
@@ -22,7 +24,7 @@ export default function DashboardPage() {
   const t = useT();
   const { lang } = useLanguage();
   const { canViewShipments } = usePermissions();
-  const [financePeriod, setFinancePeriod] = useState('ytd');
+  const [financePeriod, setFinancePeriod] = useState(DEFAULT_TIME_FILTER);
   const [financeFrom, setFinanceFrom] = useState('');
   const [financeTo, setFinanceTo] = useState('');
   const { data, isLoading, isError, refetch } = useDashboard(financePeriod, { from: financeFrom, to: financeTo });
@@ -41,6 +43,14 @@ export default function DashboardPage() {
         <div className="dash-page">
         <header className="dash-page-header">
           <div className="dash-header-actions">
+            <TimeFilterSelect
+              value={financePeriod}
+              onChange={setFinancePeriod}
+              customFrom={financeFrom}
+              customTo={financeTo}
+              onCustomFrom={setFinanceFrom}
+              onCustomTo={setFinanceTo}
+            />
             <span className="dash-date-badge">{formatShortDate(lang)}</span>
           </div>
         </header>
@@ -52,7 +62,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <DashboardKpiRow kpis={data?.kpis} loading={isLoading} />
+        <DashboardKpiRow kpis={data?.kpis} loading={isLoading} period={financePeriod} />
 
         <div className="dash-summary-stack">
           <InventorySummaryCard inventory={data?.inventory} loading={isLoading} />
@@ -62,11 +72,6 @@ export default function DashboardPage() {
             finance={data?.finance}
             loading={isLoading}
             period={financePeriod}
-            onPeriodChange={setFinancePeriod}
-            customFrom={financeFrom}
-            customTo={financeTo}
-            onCustomFrom={setFinanceFrom}
-            onCustomTo={setFinanceTo}
           />
         </div>
 

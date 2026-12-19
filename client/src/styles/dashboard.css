@@ -35,6 +35,20 @@
   flex-wrap: wrap; margin-bottom: 18px;
 }
 .dash-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dash-header-actions .filter-select,
+.dash-header-actions .inv-activity-mini {
+  height: 32px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-dark);
+  font-size: 12px;
+  font-family: inherit;
+  padding: 0 10px;
+}
+.dash-header-actions .filter-select { min-width: 168px; cursor: pointer; }
+.dash-header-actions .filter-select:focus,
+.dash-header-actions .inv-activity-mini:focus { border-color: var(--primary); outline: none; }
 .dash-date-badge {
   font-size: 12px;
   font-weight: 700;

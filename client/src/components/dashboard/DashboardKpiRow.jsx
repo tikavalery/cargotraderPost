@@ -4,6 +4,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatMoney } from '../../utils/format';
 import { toXaf } from '../../constants/financeConstants';
+import { TIME_FILTERS } from '../../constants/timeFilters';
 
 const LINKS = [
   { to: '/inventory/items', accent: 'orange', label: 'Total Inventory Value', key: 'inventory' },
@@ -24,7 +25,7 @@ function resolveSalesDisplay(kpis, currency) {
   return formatMoney(0, currency);
 }
 
-export default function DashboardKpiRow({ kpis, loading }) {
+export default function DashboardKpiRow({ kpis, loading, period = 'ytd' }) {
   const t = useT();
   const { currency } = useCurrency();
   const { canViewShipments } = usePermissions();
@@ -39,6 +40,7 @@ export default function DashboardKpiRow({ kpis, loading }) {
     );
   }
 
+  const periodLabel = t(TIME_FILTERS.find((option) => option.value === period)?.label || 'Year to Date');
   const cards = [
     {
       label: t('Total Inventory Value'),
@@ -54,7 +56,7 @@ export default function DashboardKpiRow({ kpis, loading }) {
       accent: 'navy'
     },
     {
-      label: t("Today's Sales"),
+      label: period === 'today' ? t("Today's Sales") : periodLabel,
       value: resolveSalesDisplay(kpis, currency),
       sub: t('{count} transactions', { count: kpis.todayTxnCount ?? 0 }),
       accent: 'gold'

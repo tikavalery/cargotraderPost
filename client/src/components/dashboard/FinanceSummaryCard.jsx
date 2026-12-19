@@ -20,16 +20,7 @@ function translatePlSub(sub, t) {
   return t(raw);
 }
 
-export default function FinanceSummaryCard({
-  finance,
-  loading,
-  period,
-  onPeriodChange,
-  customFrom = '',
-  customTo = '',
-  onCustomFrom,
-  onCustomTo
-}) {
+export default function FinanceSummaryCard({ finance, loading, period }) {
   const t = useT();
   if (loading) return <div className="dash-card accent-green skeleton" style={{ minHeight: 420 }} />;
 
@@ -46,36 +37,6 @@ export default function FinanceSummaryCard({
           <i className="fas fa-wallet" /> {t('Finance Summary')}
         </div>
         <div className="dash-finance-toolbar">
-          <select
-            className="filter-select"
-            value={period}
-            onChange={(event) => onPeriodChange(event.target.value)}
-            aria-label={t('Date range')}
-          >
-            {TIME_FILTERS.map((option) => (
-              <option key={option.value} value={option.value}>{t(option.label)}</option>
-            ))}
-          </select>
-          {period === 'custom' && (
-            <>
-              <input
-                type="date"
-                className="inv-activity-mini"
-                value={customFrom}
-                max={customTo || undefined}
-                onChange={(event) => onCustomFrom?.(event.target.value)}
-                aria-label={t('Start date')}
-              />
-              <input
-                type="date"
-                className="inv-activity-mini"
-                value={customTo}
-                min={customFrom || undefined}
-                onChange={(event) => onCustomTo?.(event.target.value)}
-                aria-label={t('End date')}
-              />
-            </>
-          )}
           <Link to="/finance" className="dash-link">{t('View All →')}</Link>
         </div>
       </div>

@@ -7,8 +7,8 @@ import { ensureFinanceSynced, invalidateFinanceSync } from './financeSync.servic
 import { getDashboard } from './financeAggregation.service.js';
 import { batchWarehouseStockCounts, flagForCountry } from '../utils/warehouseHelpers.js';
 import { applyLiveItemCounts } from '../utils/inventoryLocationHelpers.js';
-import { netPosSaleAmount, startOfToday } from '../utils/posHelpers.js';
-import { fromXaf, fmtCurrency, toBusinessObjectId } from '../utils/financeHelpers.js';
+import { netPosSaleAmount } from '../utils/posHelpers.js';
+import { fromXaf, fmtCurrency, rangeToDateBounds, toBusinessObjectId } from '../utils/financeHelpers.js';
 
 const CATEGORY_COLORS = ['#E85D26', '#1A3C5E', '#F5A623', '#8A97A8'];
 const EXPENSE_SEGMENT_COLORS = ['#E85D26', '#1A3C5E', '#F5A623', '#16A085', '#9B59B6', '#8A97A8'];
@@ -50,16 +50,19 @@ function sumGroup(rows, valueFn) {
 
 export async function getDashboardSummary(businessId, { financePeriod = 'ytd', currency = 'XAF', start, end } = {}) {
   await ensureFinanceSynced(businessId);
-  const filter = looseFilter(businessId);
-  const today = startOfToday();
+  const bounds = rangeToDateBounds(financePeriod, start, end);
+  const createdWindow = bounds ? { createdAt: bounds } : {};
+  const dateWindow = bounds ? { date: bounds } : {};
+  const filter = { ...looseFilter(businessId), ...createdWindow };
 
-  const [items, warehouses, shipments, activeList, allShipmentsForLanded, todayRevenue, todayPos, financeData] =
+  const [items, warehouses, shipments, activeList, allShipmentsForLanded, periodRevenue, periodPos, financeData] =
     await Promise.all([
       Item.find(filter).lean(),
       Warehouse.find({ business: businessId }).lean(),
-      Shipment.find({ business: businessId }).lean(),
+      Shipment.find({ business: businessId, ...createdWindow }).lean(),
       Shipment.find({
         business: businessId,
+        ...createdWindow,
         $or: [
           { mode: 'active' },
           { status: { $nin: ['Delivered', 'Closed', 'Cancelled', 'Offloaded'] } }
@@ -68,7 +71,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
         .sort({ updatedAt: -1 })
         .limit(6)
         .lean(),
-      Shipment.find({ business: businessId })
+      Shipment.find({ business: businessId, ...createdWindow })
         .select('goodsCost shippingCost dutiesCost')
         .limit(200)
         .lean(),
@@ -76,12 +79,12 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
         business: businessId,
         type: 'revenue',
         source: 'POS',
-        date: { $gte: today }
+        ...dateWindow
       }).lean(),
       PosTransaction.find({
         business: businessId,
         paymentStatus: 'paid',
-        date: { $gte: today }
+        ...dateWindow
       })
         .select('total refundedTotal status')
         .lean(),
@@ -119,18 +122,18 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
     .filter((sh) => (sh.goodsCost || 0) + (sh.shippingCost || 0) + (sh.dutiesCost || 0) > 0)
     .slice(0, 100);
 
-  const todayRevenueStats = [sumGroup(todayRevenue, (e) => e.amountXaf || 0)];
-  const todayPosNet = todayPos
+  const periodRevenueStats = [sumGroup(periodRevenue, (e) => e.amountXaf || 0)];
+  const periodPosNet = periodPos
     .map((txn) => netPosSaleAmount(txn))
     .filter((amount) => amount > 0);
-  const todayPosStats = [
+  const periodPosStats = [
     {
-      totalXaf: todayPosNet.reduce((sum, amount) => sum + amount, 0),
-      count: todayPosNet.length
+      totalXaf: periodPosNet.reduce((sum, amount) => sum + amount, 0),
+      count: periodPosNet.length
     }
   ];
 
-  const stockByWh = await batchWarehouseStockCounts(businessId, warehouses);
+  const stockByWh = await batchWarehouseStockCounts(businessId, warehouses, bounds);
   const stats = itemStats[0] || { itemCount: 0, totalValueXaf: 0 };
   const totalValueXaf = stats.totalValueXaf || 0;
   const inventoryValueUsd = Math.round(fromXaf(totalValueXaf, 'USD'));
@@ -184,12 +187,12 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
   const avgLandedUsd = Math.round(fromXaf(avgLandedXaf, 'USD'));
   const avgLandedFmt = fmtCurrency(currency, avgLandedXaf);
 
-  const financeTodayXaf = todayRevenueStats[0]?.totalXaf || 0;
-  const financeTodayCount = todayRevenueStats[0]?.count || 0;
-  const posTodayXaf = todayPosStats[0]?.totalXaf || 0;
-  const posTodayCount = todayPosStats[0]?.count || 0;
-  const todayTotalXaf = posTodayCount > 0 ? posTodayXaf : financeTodayXaf;
-  const todayTxnCount = posTodayCount > 0 ? posTodayCount : financeTodayCount;
+  const financePeriodXaf = periodRevenueStats[0]?.totalXaf || 0;
+  const financePeriodCount = periodRevenueStats[0]?.count || 0;
+  const posPeriodXaf = periodPosStats[0]?.totalXaf || 0;
+  const posPeriodCount = periodPosStats[0]?.count || 0;
+  const todayTotalXaf = posPeriodCount > 0 ? posPeriodXaf : financePeriodXaf;
+  const todayTxnCount = posPeriodCount > 0 ? posPeriodCount : financePeriodCount;
   const todaySalesFmt = fmtCurrency(currency || 'USD', todayTotalXaf);
   const { kpis, revenueBySource, expenseByCategory, cashFlow, plSummary } = financeData;
 

@@ -138,10 +138,13 @@ export function computeUtilization(warehouseId, itemsCount, capacityM3) {
 }
 
 /** One pass over all stock — used for warehouse list/dashboard instead of N× queries. */
-export async function batchWarehouseStockCounts(businessId, warehouses) {
+export async function batchWarehouseStockCounts(businessId, warehouses, createdAt) {
   if (!warehouses.length) return {};
 
-  const items = await Item.find({ business: businessId }).select('warehouse location qty value storeId status').lean();
+  const items = await Item.find({
+    business: businessId,
+    ...(createdAt ? { createdAt } : {})
+  }).select('warehouse location qty value storeId status').lean();
 
   const byWh = Object.fromEntries(
     warehouses.map((wh) => [String(wh._id), { itemsCount: 0, valueXaf: 0 }])
