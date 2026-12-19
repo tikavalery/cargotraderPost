@@ -6,6 +6,7 @@ import PosTransaction from '../models/PosTransaction.js';
 import { ensureFinanceSynced, invalidateFinanceSync } from './financeSync.service.js';
 import { getDashboard } from './financeAggregation.service.js';
 import { batchWarehouseStockCounts, flagForCountry } from '../utils/warehouseHelpers.js';
+import { applyLiveItemCounts } from '../utils/inventoryLocationHelpers.js';
 import { netPosSaleAmount, startOfToday } from '../utils/posHelpers.js';
 import { fromXaf, fmtCurrency, toBusinessObjectId } from '../utils/financeHelpers.js';
 
@@ -150,22 +151,14 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
   const statusCounts = Object.fromEntries(shipmentStats.map((s) => [s._id || 'Unknown', s.count]));
   const inTransitCount = (statusCounts['In Transit'] || 0) + (statusCounts.Delayed || 0);
   const delayedCount = statusCounts.Delayed || 0;
-  // Item quantity on shipments that are still moving, not the number of shipments.
+  // Same item count the Shipments table shows. Do not sum warehouse or store quantities.
   const transitStatuses = new Set(['In Transit', 'Active', 'Delayed']);
   const transitShipments = shipments.filter((s) => transitStatuses.has(s.status));
-  const transitIds = new Set(transitShipments.map((s) => String(s._id || s.id || '')));
-  const qtyByShipment = new Map();
-  for (const it of items) {
-    const sid = String(it.shipment?._id || it.shipment || '');
-    if (!sid || !transitIds.has(sid)) continue;
-    const qty = Math.max(0, Number(it.qty) || 0);
-    if (!qty) continue;
-    qtyByShipment.set(sid, (qtyByShipment.get(sid) || 0) + qty);
-  }
-  const itemsInTransit = transitShipments.reduce((sum, s) => {
-    const linkedQty = qtyByShipment.get(String(s._id || s.id || '')) || 0;
-    return sum + (linkedQty > 0 ? linkedQty : Math.max(0, Number(s.items) || 0));
-  }, 0);
+  await applyLiveItemCounts(businessId, transitShipments);
+  const itemsInTransit = transitShipments.reduce(
+    (sum, s) => sum + Math.max(0, Number(s.items) || 0),
+    0
+  );
   const arrivedCount = statusCounts.Arrived || 0;
   const activeCount = activeList.length;
 
