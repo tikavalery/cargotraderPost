@@ -1393,14 +1393,14 @@ function cashFlowTabMongoFilter(tab) {
     };
   }
   if (tab === 'expenses') {
+    // Recorded cash expenses (rent, salaries, freight paid) have no linkedId.
+    // A "not contains" check on linkedId drops those nulls, so match type and category instead.
     return {
       $and: [
         { type: 'expense' },
-        { category: { $ne: 'Inventory purchase' } },
+        { category: { $nin: ['Inventory purchase', 'Goods / COGS', 'Inventory Write-off'] } },
         { category: { $not: /refund/i } },
-        { source: { $nin: ['Purchases', 'Inventory'] } },
-        { description: { $not: /return/i } },
-        { linkedId: { $not: /^(purchase-|item-cash-)|sales-return/i } }
+        { source: { $nin: ['Purchases', 'Inventory', 'COGS', 'Write-off', 'write-off'] } }
       ]
     };
   }
@@ -1437,22 +1437,20 @@ function isWriteOffExpense(entry) {
 }
 
 /**
- * COGS and write-offs reduce inventory and hit profit and loss.
- * Cash already left when the goods were purchased, so neither is another cash outflow.
+ * Only cash that has left or come in belongs on this page.
+ * COGS and write-offs are profit-and-loss adjustments: the cash already left when the goods were purchased.
+ * Match source and category, not linkedId. A recorded expense such as rent has no linkedId, and a
+ * "not contains" filter hides those nulls.
  */
 function cashFlowOmitsNonCash() {
   return {
-    $and: [
-      { source: { $nin: ['Write-off', 'write-off', 'COGS'] } },
-      { category: { $not: /write-?off/i } },
-      { category: { $ne: 'Goods / COGS' } },
-      { description: { $not: /^(inventory write-off|wrote off|cogs)\b/i } },
-      { linkedId: { $not: /^(writeoff-|cogs-)/i } }
-    ]
+    source: { $nin: ['Write-off', 'write-off', 'COGS'] },
+    category: { $nin: ['Inventory Write-off', 'Goods / COGS'] }
   };
 }
 
 function isCashOutflow(entry) {
+  // Only cash that has left: purchases and recorded/paid expenses. Write-offs and COGS stay on profit and loss.
   if (!entry || isSaleCogsEntry(entry) || isWriteOffExpense(entry)) return false;
   return entry.type === 'cash' || entry.type === 'expense';
 }

@@ -262,7 +262,7 @@ export default function AddEditItemModal({
             />
             {isEdit && (
               <p className="form-hint" style={{ marginTop: 6, fontSize: 11, color: 'var(--text-light)' }}>
-                {t('Changing the purchase price updates the linked purchase and the Expenses total.')}
+                {t('Changing the purchase price updates the linked purchase, inventory value, and related cash flow records.')}
               </p>
             )}
           </div>

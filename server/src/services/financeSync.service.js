@@ -799,9 +799,170 @@ export async function bookPurchaseExpenses(businessId, purchases = []) {
   return ops.length;
 }
 
-/** Drop the sync cache, rebuild the ledger, then write these purchase expenses again. */
+/** Drop the sync cache, rebuild the ledger, then write these purchase cash outflows again. */
 export async function commitPurchaseExpenses(businessId, purchases = []) {
   invalidateFinanceSync(businessId);
   await ensureFinanceSynced(businessId, { force: true });
   return bookPurchaseExpenses(businessId, purchases);
+}
+
+function itemIdsForCost(items) {
+  const ids = new Set();
+  for (const item of items || []) {
+    if (item?._id) ids.add(String(item._id));
+    if (item?.id) ids.add(String(item.id));
+    if (item?.itemId) ids.add(String(item.itemId));
+  }
+  return ids;
+}
+
+function lineRefersToItems(line, ids) {
+  const pid = String(line?.productId || line?.itemId || '');
+  return Boolean(pid && ids.has(pid));
+}
+
+/**
+ * Cash that left for stock added outside Purchases.
+ * Scale the existing outflow by the new unit price so sold units stay in the cash figure.
+ */
+async function bookAdjustedItemCash(businessId, item, previousUnit) {
+  const unit = Math.round(Number(item?.purchasePrice) || 0);
+  if (!(unit > 0)) return;
+  const onHand = Math.max(Number(item.qty) || 0, 0);
+  const linkedId = itemCashLinkedId(item);
+  const existing = await FinanceEntry.findOne({ business: businessId, linkedId }).select('amount').lean();
+  const prevAmount = Number(existing?.amount) || 0;
+  const prevUnit = Math.round(Number(previousUnit) || 0);
+  const impliedQty = prevUnit > 0 && prevAmount > 0 ? Math.round(prevAmount / prevUnit) : 0;
+  const basis = Math.max(onHand, impliedQty);
+  const amount = Math.round(unit * basis);
+  if (!amount) return;
+  const catalog = await loadLocationCatalog(businessId);
+  const { doc } = buildUpsert(businessId, linkedId, {
+    type: 'cash',
+    date: parseItemPurchaseDate(item),
+    description: `Inventory purchase · ${item.name || item.sku || 'Goods'}`,
+    source: 'Inventory',
+    locationKey: locationKeyForPlace(catalog, {
+      storeId: item.storeId,
+      warehouseRef: item.warehouse,
+      fallback: 'area:purchases'
+    }),
+    category: 'Inventory purchase',
+    amount,
+    currency: 'XAF',
+    reference: item.itemId || String(item._id || '')
+  });
+  await FinanceEntry.bulkWrite([{
+    updateOne: {
+      filter: { business: businessId, linkedId },
+      update: { $set: doc },
+      upsert: true
+    }
+  }], { ordered: false });
+}
+
+/**
+ * Sold units take the new unit cost. Unsold stock stays an asset, so this does not
+ * create a purchase expense. Write-offs keep the cost they were recorded with.
+ */
+async function repriceSoldCogs(businessId, items, unit) {
+  const ids = itemIdsForCost(items);
+  if (!ids.size || !(unit > 0)) return;
+  const catalog = await loadLocationCatalog(businessId);
+  const [txns, sales] = await Promise.all([
+    PosTransaction.find({
+      business: businessId,
+      status: { $in: ['completed', 'partially_returned', 'returned'] }
+    }).select('transactionId date createdAt storeId storeName lines').lean(),
+    Sale.find({ business: businessId, status: 'completed' })
+      .select('saleId source createdAt storeName warehouseId lines items')
+      .lean()
+  ]);
+
+  const ops = [];
+  const queueLine = (prefix, saleId, index, line, date, locationKey) => {
+    const qty = netSoldQty(line);
+    if (!qty) return;
+    const linkedId = `cogs-${prefix}-${saleId}-${index}`;
+    const name = line.name || line.sku || 'Item';
+    const { doc } = buildUpsert(businessId, linkedId, {
+      type: 'expense',
+      date,
+      description: `COGS · ${name} × ${qty}`,
+      source: 'COGS',
+      locationKey,
+      category: 'Goods / COGS',
+      amount: Math.round(unit * qty),
+      currency: 'XAF',
+      reference: saleId
+    });
+    ops.push({
+      updateOne: {
+        filter: { business: businessId, linkedId },
+        update: { $set: doc },
+        upsert: true
+      }
+    });
+  };
+
+  for (const txn of txns) {
+    const lines = Array.isArray(txn.lines) ? txn.lines : [];
+    let changed = false;
+    lines.forEach((line, index) => {
+      if (!lineRefersToItems(line, ids)) return;
+      if (Math.round(Number(line.unitCost) || 0) !== unit) {
+        line.unitCost = unit;
+        changed = true;
+      }
+      queueLine('pos', txn.transactionId, index, line, txn.date || txn.createdAt, locationKeyForPlace(catalog, {
+        storeId: txn.storeId,
+        storeName: txn.storeName,
+        fallback: 'area:other'
+      }));
+    });
+    if (changed) {
+      await PosTransaction.updateOne({ _id: txn._id }, { $set: { lines } });
+    }
+  }
+
+  for (const sale of sales) {
+    if ((sale.source || 'POS') === 'POS') continue;
+    const useItems = !(sale.lines || []).length;
+    const lines = useItems ? (sale.items || []) : sale.lines;
+    let changed = false;
+    (lines || []).forEach((line, index) => {
+      if (!lineRefersToItems(line, ids)) return;
+      if (Math.round(Number(line.unitCost) || 0) !== unit) {
+        line.unitCost = unit;
+        changed = true;
+      }
+      queueLine('sale', sale.saleId, index, line, sale.createdAt, locationKeyForPlace(catalog, {
+        storeName: sale.storeName,
+        warehouseId: sale.warehouseId,
+        fallback: areaKeyForChannel(sale.source || 'Manual')
+      }));
+    });
+    if (changed) {
+      await Sale.updateOne({ _id: sale._id }, { $set: useItems ? { items: lines } : { lines } });
+    }
+  }
+
+  if (ops.length) await FinanceEntry.bulkWrite(ops, { ordered: false });
+}
+
+/**
+ * Purchase-price edits update the cash outflow and inventory asset only.
+ * COGS is recalculated for quantities already sold. The purchase itself is not an expense.
+ */
+export async function syncPurchasePriceAdjustment(businessId, { item, relatedItems = [], purchase, previousUnit = 0 } = {}) {
+  const unit = Math.round(Number(item?.purchasePrice) || Number(purchase?.purchasePrice) || 0);
+  if (!businessId || !(unit > 0)) return;
+  if (purchase?.purchaseId) {
+    await bookPurchaseExpenses(businessId, [purchase]);
+  } else if (item) {
+    await bookAdjustedItemCash(businessId, item, previousUnit);
+  }
+  await repriceSoldCogs(businessId, [item, ...relatedItems], unit);
+  invalidateFinanceSync(businessId);
 }

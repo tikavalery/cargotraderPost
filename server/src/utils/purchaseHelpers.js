@@ -133,7 +133,7 @@ async function resolveInventoryItemId(businessId, purchase, existingItem) {
   return idConflict ? nextInventoryItemId(businessId) : preferred;
 }
 
-/** Point a saved purchase at a new unit cost so Expenses can follow an item edit. */
+/** Point a saved purchase at a new unit cost. The cash outflow follows; this is not an expense. */
 export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
   const unit = Math.round(Number(unitPrice) || 0);
   if (!businessId || !purchaseId || !(unit > 0)) return null;
@@ -155,6 +155,31 @@ export async function applyPurchaseUnitCost(businessId, purchaseId, unitPrice) {
   purchase.purchaseValue = total;
   await purchase.save();
   return purchase;
+}
+
+/** Inventory value of every row that still carries this purchase, including transfer splits. */
+export async function revalueItemsForPurchase(businessId, purchaseId, unitPrice) {
+  const unit = Math.round(Number(unitPrice) || 0);
+  const key = String(purchaseId || '');
+  if (!businessId || !key || !(unit > 0)) return [];
+  const items = await Item.find({
+    business: businessId,
+    $or: [{ purchaseId: key }, { sourcedFromPurchaseId: key }]
+  });
+  for (const item of items) {
+    const qty = Math.max(Number(item.qty) || 0, 0);
+    const nextValue = unit * qty;
+    if (
+      Math.round(Number(item.purchasePrice) || 0) === unit &&
+      Math.round(Number(item.purchaseValue) || 0) === nextValue
+    ) {
+      continue;
+    }
+    item.purchasePrice = unit;
+    item.purchaseValue = nextValue;
+    await item.save();
+  }
+  return items;
 }
 
 export async function resolveSupplier(businessId, supplierRef) {

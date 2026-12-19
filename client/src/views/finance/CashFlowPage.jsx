@@ -49,7 +49,8 @@ const TABLE_TABS = [
 const PAGE_SIZES = [10, 25, 50, 100];
 
 function displayStatus(status) {
-  return status === 'Recorded' ? 'Pending' : status;
+  // Recorded means the entry was saved and the cash has left. There is no unpaid status.
+  return status || 'Recorded';
 }
 
 const CASH_EXPENSE_NOTE = 'Only expenses paid with cash. Non-cash items such as inventory write-offs and COGS are excluded.';

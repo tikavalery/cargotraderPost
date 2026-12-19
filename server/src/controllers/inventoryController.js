@@ -5,12 +5,12 @@ import Shipment from '../models/Shipment.js';
 import { Warehouse, WarehouseLog } from '../models/Warehouse.js';
 import Store, { StoreLog } from '../models/Store.js';
 import { Purchase, Supplier } from '../models/Purchase.js';
-import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
+import { applyPurchaseUnitCost, revalueItemsForPurchase } from '../utils/purchaseHelpers.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
 import { enforceInventoryItemLimit } from '../utils/inventoryPlanEnforcement.js';
 import { createResourceController } from './resourceController.js';
 import { categoryMeta, syncItemPricing } from '../constants/inventory.js';
-import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
+import { invalidateFinanceSync, syncPurchasePriceAdjustment } from '../services/financeSync.service.js';
 import { attachWarehouseFromLocation, timeAgo } from '../utils/warehouseHelpers.js';
 import {
   formatTransitLocationLabel,
@@ -967,15 +967,25 @@ export const updateLoose = asyncHandler(async (req, res) => {
   await existing.save();
 
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
+    const previousUnit = Math.round(Number(existing.purchasePrice) || 0);
     const onHand = Math.max(Number(existing.qty) || 0, 0);
     existing.purchasePrice = postedPurchasePrice;
     existing.purchaseValue = postedPurchasePrice * onHand;
     await existing.save();
-    const purchase = existing.purchaseId
-      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+    const purchaseKey = existing.purchaseId || existing.sourcedFromPurchaseId;
+    const purchase = purchaseKey
+      ? await applyPurchaseUnitCost(req.businessId, purchaseKey, postedPurchasePrice)
       : null;
+    const relatedItems = purchaseKey
+      ? await revalueItemsForPurchase(req.businessId, purchaseKey, postedPurchasePrice)
+      : [];
     try {
-      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+      await syncPurchasePriceAdjustment(req.businessId, {
+        item: existing,
+        relatedItems,
+        purchase,
+        previousUnit
+      });
     } catch (err) {
       console.warn('[finance] item cost sync failed:', err?.message || err);
     }

@@ -33,8 +33,8 @@ import { StoreLog } from '../models/Store.js';
 import { locationLabelForStore, storeItemFilter, itemBelongsToStore, loadStore } from '../utils/posHelpers.js';
 import { assertClerkStoreAccess } from '../utils/clerkScope.js';
 import { isStoreScopedRole, ROLES } from '../constants/roles.js';
-import { commitPurchaseExpenses, invalidateFinanceSync } from '../services/financeSync.service.js';
-import { applyPurchaseUnitCost } from '../utils/purchaseHelpers.js';
+import { invalidateFinanceSync, syncPurchasePriceAdjustment } from '../services/financeSync.service.js';
+import { applyPurchaseUnitCost, revalueItemsForPurchase } from '../utils/purchaseHelpers.js';
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { writeOffWarehouseStock as applyWarehouseWriteOff } from '../utils/warehouseWriteOff.js';
@@ -354,15 +354,26 @@ export const updateStock = asyncHandler(async (req, res) => {
   await existing.save();
 
   if (postedPurchasePrice > 0 && postedPurchasePrice !== Math.round(Number(existing.purchasePrice) || 0)) {
+    const previousUnit = Math.round(Number(existing.purchasePrice) || 0);
     const onHand = Math.max(Number(existing.qty) || 0, 0);
     existing.purchasePrice = postedPurchasePrice;
     existing.purchaseValue = postedPurchasePrice * onHand;
     await existing.save();
-    const purchase = existing.purchaseId
-      ? await applyPurchaseUnitCost(req.businessId, existing.purchaseId, postedPurchasePrice)
+    const purchaseKey = existing.purchaseId || existing.sourcedFromPurchaseId;
+    const purchase = purchaseKey
+      ? await applyPurchaseUnitCost(req.businessId, purchaseKey, postedPurchasePrice)
       : null;
+    const relatedItems = purchaseKey
+      ? await revalueItemsForPurchase(req.businessId, purchaseKey, postedPurchasePrice)
+      : [];
     try {
-      await commitPurchaseExpenses(req.businessId, purchase ? [purchase] : []);
+      // Cash outflow and inventory value follow the new price. No expense is created for the purchase.
+      await syncPurchasePriceAdjustment(req.businessId, {
+        item: existing,
+        relatedItems,
+        purchase,
+        previousUnit
+      });
     } catch (err) {
       console.warn('[finance] stock cost sync failed:', err?.message || err);
     }

@@ -455,8 +455,8 @@ const fr = {
   'Item updated': 'Article mis à jour',
   'Bargain within this range': 'Négociez dans cette fourchette',
   'per unit': 'par unité',
-  'Changing the purchase price updates the linked purchase and the Expenses total.':
-    'Modifier le prix d’achat met à jour l’achat lié et le total des dépenses.',
+  'Changing the purchase price updates the linked purchase, inventory value, and related cash flow records.':
+    'Modifier le prix d’achat met à jour l’achat lié, la valeur du stock et les écritures de trésorerie associées.',
   'Quantity is locked to protect stock and financial values. Adjust stock via transfers or sales.':
     'La quantité est verrouillée pour protéger le stock et les valeurs financières. Ajustez via transferts ou ventes.',
   'Quantity is locked. Adjust stock via transfers, sales, or returns.':
