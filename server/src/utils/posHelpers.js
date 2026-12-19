@@ -6,6 +6,7 @@ import { currentItemRetailValue } from '../constants/inventory.js';
 import { freezeContextNames } from './nameSnapshots.js';
 import { compareInventoryItems } from './inventorySort.js';
 import { resolveBargainedPrice } from './priceRange.js';
+import { normalizeSku, skuEqualsFilter } from './uniqueItemSku.js';
 
 export const STORE_LOCATION_MAP = {
   'store-yde': ['Yaoundé', 'Yaoundé Hub', 'Yde', 'yde'],
@@ -590,48 +591,160 @@ export async function decrementInventory(businessId, lines, storeId) {
   }
 }
 
+function sameSku(left, right) {
+  const a = normalizeSku(left).toLowerCase();
+  const b = normalizeSku(right).toLowerCase();
+  return Boolean(a) && a === b;
+}
+
+function preferReturnedRow(matches, storeId, store) {
+  return (
+    (storeId && matches.find((row) => String(row.storeId) === String(storeId))) ||
+    (storeId && matches.find((row) => itemBelongsToStore(row, storeId, store))) ||
+    matches.find((row) => ['In Store', 'Sold', 'Returned'].includes(row.status) && !row.warehouse) ||
+    matches[0] ||
+    null
+  );
+}
+
+/**
+ * The sale keeps its own copy of the line. Write-off, purchase removal, and a
+ * transfer that merges into another row delete the inventory document, so the
+ * id and SKU on the receipt can both miss. Find the shelf row anyway, and
+ * open a new one from the receipt when nothing is left to add the units to.
+ */
+async function findReturnedItem(businessId, line, storeId, store) {
+  const idHint = line.productId || line.itemId;
+  if (idHint) {
+    const byId = await Item.findOne({ business: businessId, _id: idHint });
+    if (byId) return byId;
+    const byCode = await Item.findOne({ business: businessId, itemId: String(idHint) });
+    if (byCode) return byCode;
+  }
+
+  const sku = normalizeSku(line.sku);
+  if (sku) {
+    const matches = (await Item.find({ business: businessId, sku: skuEqualsFilter(sku) })).filter((row) =>
+      sameSku(row.sku, sku)
+    );
+    const picked = preferReturnedRow(matches, storeId, store);
+    if (picked) return picked;
+  }
+
+  const name = String(line.name || '').trim();
+  if (name && storeId) {
+    const named = (
+      await Item.find({
+        business: businessId,
+        storeId: String(storeId),
+        warehouse: null,
+        status: { $in: ['In Store', 'Sold', 'Returned'] },
+        name: { $regex: name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' }
+      })
+    ).filter((row) => String(row.name || '').trim().toLowerCase() === name.toLowerCase());
+    if (named.length === 1) return named[0];
+  }
+
+  return null;
+}
+
+async function nextReturnedItemId(businessId) {
+  const count = await Item.countDocuments({ business: businessId });
+  for (let n = count + 1; n < count + 40; n += 1) {
+    const candidate = `ITM-${String(n).padStart(3, '0')}`;
+    const clash = await Item.findOne({ business: businessId, itemId: candidate }).select('_id');
+    if (!clash) return candidate;
+  }
+  return `ITM-${Date.now()}`;
+}
+
+async function recreateReturnedItem(businessId, line, store, storeId) {
+  const sku = normalizeSku(line.sku);
+  const name = String(line.name || '').trim() || sku;
+  if (!name) return null;
+
+  const unitCost = Math.max(0, Number(line.unitCost) || 0);
+  const target = Math.max(0, Number(line.targetPrice) || Number(line.price) || Number(line.unitPrice) || 0);
+  let minimum = Math.max(0, Number(line.minimumPrice) || 0);
+  if (target > 0 && minimum > target) minimum = target;
+  const itemId = await nextReturnedItemId(businessId);
+
+  const item = new Item({
+    business: businessId,
+    itemId,
+    sku: sku || itemId,
+    name,
+    category: normalizeCategory(line.category, 'Clothes'),
+    qty: 0,
+    location: store ? locationLabelForStore(store) : '',
+    status: 'In Store',
+    purchasePrice: unitCost,
+    purchaseValue: 0,
+    targetPrice: target,
+    minimumPrice: minimum,
+    priceXaf: target,
+    value: 0,
+    currency: 'XAF',
+    storeId: storeId ? String(storeId) : '',
+    warehouse: null,
+    shipment: null,
+    icon: line.icon || 'fa-box',
+    color: line.color || '#8A97A8'
+  });
+  // These units were already in the business. A return must not be blocked by the item cap,
+  // and it must not open a new purchase or cash outflow.
+  item.$locals = { skipPlanLimit: true };
+  return item;
+}
+
+function applyReturnedQty(item, line, qty, store, storeId) {
+  if (!(Number(item.purchasePrice) > 0)) {
+    const cost = Number(line.unitCost) || 0;
+    if (cost > 0) item.purchasePrice = cost;
+  }
+  if (!(Number(item.targetPrice) > 0)) {
+    const target = Number(line.targetPrice) || Number(line.price) || Number(line.unitPrice) || 0;
+    if (target > 0) {
+      item.targetPrice = target;
+      item.priceXaf = target;
+    }
+  }
+  item.qty = (Number(item.qty) || 0) + qty;
+  item.purchaseValue = (Number(item.purchasePrice) || 0) * item.qty;
+  item.value = currentItemRetailValue(item);
+  item.status = 'In Store';
+  if (store && storeId) {
+    item.storeId = String(storeId);
+    // Keep the returned units on the store that sold them, and clear the old
+    // location text so a later reconcile does not send them back to another store.
+    item.location = locationLabelForStore(store);
+    item.warehouse = null;
+    item.shipment = null;
+  }
+}
+
 export async function restoreInventory(businessId, lines, storeId) {
   const store = storeId ? await loadStore(businessId, storeId) : null;
   const restored = [];
 
   for (const line of lines || []) {
-    if (!line.sku && !line.productId && !line.itemId) continue;
+    if (!line.sku && !line.productId && !line.itemId && !line.name) continue;
     const qty = Math.max(0, Number(line.qty ?? line.quantityReturned) || 0);
     if (!qty) continue;
 
-    let item = null;
-
-    // Prefer the exact sold item (same as decrementInventory / POS cart productId)
-    const idHint = line.productId || line.itemId;
-    if (idHint) {
-      item = await Item.findOne({ business: businessId, _id: idHint });
-    }
-    if (!item && line.sku && storeId) {
-      const matches = await Item.find({ business: businessId, sku: line.sku });
-      item =
-        matches.find((row) => String(row.storeId) === String(storeId)) ||
-        matches.find((row) => itemBelongsToStore(row, storeId, store)) ||
-        matches.find((row) => ['In Store', 'Sold', 'Returned'].includes(row.status) && !row.warehouse) ||
-        matches[0] ||
-        null;
-    } else if (!item && line.sku) {
-      item = await Item.findOne({ business: businessId, sku: line.sku });
-    }
+    let item = await findReturnedItem(businessId, line, storeId, store);
+    if (!item) item = await recreateReturnedItem(businessId, line, store, storeId);
     if (!item) continue;
 
-    item.qty = (item.qty || 0) + qty;
-    item.value = currentItemRetailValue(item);
-    item.status = 'In Store';
-    if (store) {
-      item.storeId = String(storeId);
-      // Keep the returned units on the store that sold them, and clear the old
-      // location text so a later reconcile does not send them back to another store.
-      item.location = locationLabelForStore(store);
-      item.warehouse = null;
-      item.shipment = null;
-    }
+    applyReturnedQty(item, line, qty, store, storeId);
     await item.save();
-    restored.push({ itemId: item._id, sku: item.sku, qty });
+    restored.push({
+      itemId: item._id,
+      sku: item.sku,
+      lineSku: line.sku || '',
+      productId: line.productId || line.itemId || '',
+      qty
+    });
   }
 
   return restored;
