@@ -599,6 +599,16 @@ const fr = {
   'Transfers, write-offs, and POS sales will appear in this log':
     'Les transferts, les radiations et les ventes au point de vente apparaîtront dans ce journal',
   'Write off store stock': 'Radier le stock du magasin',
+  'Write off inventory': 'Radier le stock',
+  'These units will be written off at the location shown. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense. No cash leaves the business.':
+    'Ces unités seront radiées à l’emplacement indiqué. La valeur du stock baisse de leur coût, et ce coût est enregistré comme une dépense Radiation de stock. Aucun argent ne sort.',
+  'Why are these goods leaving inventory?': 'Pourquoi ces articles quittent-ils le stock ?',
+  'This item is currently on a shipment. Move it to a warehouse or store before deleting it.':
+    'Cet article est actuellement sur une expédition. Déplacez-le vers un entrepôt ou un magasin avant de le supprimer.',
+  'Select items to delete': 'Sélectionnez des articles à supprimer',
+  'You can only write off stock in your store.': 'Vous ne pouvez radier que le stock de votre magasin.',
+  'Move this item to a warehouse or store before deleting it.':
+    'Déplacez cet article vers un entrepôt ou un magasin avant de le supprimer.',
   'These units leave the shelf. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense for this store. No cash leaves the business.':
     'Ces unités quittent le rayon. La valeur du stock baisse de leur coût, et ce coût est enregistré comme une dépense Radiation de stock pour ce magasin. Aucun argent ne sort.',
   'Inventory Write-off': 'Radiation de stock',

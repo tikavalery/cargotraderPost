@@ -163,6 +163,16 @@ function placementRefId(value) {
   return String(value);
 }
 
+/** Stock assigned to a shipment cannot be written off until it is in a store or warehouse. */
+export function itemIsOnShipment(item) {
+  if (!item) return false;
+  const status = String(item.status || '');
+  return Boolean(placementRefId(item.shipment))
+    || status === 'On Ship'
+    || status === 'In Transit'
+    || isTransitLocation(item.location);
+}
+
 export function normalizeLocationKey(value) {
   return String(value || '')
     .toLowerCase()

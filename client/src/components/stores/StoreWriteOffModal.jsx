@@ -105,6 +105,7 @@ export default function StoreWriteOffModal({
                   <div className="store-writeoff-line-name">
                     <strong>{line.name}</strong>
                     {line.sku ? <span>{line.sku}</span> : null}
+                    {line.location ? <span>{line.location}</span> : null}
                   </div>
                   <label className="store-writeoff-qty">
                     <span>{t('Remove')}</span>

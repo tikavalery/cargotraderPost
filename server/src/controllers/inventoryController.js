@@ -19,7 +19,6 @@ import {
 } from '../utils/inventoryLocationHelpers.js';
 import {
   isInventoryStockLog,
-  logItemActivity,
   INVENTORY_STOCK_SOURCES,
   EXTRA_ACTIVITY_SOURCES,
   decorateActivityRow,
@@ -47,6 +46,7 @@ import { canViewCost } from '../utils/costRedaction.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
 import { generateCategorySku, normalizeSku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
+import { writeOffLooseInventory } from '../utils/inventoryWriteOff.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 
@@ -994,45 +994,48 @@ export const updateLoose = asyncHandler(async (req, res) => {
   res.json({ ok: true, data: existing });
 });
 
-export const removeLoose = asyncHandler(async (req, res) => {
-  const doc = await Item.findOne({ _id: req.params.id, business: req.businessId });
-  if (!doc) throw new ApiError(404, 'Item not found');
-  await assertWorkerItemAccess(req, doc);
-  const userName = req.userDoc?.name || req.userDoc?.email || 'System';
-  const qty = Math.max(Number(doc.qty) || 0, 1);
-  await logItemActivity(doc, {
-    type: 'outbound',
-    qty,
-    desc: `Deleted ${qty}× ${doc.name} from inventory`,
-    source: 'Inventory',
-    userName
-  });
-  await Item.deleteOne({ _id: doc._id });
+async function writeOffLooseRequest(req, lines) {
+  const assignedStoreId = getAssignedStoreId(req.userDoc, req.businessId, req.businessRole);
+  let records;
+  try {
+    records = await writeOffLooseInventory(req.businessId, lines, {
+      reason: req.body.reason,
+      note: req.body.note,
+      userName: req.userDoc?.name || req.userDoc?.email || 'Staff',
+      role: req.businessRole,
+      assignedStoreId
+    });
+  } catch (err) {
+    throw new ApiError(err.statusCode || 400, err.message);
+  }
   invalidateFinanceSync(req.businessId);
-  res.json({ ok: true, message: 'Deleted' });
+  const units = records.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+  return {
+    removed: records.length,
+    units,
+    message: units === 1 ? '1 unit written off' : `${units} units written off`
+  };
+}
+
+export const writeOffLoose = asyncHandler(async (req, res) => {
+  const lines = Array.isArray(req.body.lines) && req.body.lines.length
+    ? req.body.lines
+    : (req.body.ids || []).map((id) => ({ id }));
+  const result = await writeOffLooseRequest(req, lines);
+  res.json({ ok: true, ...result });
+});
+
+export const removeLoose = asyncHandler(async (req, res) => {
+  const result = await writeOffLooseRequest(req, [{ id: req.params.id, qty: req.body.qty }]);
+  res.json({ ok: true, ...result });
 });
 
 export const bulkDeleteLoose = asyncHandler(async (req, res) => {
-  const ids = req.body.ids || [];
-  if (!ids.length) throw new ApiError(400, 'No items selected');
-  const items = await Item.find({ _id: { $in: ids }, business: req.businessId });
-  for (const item of items) {
-    await assertWorkerItemAccess(req, item);
-  }
-  const userName = req.userDoc?.name || req.userDoc?.email || 'System';
-  for (const item of items) {
-    const qty = Math.max(Number(item.qty) || 0, 1);
-    await logItemActivity(item, {
-      type: 'outbound',
-      qty,
-      desc: `Deleted ${qty}× ${item.name} from inventory`,
-      source: 'Inventory',
-      userName
-    });
-  }
-  const result = await Item.deleteMany({ _id: { $in: ids }, business: req.businessId });
-  invalidateFinanceSync(req.businessId);
-  res.json({ ok: true, message: `Deleted ${result.deletedCount} item(s)`, deletedCount: result.deletedCount });
+  const lines = Array.isArray(req.body.lines) && req.body.lines.length
+    ? req.body.lines
+    : (req.body.ids || []).map((id) => ({ id }));
+  const result = await writeOffLooseRequest(req, lines);
+  res.json({ ok: true, ...result, deletedCount: result.removed });
 });
 
 /** Apply the same field updates to many items (qty is never changed). */

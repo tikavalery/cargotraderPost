@@ -36,21 +36,23 @@ export default function ItemsTable({
   onSort
 }) {
   const t = useT();
-  const { canViewCost, canViewPriceRange, inventoryReadOnly, canManageInventory, assignedStoreName } = usePermissions();
+  const { canViewCost, canViewPriceRange, inventoryReadOnly, canManageInventory, canWriteOffInventory, isOperationsReadOnly, assignedStoreName } = usePermissions();
+  const canDelete = (canManageInventory || canWriteOffInventory) && !isOperationsReadOnly;
+  const showSelect = !inventoryReadOnly || canDelete;
   const { selected, toggle, toggleAll, allSelected, indeterminate, count } = selection;
-  const colCount = (inventoryReadOnly ? (canViewCost ? 10 : 9) : (canViewCost ? 12 : 11))
+  const colCount = (showSelect ? (canViewCost ? 12 : 11) : (canViewCost ? 10 : 9))
     + (canViewPriceRange ? 1 : 0);
 
   const colWidths = useMemo(() => {
     const parts = [];
-    if (!inventoryReadOnly) parts.push(4);
+    if (showSelect) parts.push(4);
     parts.push(5, canViewCost ? 15 : 19, 8, 8, 9, 5, canViewCost ? 13 : 16);
     if (canViewCost) parts.push(9);
     if (canViewPriceRange) parts.push(9);
     parts.push(9, 8, 5);
     const total = parts.reduce((sum, w) => sum + w, 0);
     return parts.map((w) => `${((w / total) * 100).toFixed(3)}%`);
-  }, [inventoryReadOnly, canViewCost, canViewPriceRange]);
+  }, [showSelect, canViewCost, canViewPriceRange]);
 
   return (
   <>
@@ -169,19 +171,19 @@ export default function ItemsTable({
                   <i className="fas fa-pen" />
                   <span className="inv-chrome-label">Edit</span>
                 </button>
-                {canManageInventory && (
-                <button
-                  type="button"
-                  className="btn-bulk-delete"
-                  onClick={() => onRowClick('bulk-delete')}
-                  title="Delete Selected"
-                  aria-label="Delete Selected"
-                >
-                  <i className="fas fa-trash" />
-                  <span className="inv-chrome-label">Delete Selected</span>
-                </button>
-                )}
               </>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                className="btn-bulk-delete"
+                onClick={() => onRowClick('bulk-delete')}
+                title="Delete Selected"
+                aria-label="Delete Selected"
+              >
+                <i className="fas fa-trash" />
+                <span className="inv-chrome-label">Delete Selected</span>
+              </button>
             )}
           </div>
         ) : (
@@ -245,19 +247,19 @@ export default function ItemsTable({
                 <i className="fas fa-pen" aria-hidden="true" />
                 <span className="inv-mobile-bulk-label">Edit</span>
               </button>
-              {canManageInventory && (
-              <button
-                type="button"
-                className="btn-bulk-delete"
-                onClick={() => onRowClick('bulk-delete')}
-                title="Delete"
-                aria-label="Delete"
-              >
-                <i className="fas fa-trash" aria-hidden="true" />
-                <span className="inv-mobile-bulk-label">Delete</span>
-              </button>
-              )}
             </>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className="btn-bulk-delete"
+              onClick={() => onRowClick('bulk-delete')}
+              title="Delete"
+              aria-label="Delete"
+            >
+              <i className="fas fa-trash" aria-hidden="true" />
+              <span className="inv-mobile-bulk-label">Delete</span>
+            </button>
           )}
         </div>
       </div>
@@ -267,7 +269,7 @@ export default function ItemsTable({
       <div className="table-card">
         <div className="table-scroll-stack">
           <div className="table-wrap">
-            {!inventoryReadOnly && (
+            {showSelect && (
               <MobileSelectAllBar
                 checked={allSelected}
                 indeterminate={indeterminate}
@@ -284,7 +286,7 @@ export default function ItemsTable({
               </colgroup>
               <thead>
                 <tr>
-                  {!inventoryReadOnly && (
+                  {showSelect && (
                     <th className="inv-check-col">
                       <input
                         type="checkbox"
@@ -348,7 +350,7 @@ export default function ItemsTable({
                         onClick={() => onRowClick('view', item)}
                         style={{ cursor: 'pointer' }}
                       >
-                        {!inventoryReadOnly && (
+                        {showSelect && (
                           <Td label="" hideLabel className="inv-check-cell" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"

@@ -3,6 +3,7 @@ import { WarehouseLog, WarehouseWriteOff } from '../models/Warehouse.js';
 import { warehouseItemFilter } from './warehouseHelpers.js';
 import { normalizeWriteOffNote, normalizeWriteOffReason } from '../constants/storeWriteOff.js';
 import { bookWriteOffExpenses } from '../services/financeSync.service.js';
+import { itemIsOnShipment } from './inventoryLocationHelpers.js';
 
 function lineId(raw) {
   return String(raw?.itemId || raw?.id || raw?._id || '').trim();
@@ -52,6 +53,11 @@ export async function writeOffWarehouseStock(businessId, warehouse, lines, { rea
     });
     if (!item) {
       const err = new Error('One or more items are no longer in this warehouse.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (itemIsOnShipment(item)) {
+      const err = new Error('This item is currently on a shipment. Move it to a warehouse or store before deleting it.');
       err.statusCode = 400;
       throw err;
     }

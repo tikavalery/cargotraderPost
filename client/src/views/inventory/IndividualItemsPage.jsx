@@ -27,10 +27,29 @@ import { useT } from '../../i18n/LanguageContext';
 import ClerkStoreNotice from '../../components/ClerkStoreNotice';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import InventoryLimitBanner from '../../components/plan/InventoryLimitBanner';
+import StoreWriteOffModal from '../../components/stores/StoreWriteOffModal';
 import { DEFAULT_INVENTORY_SORT } from '../../constants/inventorySort';
 
+const SHIPMENT_DELETE_MESSAGE = 'This item is currently on a shipment. Move it to a warehouse or store before deleting it.';
+
+function itemOnShipment(item) {
+  if (!item) return false;
+  const status = String(item.status || '');
+  if (item.shipment || item.shipmentId) return true;
+  if (status === 'On Ship' || status === 'In Transit') return true;
+  return /transit/i.test(String(item.location || ''));
+}
+
 export default function IndividualItemsPage() {
-  const { inventoryReadOnly, canManageInventory, canViewCost, canViewPriceRange } = usePermissions();
+  const {
+    inventoryReadOnly,
+    canManageInventory,
+    canWriteOffInventory,
+    isOperationsReadOnly,
+    canViewCost,
+    canViewPriceRange
+  } = usePermissions();
+  const canDeleteItems = (canManageInventory || canWriteOffInventory) && !isOperationsReadOnly;
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const { search, setSearch } = useSyncedSearch();
@@ -81,6 +100,9 @@ export default function IndividualItemsPage() {
   }, [canViewCost, sort]);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [writeOffSaving, setWriteOffSaving] = useState(false);
+  const [writeOffLines, setWriteOffLines] = useState([]);
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [viewItemId, setViewItemId] = useState(null);
@@ -195,7 +217,7 @@ export default function IndividualItemsPage() {
       setGroupsOpen(true);
       return;
     }
-    if (inventoryReadOnly && action !== 'view' && action !== 'bulk-view') return;
+    if (inventoryReadOnly && action !== 'view' && action !== 'bulk-view' && !(action === 'bulk-delete' && canDeleteItems)) return;
     if (action === 'view' && item) {
       openView(item);
       return;
@@ -218,16 +240,45 @@ export default function IndividualItemsPage() {
       return;
     }
     if (action === 'bulk-delete') {
-      if (!canManageInventory) return;
-      if (!window.confirm(`Delete ${selection.count} selected item(s)? This cannot be undone.`)) return;
-      inventoryItemsApi
-        .bulkDelete([...selection.selected])
-        .then(() => {
-          showToast('Items deleted', 'success');
-          selection.clear();
-          refreshAll();
-        })
-        .catch((err) => showToast(err.response?.data?.message || 'Delete failed'));
+      if (!canDeleteItems) return;
+      const rows = selection.selectedItems.filter((row) => Math.floor(Number(row.qty) || 0) > 0);
+      if (!rows.length) {
+        showToast(t('Select items to delete'));
+        return;
+      }
+      if (rows.some(itemOnShipment)) {
+        showToast(t(SHIPMENT_DELETE_MESSAGE));
+        return;
+      }
+      setWriteOffLines(rows.map((row) => ({
+        id: row._id || row.id,
+        name: row.name || t('Item'),
+        sku: row.sku || '',
+        location: row.location || '',
+        onHand: Math.max(1, Math.floor(Number(row.qty) || 1))
+      })));
+      setWriteOffOpen(true);
+    }
+  };
+
+  const handleWriteOff = async ({ reason, note, lines }) => {
+    if (!canDeleteItems) return;
+    setWriteOffSaving(true);
+    try {
+      const res = await inventoryItemsApi.writeOff({ reason, note, lines });
+      const units = Number(res.data?.units) || lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+      showToast(
+        units === 1 ? t('1 unit written off') : t('{count} units written off', { count: units }),
+        'success'
+      );
+      setWriteOffOpen(false);
+      selection.clear();
+      emitInventoryChanged();
+      await refreshAll();
+    } catch (err) {
+      showToast(t(err.response?.data?.message || 'Could not write off this stock'));
+    } finally {
+      setWriteOffSaving(false);
     }
   };
 
@@ -311,6 +362,19 @@ export default function IndividualItemsPage() {
           onPageSize={(size) => { setPageSize(size); setPage(1); }}
           noun="items"
           disabled={loading}
+        />
+
+        <StoreWriteOffModal
+          open={writeOffOpen}
+          lines={writeOffLines}
+          saving={writeOffSaving}
+          title="Write off inventory"
+          subtitle="These units will be written off at the location shown. Inventory value drops by their cost, and that cost is recorded as an Inventory Write-off expense. No cash leaves the business."
+          notePlaceholder="Why are these goods leaving inventory?"
+          onClose={() => {
+            if (!writeOffSaving) setWriteOffOpen(false);
+          }}
+          onConfirm={handleWriteOff}
         />
 
         {!inventoryReadOnly && (

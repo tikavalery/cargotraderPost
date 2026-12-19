@@ -25,8 +25,10 @@ router.post('/items', authorizePermission('manageInventory'), enforceInventoryLi
 const adjustAuth = authorizeAnyPermission('manageInventory', 'adjustInventory', 'editMinimumPrice');
 router.put('/items/:id', adjustAuth, ctrl.updateLoose);
 router.patch('/items/bulk', adjustAuth, ctrl.bulkUpdateLoose);
-router.delete('/items', authorizePermission('manageInventory'), ctrl.bulkDeleteLoose);
-router.delete('/items/:id', authorizePermission('manageInventory'), ctrl.removeLoose);
+const writeOffAuth = authorizeAnyPermission('writeOffInventory', 'manageInventory', 'adjustInventory');
+router.post('/items/write-offs', writeOffAuth, ctrl.writeOffLoose);
+router.delete('/items', writeOffAuth, ctrl.bulkDeleteLoose);
+router.delete('/items/:id', writeOffAuth, ctrl.removeLoose);
 
 router.get('/summary', authorizePermission('viewInventory'), ctrl.inventorySummary);
 

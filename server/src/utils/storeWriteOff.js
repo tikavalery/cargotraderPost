@@ -3,6 +3,7 @@ import { StoreLog, StoreWriteOff } from '../models/Store.js';
 import { itemBelongsToStore } from './posHelpers.js';
 import { normalizeWriteOffNote, normalizeWriteOffReason } from '../constants/storeWriteOff.js';
 import { bookWriteOffExpenses } from '../services/financeSync.service.js';
+import { itemIsOnShipment } from './inventoryLocationHelpers.js';
 
 function lineId(raw) {
   return String(raw?.itemId || raw?.id || raw?._id || '').trim();
@@ -47,7 +48,13 @@ export async function writeOffStoreStock(businessId, store, lines, { reason, not
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const item = await Item.findOne({ business: businessId, _id: id });
-    if (!item || !itemBelongsToStore(item, storeId, store)) {
+    if (item && itemIsOnShipment(item)) {
+      const err = new Error('This item is currently on a shipment. Move it to a warehouse or store before deleting it.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const onThisStore = item && String(item.storeId || '') === storeId;
+    if (!item || (!itemBelongsToStore(item, storeId, store) && !onThisStore)) {
       const err = new Error('One or more items are no longer on this store shelf.');
       err.statusCode = 400;
       throw err;

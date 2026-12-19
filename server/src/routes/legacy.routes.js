@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { protect, attachUser, businessContext, requireBusiness } from '../middleware/auth.js';
-import { authorizePermission } from '../middleware/rbac.js';
+import { authorizeAnyPermission, authorizePermission } from '../middleware/rbac.js';
 import { enforceInventoryLimit } from '../middleware/planLimits.js';
 import * as inv from '../controllers/inventoryController.js';
 import * as sale from '../controllers/saleController.js';
@@ -15,7 +15,11 @@ router.get('/inventory/summary', authorizePermission('viewInventory'), inv.inven
 router.get('/inventory/items', authorizePermission('viewInventory'), inv.listLoose);
 router.post('/inventory/items', authorizePermission('manageInventory'), enforceInventoryLimit, inv.createLoose);
 router.put('/inventory/items/:id', authorizePermission('manageInventory'), inv.updateLoose);
-router.delete('/inventory/items/:id', authorizePermission('manageInventory'), inv.removeLoose);
+router.delete(
+  '/inventory/items/:id',
+  authorizeAnyPermission('writeOffInventory', 'manageInventory', 'adjustInventory'),
+  inv.removeLoose
+);
 router.get('/pos/sales', authorizePermission('manageSales'), sale.list);
 router.post('/pos/sales', authorizePermission('manageSales'), sale.create);
 
