@@ -46,6 +46,14 @@ function highestTotalTransaction(rows) {
   return lead;
 }
 
+/** Sale still kept after refunds. A full return contributes nothing. */
+function netSaleAmount(row) {
+  if (!row || row.status === 'voided') return 0;
+  const total = Number(row.total) || 0;
+  const refunded = Number(row.refundedTotal) || 0;
+  return Math.max(0, total - refunded);
+}
+
 function isSameDay(value, now = new Date()) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
@@ -215,9 +223,10 @@ export default function StoresQuickStatsPage() {
   );
   const txStats = useMemo(() => {
     const total = visibleTransactions.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+    const netTotal = visibleTransactions.reduce((sum, row) => sum + netSaleAmount(row), 0);
     const units = visibleTransactions.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0);
     const todayRows = visibleTransactions.filter((row) => isSameDay(row.date || row.createdAt));
-    const todayTotal = todayRows.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+    const todayTotal = todayRows.reduce((sum, row) => sum + netSaleAmount(row), 0);
     const todayUnits = todayRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0);
     const returnedRows = visibleTransactions.filter(
       (row) => row.status === 'returned' || row.status === 'partially_returned'
@@ -231,6 +240,7 @@ export default function StoresQuickStatsPage() {
       txCount: visibleTransactions.length,
       txMatched: matched,
       txTotal: total,
+      txNet: netTotal,
       units,
       avgTicket: visibleTransactions.length ? Math.round(total / visibleTransactions.length) : 0,
       returnsCount: returnedRows.length,
@@ -325,7 +335,7 @@ export default function StoresQuickStatsPage() {
 
   const reportNote = chips.map((chip) => chip.label).join(' · ');
   const salesLabel = datePreset === 'all' ? "Today's Sales" : (dateOption?.label || 'Sales');
-  const salesValue = datePreset === 'all' ? todayView.total : txStats.txTotal;
+  const salesValue = datePreset === 'all' ? todayView.total : txStats.txNet;
   const salesCount = datePreset === 'all' ? todayView.count : txStats.txCount;
   const salesUnits = datePreset === 'all' ? todayView.units : txStats.units;
   const storeCount = scopedStoreId ? 1 : (meta.storeCount || stores.length);
@@ -407,7 +417,7 @@ export default function StoresQuickStatsPage() {
             })
             : (filtersActive ? 'matching filters' : 'loaded records')
         },
-        { label: 'Sales Volume', value: formatXaf(txStats.txTotal), sub: 'from transaction list' },
+        { label: 'Sales Volume', value: formatXaf(txStats.txNet), sub: 'from transaction list' },
         { label: 'Avg Ticket', value: formatXaf(txStats.avgTicket), sub: 'per transaction' },
         {
           label: 'Leading result',
