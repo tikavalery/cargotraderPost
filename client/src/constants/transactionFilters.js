@@ -1,4 +1,5 @@
 import { normalizeCategory } from './categories';
+import { TIME_FILTERS, timeFilterBounds } from './timeFilters';
 
 export const DEFAULT_TXN_SORT = 'date-desc';
 
@@ -32,71 +33,14 @@ export const TXN_PAYMENT_FILTERS = [
   { value: 'Store Credit', label: 'Store Credit' }
 ];
 
-export const TXN_DATE_FILTERS = [
-  { value: 'all', label: 'All time' },
-  { value: 'today', label: 'Today' },
-  { value: 'week', label: 'This week' },
-  { value: '7', label: 'Last 7 days' },
-  { value: 'month', label: 'This month' },
-  { value: 'last_month', label: 'Last month' },
-  { value: '30', label: 'Last 30 days' },
-  { value: '90', label: 'Last 90 days' },
-  { value: 'year', label: 'This year' },
-  { value: 'custom', label: 'Custom date range' }
-];
-
-function dayBound(isoDate, end) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ''));
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(year, month - 1, day, end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
+export const TXN_DATE_FILTERS = TIME_FILTERS;
 
 export function txnDateRange(preset, now = new Date(), custom = {}) {
-  if (preset === 'custom') {
-    let start = dayBound(custom.from, false);
-    let end = dayBound(custom.to, true);
-    if (start && end && start > end) {
-      const from = dayBound(custom.to, false);
-      const to = dayBound(custom.from, true);
-      start = from;
-      end = to;
-    }
-    const range = {};
-    if (start) range.dateFrom = start.toISOString();
-    if (end) range.dateTo = end.toISOString();
-    return range;
-  }
-  if (!preset || preset === 'all') return {};
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  if (preset === 'today') {
-    // start and end already bound today
-  } else if (preset === 'week') {
-    const weekday = start.getDay();
-    const mondayOffset = weekday === 0 ? 6 : weekday - 1;
-    start.setDate(start.getDate() - mondayOffset);
-    end.setTime(start.getTime());
-    end.setDate(start.getDate() + 6);
-    end.setHours(23, 59, 59, 999);
-  } else if (preset === '7') start.setDate(start.getDate() - 6);
-  else if (preset === '30') start.setDate(start.getDate() - 29);
-  else if (preset === '90') start.setDate(start.getDate() - 89);
-  else if (preset === 'month') start.setDate(1);
-  else if (preset === 'last_month') {
-    start.setMonth(start.getMonth() - 1, 1);
-    end.setTime(new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).getTime());
-  } else if (preset === 'year') {
-    start.setMonth(0, 1);
-    end.setMonth(11, 31);
-    end.setHours(23, 59, 59, 999);
-  } else return {};
-  return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+  const { start, end } = timeFilterBounds(preset, now, custom);
+  const range = {};
+  if (start) range.dateFrom = start.toISOString();
+  if (end) range.dateTo = end.toISOString();
+  return range;
 }
 
 export function txnListQuery({

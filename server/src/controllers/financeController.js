@@ -52,8 +52,10 @@ export const sync = asyncHandler(async (req, res) => {
 
 export const dashboard = asyncHandler(async (req, res) => {
   const data = await getDashboard(req.businessId, {
-    period: req.query.period || 'month',
+    period: req.query.period || 'ytd',
     range: req.query.range || '',
+    start: req.query.start || '',
+    end: req.query.end || '',
     currency: req.query.currency || 'USD',
     location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : '')
   });
@@ -63,7 +65,9 @@ export const dashboard = asyncHandler(async (req, res) => {
 export const revenueOverview = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getRevenueOverview(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     currency: req.query.currency || 'USD',
     location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
@@ -75,26 +79,34 @@ export const revenueOverview = asyncHandler(async (req, res) => {
 
 export const revenueSummary = asyncHandler(async (req, res) => {
   const data = await getRevenueSummary(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     currency: req.query.currency || 'USD'
   });
   res.json({ ok: true, data });
 });
 
 export const revenueTrend = asyncHandler(async (req, res) => {
-  const data = await getRevenueTrend(req.businessId, req.query.range || 'month');
+  const data = await getRevenueTrend(req.businessId, req.query.range || 'ytd', req.query.start, req.query.end);
   res.json({ ok: true, data });
 });
 
 export const revenueChannels = asyncHandler(async (req, res) => {
-  const summary = await getRevenueSummary(req.businessId, { range: req.query.range || 'month' });
+  const summary = await getRevenueSummary(req.businessId, {
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || ''
+  });
   res.json({ ok: true, data: summary.bySource });
 });
 
 export const revenueSales = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getRevenueSales(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     page,
     pageSize,
     source: req.query.source || 'all',
@@ -104,12 +116,12 @@ export const revenueSales = asyncHandler(async (req, res) => {
 });
 
 export const revenueCategories = asyncHandler(async (req, res) => {
-  const data = await getRevenueCategories(req.businessId, req.query.range || 'month', req.query.currency || 'USD');
+  const data = await getRevenueCategories(req.businessId, req.query.range || 'ytd', req.query.currency || 'USD', req.query.start, req.query.end);
   res.json({ ok: true, data });
 });
 
 export const revenueWarehouses = asyncHandler(async (req, res) => {
-  const data = await getRevenueWarehouses(req.businessId, req.query.range || 'month', req.query.currency || 'USD');
+  const data = await getRevenueWarehouses(req.businessId, req.query.range || 'ytd', req.query.currency || 'USD', req.query.start, req.query.end);
   res.json({ ok: true, data });
 });
 
@@ -308,7 +320,9 @@ export const deleteRevenue = asyncHandler(async (req, res) => {
 export const expensesOverview = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getExpensesOverview(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     currency: req.query.currency || 'USD',
     location: req.query.location || (req.query.storeId ? `store:${req.query.storeId}` : ''),
     page,
@@ -320,14 +334,16 @@ export const expensesOverview = asyncHandler(async (req, res) => {
 
 export const expensesSummary = asyncHandler(async (req, res) => {
   const data = await getExpenseSummary(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     currency: req.query.currency || 'USD'
   });
   res.json({ ok: true, data });
 });
 
 export const expensesCategories = asyncHandler(async (req, res) => {
-  const data = await getExpenseCategoriesTable(req.businessId, req.query.range || 'month', req.query.currency || 'USD');
+  const data = await getExpenseCategoriesTable(req.businessId, req.query.range || 'ytd', req.query.currency || 'USD', req.query.start, req.query.end);
   res.json({ ok: true, data });
 });
 
@@ -339,7 +355,9 @@ export const expensesTrend = asyncHandler(async (req, res) => {
 export const expensesList = asyncHandler(async (req, res) => {
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getExpenseList(req.businessId, {
-    range: req.query.range || 'month',
+    range: req.query.range || 'ytd',
+    start: req.query.start || '',
+    end: req.query.end || '',
     page,
     pageSize,
     category: req.query.category || 'all',
@@ -349,7 +367,7 @@ export const expensesList = asyncHandler(async (req, res) => {
 });
 
 export const expensesInsights = asyncHandler(async (req, res) => {
-  const data = await getExpenseInsights(req.businessId, req.query.range || 'month');
+  const data = await getExpenseInsights(req.businessId, req.query.range || 'ytd', req.query.start, req.query.end);
   res.json({ ok: true, data });
 });
 
@@ -500,11 +518,13 @@ export const deleteExpense = asyncHandler(async (req, res) => {
 
 export const cashFlow = asyncHandler(async (req, res) => {
   const currency = req.query.currency || 'USD';
-  const range = req.query.range || 'month';
+  const range = req.query.range || 'ytd';
   const { page, pageSize } = parseFinancePagination(req.query);
   const data = await getCashFlowPage(req.businessId, {
     currency,
     range,
+    start: req.query.start || '',
+    end: req.query.end || '',
     page,
     pageSize,
     tab: req.query.tab || 'all',
@@ -544,7 +564,7 @@ export const convertRate = asyncHandler(async (req, res) => {
 
 export const profitLoss = asyncHandler(async (req, res) => {
   const currency = req.query.currency || 'USD';
-  const range = req.query.range || 'month';
+  const range = req.query.range || 'ytd';
   const { start, end } = req.query;
   const data = await getProfitLossPage(req.businessId, {
     currency,
@@ -564,13 +584,13 @@ export const landedCostCalculate = asyncHandler(async (req, res) => {
 
 export const exportData = asyncHandler(async (req, res) => {
   const type = req.query.type || 'cashflow';
-  const range = req.query.range || 'month';
+  const range = req.query.range || 'ytd';
   let rows = [];
   if (type === 'revenue') {
-    const s = await getRevenueSummary(req.businessId, { range });
+    const s = await getRevenueSummary(req.businessId, { range, start: req.query.start, end: req.query.end });
     rows = s.bySource;
   } else if (type === 'expenses') {
-    rows = await getExpenseCategoriesTable(req.businessId, range);
+    rows = await getExpenseCategoriesTable(req.businessId, range, req.query.currency || 'USD', req.query.start, req.query.end);
   } else if (type === 'pl') {
     rows = await plByShipment(req.businessId, req.query.currency || 'USD');
   } else {

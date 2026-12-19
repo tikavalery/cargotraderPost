@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { dashboardApi } from '../services/dashboardApi';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 
-export function useDashboard(financePeriod = 'month') {
+export function useDashboard(financePeriod = 'ytd', custom = {}) {
   const { currency } = useCurrency();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
@@ -18,9 +18,14 @@ export function useDashboard(financePeriod = 'month') {
   }, [isAuthenticated, queryClient]);
 
   return useQuery({
-    queryKey: ['dashboard', 'summary', financePeriod, currency],
+    queryKey: ['dashboard', 'summary', financePeriod, custom.from, custom.to, currency],
     queryFn: async () => {
-      const res = await dashboardApi.summary({ financePeriod, currency });
+      const res = await dashboardApi.summary({
+        financePeriod,
+        currency,
+        ...(financePeriod === 'custom' && custom.from ? { start: custom.from } : {}),
+        ...(financePeriod === 'custom' && custom.to ? { end: custom.to } : {})
+      });
       return res.data?.data;
     },
     enabled: isAuthenticated,

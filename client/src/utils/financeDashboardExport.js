@@ -1,3 +1,5 @@
+import { TIME_FILTERS } from '../constants/timeFilters';
+
 function csvEscape(value) {
   const s = value == null ? '' : String(value);
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -79,13 +81,11 @@ function openPrintWindow(title, bodyHtml) {
 }
 
 function periodLabel(period) {
-  if (period === 'quarter') return 'This Quarter';
-  if (period === 'year') return 'This Year';
-  return 'This Month';
+  return TIME_FILTERS.find((option) => option.value === period)?.label || 'Year to Date';
 }
 
 /** Download finance dashboard summary as Excel-compatible CSV. */
-export function exportFinanceDashboardExcel(data, { period = 'month', currency = 'XAF' } = {}) {
+export function exportFinanceDashboardExcel(data, { period = 'ytd', currency = 'XAF' } = {}) {
   if (!data) return false;
   const { kpis = {}, revenueBySource = [], expenseByCategory = [], cashFlow = {}, plSummary } = data;
   const plLines = plSummary?.lines || [];
@@ -131,7 +131,7 @@ export function exportFinanceDashboardExcel(data, { period = 'month', currency =
 }
 
 /** Open a printable PDF-ready finance dashboard report. */
-export function exportFinanceDashboardPdf(data, { period = 'month', currency = 'XAF' } = {}) {
+export function exportFinanceDashboardPdf(data, { period = 'ytd', currency = 'XAF' } = {}) {
   if (!data) return false;
   const { kpis = {}, revenueBySource = [], expenseByCategory = [], cashFlow = {}, plSummary } = data;
   const plLines = plSummary?.lines || [];

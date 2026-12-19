@@ -201,7 +201,7 @@ export default function TransactionsPage() {
   const [payment, setPayment] = useState('');
   const [category, setCategory] = useState('');
   const [cashier, setCashier] = useState('');
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState('ytd');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [sort, setSort] = useState(DEFAULT_TXN_SORT);

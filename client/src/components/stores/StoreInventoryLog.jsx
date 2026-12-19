@@ -3,6 +3,7 @@ import { useToast } from '../../context/ToastContext';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import { printActivityLogReport } from '../../utils/activityLogExport';
 import TablePagination from '../common/TablePagination';
+import { DEFAULT_TIME_FILTER, TIME_FILTERS, timeFilterDays } from '../../constants/timeFilters';
 
 const TYPE_FILTERS = [
   { id: 'all', label: 'All' },
@@ -21,13 +22,7 @@ const SOURCE_FILTERS = [
   { id: 'Write-off', label: 'Write-off' }
 ];
 
-const DATE_PRESETS = [
-  { id: 'all', label: 'Any date' },
-  { id: 'today', label: 'Today' },
-  { id: '7', label: 'Last 7 days' },
-  { id: '30', label: 'Last 30 days' },
-  { id: 'custom', label: 'Custom range' }
-];
+const DATE_PRESETS = TIME_FILTERS;
 
 const SORTS = [
   { id: 'newest', label: 'Newest first' },
@@ -44,16 +39,8 @@ function localISO(date) {
   return `${y}-${m}-${d}`;
 }
 
-function rangeForPreset(preset) {
-  const today = new Date();
-  const end = localISO(today);
-  if (preset === 'today') return { from: end, to: end };
-  if (preset === '7' || preset === '30') {
-    const start = new Date(today);
-    start.setDate(start.getDate() - (preset === '7' ? 6 : 29));
-    return { from: localISO(start), to: end };
-  }
-  return { from: '', to: '' };
+function rangeForPreset(preset, customFrom = '', customTo = '') {
+  return timeFilterDays(preset, new Date(), { from: customFrom, to: customTo });
 }
 
 function logDay(log) {
@@ -100,7 +87,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
   const [source, setSource] = useState('all');
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState(DEFAULT_TIME_FILTER);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [item, setItem] = useState('');
@@ -137,9 +124,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     ];
   }, [logs]);
 
-  const dateRange = datePreset === 'custom'
-    ? { from: customFrom, to: customTo }
-    : rangeForPreset(datePreset);
+  const dateRange = rangeForPreset(datePreset, customFrom, customTo);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

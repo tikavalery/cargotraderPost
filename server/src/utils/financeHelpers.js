@@ -70,13 +70,9 @@ export function parseDate(d) {
 export function inPeriod(date, period) {
   const d = parseDate(date);
   if (!d) return true;
-  const now = new Date();
-  if (period === 'year') return d.getFullYear() === now.getFullYear();
-  if (period === 'quarter') {
-    const q = Math.floor(now.getMonth() / 3);
-    return d.getFullYear() === now.getFullYear() && Math.floor(d.getMonth() / 3) === q;
-  }
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  const bounds = rangeToDateBounds(period || 'ytd');
+  if (!bounds) return true;
+  return d >= bounds.$gte && d <= bounds.$lte;
 }
 
 export function inLastMonth(date) {
@@ -120,67 +116,96 @@ export function inDateRange(date, range) {
  * Convert finance range/period/custom dates into Mongo date filter bounds.
  * Returns null when unbounded (avoid full-collection scans when possible).
  */
+function startOfDay(date) {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+function endOfDay(date) {
+  const day = new Date(date);
+  day.setHours(23, 59, 59, 999);
+  return day;
+}
+
 export function rangeToDateBounds(range, start, end, period) {
   const now = new Date();
   if (range === 'custom') {
     const bounds = {};
     const s = parseDate(start);
     const e = parseDate(end);
-    if (s) {
-      const startDay = new Date(s);
-      startDay.setHours(0, 0, 0, 0);
-      bounds.$gte = startDay;
-    }
-    if (e) {
-      const endDay = new Date(e);
-      endDay.setHours(23, 59, 59, 999);
-      bounds.$lte = endDay;
-    }
+    if (s) bounds.$gte = startOfDay(s);
+    if (e) bounds.$lte = endOfDay(e);
     return Object.keys(bounds).length ? bounds : null;
   }
 
-  const key = range || period;
-  if (!key || key === 'all') return null;
+  const key = range || period || 'ytd';
+  if (key === 'all') return null;
 
-  if (key === 'today') {
-    const gte = new Date(now);
-    gte.setHours(0, 0, 0, 0);
-    const lte = new Date(now);
-    lte.setHours(23, 59, 59, 999);
-    return { $gte: gte, $lte: lte };
-  }
+  if (key === 'today') return { $gte: startOfDay(now), $lte: endOfDay(now) };
   if (key === 'week') {
-    const gte = new Date(now);
-    gte.setDate(now.getDate() - 7);
-    gte.setHours(0, 0, 0, 0);
-    return { $gte: gte, $lte: now };
+    const gte = startOfDay(now);
+    const weekday = gte.getDay();
+    gte.setDate(gte.getDate() - (weekday === 0 ? 6 : weekday - 1));
+    return { $gte: gte, $lte: endOfDay(now) };
+  }
+  if (key === '7') {
+    const gte = startOfDay(now);
+    gte.setDate(gte.getDate() - 6);
+    return { $gte: gte, $lte: endOfDay(now) };
   }
   if (key === 'month') {
     return {
       $gte: new Date(now.getFullYear(), now.getMonth(), 1),
-      $lte: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999)
+      $lte: endOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0))
     };
   }
   if (key === 'last_month') {
     return {
       $gte: new Date(now.getFullYear(), now.getMonth() - 1, 1),
-      $lte: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
+      $lte: endOfDay(new Date(now.getFullYear(), now.getMonth(), 0))
     };
+  }
+  if (key === '30' || key === 'last_30') {
+    const gte = startOfDay(now);
+    gte.setDate(gte.getDate() - 29);
+    return { $gte: gte, $lte: endOfDay(now) };
+  }
+  if (key === '90' || key === 'last_90') {
+    const gte = startOfDay(now);
+    gte.setDate(gte.getDate() - 89);
+    return { $gte: gte, $lte: endOfDay(now) };
   }
   if (key === 'quarter') {
-    const q = Math.floor(now.getMonth() / 3);
+    const month = Math.floor(now.getMonth() / 3) * 3;
     return {
-      $gte: new Date(now.getFullYear(), q * 3, 1),
-      $lte: new Date(now.getFullYear(), q * 3 + 3, 0, 23, 59, 59, 999)
+      $gte: new Date(now.getFullYear(), month, 1),
+      $lte: endOfDay(new Date(now.getFullYear(), month + 3, 0))
     };
   }
-  if (key === 'year' || key === 'ytd') {
+  if (key === 'last_quarter') {
+    const month = Math.floor(now.getMonth() / 3) * 3 - 3;
+    return {
+      $gte: new Date(now.getFullYear(), month, 1),
+      $lte: endOfDay(new Date(now.getFullYear(), month + 3, 0))
+    };
+  }
+  if (key === 'ytd') {
+    return { $gte: new Date(now.getFullYear(), 0, 1), $lte: endOfDay(now) };
+  }
+  if (key === 'year') {
     return {
       $gte: new Date(now.getFullYear(), 0, 1),
-      $lte: new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999)
+      $lte: endOfDay(new Date(now.getFullYear(), 11, 31))
     };
   }
-  return null;
+  if (key === 'last_year') {
+    return {
+      $gte: new Date(now.getFullYear() - 1, 0, 1),
+      $lte: endOfDay(new Date(now.getFullYear() - 1, 11, 31))
+    };
+  }
+  return { $gte: new Date(now.getFullYear(), 0, 1), $lte: endOfDay(now) };
 }
 
 /** Mongo filter fragment: { date: { $gte, $lte } } or {}. */
@@ -192,41 +217,54 @@ export function rangeToMongoDateFilter(range, start, end, period) {
 /** Prior-period window for P&L comparisons (mirrors filterPreviousPeriod). */
 export function previousRangeToDateBounds(range) {
   const now = new Date();
-  if (range === 'custom') return null;
+  if (!range || range === 'all' || range === 'custom') return null;
   if (range === 'today') {
     const y = new Date(now);
     y.setDate(now.getDate() - 1);
-    const gte = new Date(y);
-    gte.setHours(0, 0, 0, 0);
-    const lte = new Date(y);
-    lte.setHours(23, 59, 59, 999);
+    return { $gte: startOfDay(y), $lte: endOfDay(y) };
+  }
+  if (range === 'week' || range === '7') {
+    const current = rangeToDateBounds(range);
+    const gte = new Date(current.$gte);
+    gte.setDate(gte.getDate() - 7);
+    const lte = new Date(current.$lte);
+    lte.setDate(lte.getDate() - 7);
     return { $gte: gte, $lte: lte };
   }
-  if (range === 'week') {
-    const currentStart = new Date(now);
-    currentStart.setDate(now.getDate() - 7);
-    currentStart.setHours(0, 0, 0, 0);
-    const gte = new Date(currentStart);
-    gte.setDate(gte.getDate() - 7);
-    return { $gte: gte, $lte: new Date(currentStart.getTime() - 1) };
-  }
-  if (range === 'last_month' || range === 'month') {
+  if (range === 'month') return rangeToDateBounds('last_month');
+  if (range === 'last_month') {
     return {
-      $gte: new Date(now.getFullYear(), now.getMonth() - 1, 1),
-      $lte: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
+      $gte: new Date(now.getFullYear(), now.getMonth() - 2, 1),
+      $lte: endOfDay(new Date(now.getFullYear(), now.getMonth() - 1, 0))
     };
   }
-  if (range === 'quarter') {
-    const q = Math.floor(now.getMonth() / 3);
+  if (range === '30' || range === 'last_30' || range === '90' || range === 'last_90') {
+    const days = range === '90' || range === 'last_90' ? 90 : 30;
+    const current = rangeToDateBounds(range);
+    const gte = new Date(current.$gte);
+    gte.setDate(gte.getDate() - days);
+    const lte = new Date(current.$gte);
+    lte.setMilliseconds(-1);
+    return { $gte: startOfDay(gte), $lte: lte };
+  }
+  if (range === 'quarter') return rangeToDateBounds('last_quarter');
+  if (range === 'last_quarter') {
+    const month = Math.floor(now.getMonth() / 3) * 3 - 6;
     return {
-      $gte: new Date(now.getFullYear(), (q - 1) * 3, 1),
-      $lte: new Date(now.getFullYear(), q * 3, 0, 23, 59, 59, 999)
+      $gte: new Date(now.getFullYear(), month, 1),
+      $lte: endOfDay(new Date(now.getFullYear(), month + 3, 0))
     };
   }
-  if (range === 'ytd' || range === 'year') {
+  if (range === 'ytd') {
+    const prev = new Date(now);
+    prev.setFullYear(now.getFullYear() - 1);
+    return { $gte: new Date(now.getFullYear() - 1, 0, 1), $lte: endOfDay(prev) };
+  }
+  if (range === 'year') return rangeToDateBounds('last_year');
+  if (range === 'last_year') {
     return {
-      $gte: new Date(now.getFullYear() - 1, 0, 1),
-      $lte: new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59, 999)
+      $gte: new Date(now.getFullYear() - 2, 0, 1),
+      $lte: endOfDay(new Date(now.getFullYear() - 2, 11, 31))
     };
   }
   return null;

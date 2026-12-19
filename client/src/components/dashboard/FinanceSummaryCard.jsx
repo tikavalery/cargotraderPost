@@ -1,11 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n/LanguageContext';
-
-const PERIODS = [
-  { value: 'month', label: 'Month' },
-  { value: 'quarter', label: 'Quarter' },
-  { value: 'year', label: 'Year' }
-];
+import { TIME_FILTERS } from '../../constants/timeFilters';
 
 const CHIPS = [
   { to: '/finance/revenue', label: 'Revenue' },
@@ -25,7 +20,16 @@ function translatePlSub(sub, t) {
   return t(raw);
 }
 
-export default function FinanceSummaryCard({ finance, loading, period, onPeriodChange }) {
+export default function FinanceSummaryCard({
+  finance,
+  loading,
+  period,
+  onPeriodChange,
+  customFrom = '',
+  customTo = '',
+  onCustomFrom,
+  onCustomTo
+}) {
   const t = useT();
   if (loading) return <div className="dash-card accent-green skeleton" style={{ minHeight: 420 }} />;
 
@@ -33,8 +37,7 @@ export default function FinanceSummaryCard({ finance, loading, period, onPeriodC
   const inPct = fin.cashFlow?.inXaf + fin.cashFlow?.outXaf
     ? Math.round((fin.cashFlow.inXaf / (fin.cashFlow.inXaf + fin.cashFlow.outXaf)) * 100)
     : 50;
-  const periodLabel =
-    period === 'year' ? t('This year') : period === 'quarter' ? t('This quarter') : t('This month');
+  const periodLabel = t(TIME_FILTERS.find((option) => option.value === period)?.label || 'Year to Date');
 
   return (
     <div className="dash-card accent-green">
@@ -43,18 +46,36 @@ export default function FinanceSummaryCard({ finance, loading, period, onPeriodC
           <i className="fas fa-wallet" /> {t('Finance Summary')}
         </div>
         <div className="dash-finance-toolbar">
-          <div className="pill-select">
-            {PERIODS.map((p) => (
-              <button
-                key={p.value}
-                type="button"
-                className={`pill-opt${period === p.value ? ' active' : ''}`}
-                onClick={() => onPeriodChange(p.value)}
-              >
-                {t(p.label)}
-              </button>
+          <select
+            className="filter-select"
+            value={period}
+            onChange={(event) => onPeriodChange(event.target.value)}
+            aria-label={t('Date range')}
+          >
+            {TIME_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>{t(option.label)}</option>
             ))}
-          </div>
+          </select>
+          {period === 'custom' && (
+            <>
+              <input
+                type="date"
+                className="inv-activity-mini"
+                value={customFrom}
+                max={customTo || undefined}
+                onChange={(event) => onCustomFrom?.(event.target.value)}
+                aria-label={t('Start date')}
+              />
+              <input
+                type="date"
+                className="inv-activity-mini"
+                value={customTo}
+                min={customFrom || undefined}
+                onChange={(event) => onCustomTo?.(event.target.value)}
+                aria-label={t('End date')}
+              />
+            </>
+          )}
           <Link to="/finance" className="dash-link">{t('View All →')}</Link>
         </div>
       </div>

@@ -47,7 +47,7 @@ export default function AllPurchasesPage() {
   const [category, setCategory] = useState('');
   const [location, setLocation] = useState('');
   const [status, setStatus] = useState('');
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState('ytd');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [sort, setSort] = useState(DEFAULT_PURCHASE_SORT);

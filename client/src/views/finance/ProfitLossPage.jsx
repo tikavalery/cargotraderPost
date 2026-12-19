@@ -273,7 +273,7 @@ function PlBody({ tick, businessName, dataRef, metaRef, onOpenShare }) {
   const t = useT();
   const { currency } = useCurrency();
   const { query } = useFinanceFilters();
-  const range = query.range || 'month';
+  const range = query.range || 'ytd';
   const [data, setData] = useState(() => emptyProfitLossData(currency));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);

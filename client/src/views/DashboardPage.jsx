@@ -22,8 +22,10 @@ export default function DashboardPage() {
   const t = useT();
   const { lang } = useLanguage();
   const { canViewShipments } = usePermissions();
-  const [financePeriod, setFinancePeriod] = useState('month');
-  const { data, isLoading, isError, refetch } = useDashboard(financePeriod);
+  const [financePeriod, setFinancePeriod] = useState('ytd');
+  const [financeFrom, setFinanceFrom] = useState('');
+  const [financeTo, setFinanceTo] = useState('');
+  const { data, isLoading, isError, refetch } = useDashboard(financePeriod, { from: financeFrom, to: financeTo });
 
   return (
     <AppShell
@@ -61,6 +63,10 @@ export default function DashboardPage() {
             loading={isLoading}
             period={financePeriod}
             onPeriodChange={setFinancePeriod}
+            customFrom={financeFrom}
+            customTo={financeTo}
+            onCustomFrom={setFinanceFrom}
+            onCustomTo={setFinanceTo}
           />
         </div>
 

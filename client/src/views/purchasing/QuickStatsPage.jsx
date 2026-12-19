@@ -9,18 +9,9 @@ import QuickStatsShell from '../../components/common/QuickStatsShell';
 import { CategoryFilterOptions } from '../../components/inventory/CategorySelectOptions';
 import { formatXaf } from '../../utils/format';
 import { normalizePurchase } from '../../utils/normalizePurchase';
+import { DEFAULT_TIME_FILTER, TIME_FILTERS, timeFilterBounds } from '../../constants/timeFilters';
 
-const DATE_PRESETS = [
-  { id: 'all', label: 'All time' },
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This week' },
-  { id: 'month', label: 'This month' },
-  { id: 'last_month', label: 'Last month' },
-  { id: '30', label: 'Last 30 days' },
-  { id: '90', label: 'Last 90 days' },
-  { id: 'year', label: 'This year' },
-  { id: 'custom', label: 'Custom date range' }
-];
+const DATE_PRESETS = TIME_FILTERS;
 
 function startOfDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -36,48 +27,9 @@ function parseDay(value) {
 }
 
 function dateRange(preset, customFrom, customTo) {
-  const today = startOfDay(new Date());
-  if (preset === 'today') return { start: today, end: today };
-  if (preset === 'week') {
-    const start = new Date(today);
-    const weekday = start.getDay();
-    const mondayOffset = weekday === 0 ? 6 : weekday - 1;
-    start.setDate(start.getDate() - mondayOffset);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    return { start, end };
-  }
-  if (preset === 'month') {
-    return {
-      start: new Date(today.getFullYear(), today.getMonth(), 1),
-      end: new Date(today.getFullYear(), today.getMonth() + 1, 0)
-    };
-  }
-  if (preset === 'last_month') {
-    return {
-      start: new Date(today.getFullYear(), today.getMonth() - 1, 1),
-      end: new Date(today.getFullYear(), today.getMonth(), 0)
-    };
-  }
-  if (preset === '30' || preset === '90') {
-    const days = preset === '30' ? 29 : 89;
-    const start = new Date(today);
-    start.setDate(start.getDate() - days);
-    return { start, end: today };
-  }
-  if (preset === 'year') {
-    return {
-      start: new Date(today.getFullYear(), 0, 1),
-      end: new Date(today.getFullYear(), 11, 31)
-    };
-  }
-  if (preset === 'custom') {
-    const start = parseDay(customFrom);
-    const end = parseDay(customTo);
-    if (!start && !end) return null;
-    return { start, end };
-  }
-  return null;
+  const { start, end } = timeFilterBounds(preset, new Date(), { from: customFrom, to: customTo });
+  if (!start && !end) return null;
+  return { start, end };
 }
 
 function purchaseDay(purchase) {
@@ -127,7 +79,7 @@ export default function QuickStatsPage() {
   const { groups: locationGroups } = useGroupedLocations('');
   const [purchases, setPurchases] = useState([]);
   const [purchasesLoading, setPurchasesLoading] = useState(true);
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState(DEFAULT_TIME_FILTER);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [supplierId, setSupplierId] = useState('');

@@ -105,7 +105,7 @@ export default function WarehouseQuickStatsPage() {
   const { warehouses, loading: listLoading } = useWarehouses();
   const [details, setDetails] = useState([]);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState('ytd');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [warehouseId, setWarehouseId] = useState('');

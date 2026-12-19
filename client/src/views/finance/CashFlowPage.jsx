@@ -186,7 +186,7 @@ function CashFlowBody({ tick, refresh, rowsRef }) {
   const { showToast } = useToast();
   const { query } = useFinanceFilters();
   const sourceLabel = useFinanceSourceLabel();
-  const range = query.range || 'month';
+  const range = query.range || 'ytd';
   const [data, setData] = useState(() => emptyCashFlowData());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);

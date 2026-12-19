@@ -245,12 +245,12 @@ async function financeLocationClause(businessId, location, storeId) {
   return { locationKey: key };
 }
 
-export async function getDashboard(businessId, { period = 'month', currency = 'USD', range, storeId, location } = {}) {
+export async function getDashboard(businessId, { period = 'ytd', currency = 'USD', range, start, end, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
 
   const dateFilter = range
-    ? rangeToMongoDateFilter(range)
-    : rangeToMongoDateFilter(null, null, null, period);
+    ? rangeToMongoDateFilter(range, start, end)
+    : rangeToMongoDateFilter(null, start, end, period);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const match = { business: toBusinessObjectId(businessId), ...dateFilter, ...(storeClause || {}) };
 
@@ -501,31 +501,11 @@ function filterLedgerForRange(ledger, range, start, end) {
 }
 
 function filterPreviousPeriod(ledger, range) {
-  if (range === 'custom') return [];
-  const now = new Date();
+  const bounds = previousRangeToDateBounds(range);
+  if (!bounds) return [];
   return ledger.filter((e) => {
     const d = parseDate(e.date);
-    if (!d) return false;
-    if (range === 'today') {
-      const y = new Date(now);
-      y.setDate(now.getDate() - 1);
-      return d.toDateString() === y.toDateString();
-    }
-    if (range === 'last_month' || range === 'month') {
-      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
-      return d >= start && d <= end;
-    }
-    if (range === 'quarter') {
-      const q = Math.floor(now.getMonth() / 3);
-      const start = new Date(now.getFullYear(), (q - 1) * 3, 1);
-      const end = new Date(now.getFullYear(), q * 3, 0, 23, 59, 59, 999);
-      return d >= start && d <= end;
-    }
-    if (range === 'ytd') {
-      return d.getFullYear() === now.getFullYear() - 1;
-    }
-    return false;
+    return d && d >= bounds.$gte && d <= bounds.$lte;
   });
 }
 
@@ -582,7 +562,7 @@ function buildOperatingLines(byCategory) {
   }));
 }
 
-export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'month', start, end, storeId, location } = {}) {
+export async function getProfitLossPage(businessId, { currency = 'XAF', range = 'ytd', start, end, storeId, location } = {}) {
   await ensureFinanceSynced(businessId);
   const currentBounds = rangeToDateBounds(range, start, end);
   const prevBounds = previousRangeToDateBounds(range);
@@ -747,7 +727,7 @@ function computeRevenueSummary(ledger, { range = null, currency = 'USD' } = {}) 
   };
 }
 
-function computeRevenueTrend(ledger, range = 'month') {
+function computeRevenueTrend(ledger, range = 'ytd') {
   const months = last6Months();
   return months.map((m) => {
     const monthEntries = ledger.filter((e) => monthKey(e.date) === m && inDateRange(e.date, range === 'month' ? 'ytd' : range));
@@ -757,7 +737,7 @@ function computeRevenueTrend(ledger, range = 'month') {
   });
 }
 
-function computeRevenueList(ledger, { range = 'month', page = 1, pageSize = 10, source = 'all', search = '', lookups = null } = {}) {
+function computeRevenueList(ledger, { range = 'ytd', page = 1, pageSize = 10, source = 'all', search = '', lookups = null } = {}) {
   let rows = filterLedger(ledger, { range }).sort((a, b) => new Date(b.date) - new Date(a.date));
   if (source !== 'all') {
     rows = rows.filter((e) => normalizeSource(e.source) === source);
@@ -906,8 +886,8 @@ function computeRevenueWarehouses(warehouses, txns, { range = null, currency = '
   };
 }
 
-async function loadTypedLedger(businessId, type, range) {
-  const dateFilter = rangeToMongoDateFilter(range);
+async function loadTypedLedger(businessId, type, range, start, end) {
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   return FinanceEntry.find({ business: businessId, type, ...dateFilter }).sort({ date: -1 }).lean();
 }
 
@@ -999,12 +979,12 @@ function sortLedgerEntries(entries, sort, locationLabel) {
   });
 }
 
-export async function getRevenueOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
+export async function getRevenueOverview(businessId, { range = 'ytd', start, end, currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'revenue', ...dateFilter, ...(storeClause || {}) };
   const [ledger, labelOf] = await Promise.all([
@@ -1029,24 +1009,24 @@ export async function getRevenueOverview(businessId, { range = 'month', currency
   };
 }
 
-export async function getRevenueSummary(businessId, { range = 'month', currency = 'USD' } = {}) {
+export async function getRevenueSummary(businessId, { range = 'ytd', start, end, currency = 'USD' } = {}) {
   await ensureFinanceSynced(businessId);
-  const ledger = await loadTypedLedger(businessId, 'revenue', range);
+  const ledger = await loadTypedLedger(businessId, 'revenue', range, start, end);
   return computeRevenueSummary(ledger, { currency });
 }
 
-export async function getRevenueTrend(businessId, range = 'month') {
+export async function getRevenueTrend(businessId, range = 'ytd', start, end) {
   await ensureFinanceSynced(businessId);
-  const ledger = await loadTypedLedger(businessId, 'revenue', range === 'month' ? 'ytd' : range);
+  const ledger = await loadTypedLedger(businessId, 'revenue', range === 'month' ? 'ytd' : range, start, end);
   return computeRevenueTrend(ledger, range);
 }
 
-export async function getRevenueSales(businessId, { range = 'month', page = 1, pageSize = 25, source = 'all', search = '' } = {}) {
+export async function getRevenueSales(businessId, { range = 'ytd', start, end, page = 1, pageSize = 25, source = 'all', search = '' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const filter = { business: businessId, type: 'revenue', ...dateFilter };
   if (source !== 'all') filter.source = new RegExp(`^${String(source).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
   if (search) {
@@ -1162,12 +1142,12 @@ function computeExpenseInsights(summary) {
   ];
 }
 
-export async function getExpensesOverview(businessId, { range = 'month', currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
+export async function getExpensesOverview(businessId, { range = 'ytd', start, end, currency = 'USD', page = 1, pageSize = 25, storeId, location, sort = 'date-desc' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const filter = { business: businessId, type: 'expense', ...dateFilter, ...(storeClause || {}) };
   const [ledger, labelOf, ytdLedger] = await Promise.all([
@@ -1222,9 +1202,9 @@ export async function getExpensesOverview(businessId, { range = 'month', currenc
   };
 }
 
-export async function getExpenseSummary(businessId, { range = 'month', currency = 'USD' } = {}) {
+export async function getExpenseSummary(businessId, { range = 'ytd', start, end, currency = 'USD' } = {}) {
   await ensureFinanceSynced(businessId);
-  const ledger = await loadTypedLedger(businessId, 'expense', range);
+  const ledger = await loadTypedLedger(businessId, 'expense', range, start, end);
   return computeExpenseSummary(ledger, { currency });
 }
 
@@ -1234,12 +1214,12 @@ export async function getExpenseTrend(businessId) {
   return computeExpenseTrend(ledger);
 }
 
-export async function getExpenseList(businessId, { range = 'month', page = 1, pageSize = 25, category = 'all', search = '' } = {}) {
+export async function getExpenseList(businessId, { range = 'ytd', start, end, page = 1, pageSize = 25, category = 'all', search = '' } = {}) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const filter = { business: businessId, type: 'expense', ...dateFilter };
   if (category && category !== 'all') {
     filter.category = new RegExp(String(category).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -1469,13 +1449,13 @@ async function sumTypedAmounts(filter) {
 
 export async function getCashFlowPage(
   businessId,
-  { currency = 'XAF', range = 'month', page = 1, pageSize = 25, tab = 'all', storeId, location, sort = 'date-desc' } = {}
+  { currency = 'XAF', range = 'ytd', start, end, page = 1, pageSize = 25, tab = 'all', storeId, location, sort = 'date-desc' } = {}
 ) {
   await ensureFinanceSynced(businessId);
   const limit = Math.min(100, Math.max(1, Number(pageSize) || 25));
   const pageNum = Math.max(1, Number(page) || 1);
   const skip = (pageNum - 1) * limit;
-  const dateFilter = rangeToMongoDateFilter(range);
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const storeClause = await financeLocationClause(businessId, location, storeId);
   const baseFilter = {
     business: toBusinessObjectId(businessId),
@@ -1571,13 +1551,13 @@ export async function getCashFlowPage(
   };
 }
 
-export async function getExpenseInsights(businessId, range = 'month') {
-  const summary = await getExpenseSummary(businessId, { range });
+export async function getExpenseInsights(businessId, range = 'ytd', start, end) {
+  const summary = await getExpenseSummary(businessId, { range, start, end });
   return computeExpenseInsights(summary);
 }
 
-export async function getRevenueCategories(businessId, range = 'month', currency = 'USD') {
-  const dateFilter = rangeToMongoDateFilter(range);
+export async function getRevenueCategories(businessId, range = 'ytd', currency = 'USD', start, end) {
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const txns = await PosTransaction.find({
     business: businessId,
     status: 'completed',
@@ -1586,8 +1566,8 @@ export async function getRevenueCategories(businessId, range = 'month', currency
   return computeRevenueCategories(txns, { currency });
 }
 
-export async function getRevenueWarehouses(businessId, range = 'month', currency = 'USD') {
-  const dateFilter = rangeToMongoDateFilter(range);
+export async function getRevenueWarehouses(businessId, range = 'ytd', currency = 'USD', start, end) {
+  const dateFilter = rangeToMongoDateFilter(range, start, end);
   const [warehouses, txns] = await Promise.all([
     Warehouse.find({ business: businessId }).lean(),
     PosTransaction.find({ business: businessId, status: 'completed', ...dateFilter }).lean()
@@ -1595,9 +1575,9 @@ export async function getRevenueWarehouses(businessId, range = 'month', currency
   return computeRevenueWarehouses(warehouses, txns, { currency });
 }
 
-export async function getExpenseCategoriesTable(businessId, range = 'month', currency = 'USD') {
+export async function getExpenseCategoriesTable(businessId, range = 'ytd', currency = 'USD', start, end) {
   await ensureFinanceSynced(businessId);
-  const ledger = await loadTypedLedger(businessId, 'expense', range);
+  const ledger = await loadTypedLedger(businessId, 'expense', range, start, end);
   return computeExpenseCategoriesTable(ledger, { currency });
 }
 

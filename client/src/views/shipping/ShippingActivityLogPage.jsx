@@ -8,6 +8,7 @@ import { printShippingActivityReport } from '../../utils/activityLogExport';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import TablePagination from '../../components/common/TablePagination';
+import { DEFAULT_TIME_FILTER, TIME_FILTERS, timeFilterDays } from '../../constants/timeFilters';
 
 const ACTIONS = [
   { id: 'all', label: 'All' },
@@ -33,14 +34,7 @@ const PILLS = [
   { id: 'documents', label: 'Documents' }
 ];
 
-const DATE_PRESETS = [
-  { id: 'all', label: 'All time' },
-  { id: 'today', label: 'Today' },
-  { id: 'week', label: 'This week' },
-  { id: 'month', label: 'This month' },
-  { id: '30', label: 'Last 30 days' },
-  { id: 'custom', label: 'Custom' }
-];
+const DATE_PRESETS = TIME_FILTERS;
 
 const SORTS = [
   { id: 'newest', label: 'Newest first' },
@@ -69,25 +63,8 @@ function localISO(date) {
   return `${y}-${m}-${d}`;
 }
 
-function rangeForPreset(preset) {
-  const today = new Date();
-  const end = localISO(today);
-  if (preset === 'today') return { from: end, to: end };
-  if (preset === '30') {
-    const start = new Date(today);
-    start.setDate(start.getDate() - 29);
-    return { from: localISO(start), to: end };
-  }
-  if (preset === 'week') {
-    const start = new Date(today);
-    const day = start.getDay();
-    start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
-    return { from: localISO(start), to: end };
-  }
-  if (preset === 'month') {
-    return { from: localISO(new Date(today.getFullYear(), today.getMonth(), 1)), to: end };
-  }
-  return { from: '', to: '' };
+function rangeForPreset(preset, customFrom = '', customTo = '') {
+  return timeFilterDays(preset, new Date(), { from: customFrom, to: customTo });
 }
 
 function logClock(row, locale) {
@@ -130,7 +107,7 @@ export default function ShippingActivityLogPage() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState(DEFAULT_TIME_FILTER);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [shipmentId, setShipmentId] = useState('');
@@ -153,8 +130,7 @@ export default function ShippingActivityLogPage() {
   }, [shipmentId]);
 
   const dateRange = useMemo(() => {
-    if (datePreset === 'custom') return { from: customFrom, to: customTo };
-    return rangeForPreset(datePreset);
+    return rangeForPreset(datePreset, customFrom, customTo);
   }, [datePreset, customFrom, customTo]);
 
   const query = useMemo(

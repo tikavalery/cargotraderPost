@@ -48,7 +48,7 @@ function sumGroup(rows, valueFn) {
   );
 }
 
-export async function getDashboardSummary(businessId, { financePeriod = 'month', currency = 'XAF' } = {}) {
+export async function getDashboardSummary(businessId, { financePeriod = 'ytd', currency = 'XAF', start, end } = {}) {
   await ensureFinanceSynced(businessId);
   const filter = looseFilter(businessId);
   const today = startOfToday();
@@ -85,7 +85,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'month',
       })
         .select('total refundedTotal status')
         .lean(),
-      getDashboard(businessId, { period: financePeriod, currency })
+      getDashboard(businessId, { period: financePeriod, range: financePeriod, start, end, currency })
     ]);
 
   const itemStats = [

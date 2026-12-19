@@ -90,7 +90,7 @@ export default function StoresQuickStatsPage() {
   const { user } = useAuth();
   const { stores: posStores, storeId: lockedStoreId, storeLocked } = usePosStore();
   const { stores, meta, loading: storesLoading } = useStores();
-  const [datePreset, setDatePreset] = useState('all');
+  const [datePreset, setDatePreset] = useState('ytd');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [storeFilter, setStoreFilter] = useState('');

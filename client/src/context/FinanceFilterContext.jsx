@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCurrency } from './CurrencyContext';
 import { isFinanceRange, periodFromRange } from '../constants/financeFilters';
+import { DEFAULT_TIME_FILTER } from '../constants/timeFilters';
 
 const FinanceFilterContext = createContext(null);
 const STORAGE_KEY = 'afritrade.financeFilters';
@@ -21,9 +22,7 @@ function readFinanceFilters() {
     : new URLSearchParams(window.location.search);
   const stored = readStoredFilters();
   const urlRange = params.get('range');
-  const range = isFinanceRange(urlRange)
-    ? urlRange
-    : (isFinanceRange(stored.range) ? stored.range : 'month');
+  const range = isFinanceRange(urlRange) ? urlRange : DEFAULT_TIME_FILTER;
   const location = params.has('location')
     ? (params.get('location') || '')
     : (typeof stored.location === 'string' ? stored.location : '');
@@ -36,6 +35,8 @@ export function FinanceFilterProvider({ children }) {
   const navigate = useNavigate();
   const [range, setRange] = useState(() => readFinanceFilters().range);
   const [location, setLocation] = useState(() => readFinanceFilters().location);
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
 
   useEffect(() => {
     try {
@@ -53,15 +54,17 @@ export function FinanceFilterProvider({ children }) {
 
   const period = periodFromRange(range);
   const setPeriod = useCallback((next) => {
-    setRange(next === 'year' ? 'ytd' : next);
+    setRange(next);
   }, []);
 
   const query = useMemo(() => ({
     currency,
     range,
     period,
-    ...(location ? { location } : {})
-  }), [currency, range, period, location]);
+    ...(location ? { location } : {}),
+    ...(range === 'custom' && customFrom ? { start: customFrom } : {}),
+    ...(range === 'custom' && customTo ? { end: customTo } : {})
+  }), [currency, range, period, location, customFrom, customTo]);
 
   const refreshKey = useCallback(() => Date.now(), []);
 
@@ -73,6 +76,10 @@ export function FinanceFilterProvider({ children }) {
       setPeriod,
       range,
       setRange,
+      customFrom,
+      setCustomFrom,
+      customTo,
+      setCustomTo,
       location,
       setLocation,
       query,
