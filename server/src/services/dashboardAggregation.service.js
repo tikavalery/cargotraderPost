@@ -213,11 +213,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
       todayTxnCount,
       netProfitUsd: fromXaf(kpis.profitXaf || 0, 'USD'),
       netProfitFmt: kpis.profit,
-      netProfitMarginPct: kpis.marginPct,
-      activeShipments: activeCount,
-      shipmentsOnTime: activeList.filter((s) => s.status === 'In Transit').length,
-      shipmentsDelayed: delayedCount,
-      shipmentsArrived: arrivedCount
+      netProfitMarginPct: kpis.marginPct
     },
     inventory: {
       totalItems: itemCount,
@@ -267,8 +263,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
       plSummary: plSummary || null
     },
     badges: {
-      inventoryLowStock: 0,
-      shippingActive: activeCount
+      inventoryLowStock: 0
     }
   };
 }

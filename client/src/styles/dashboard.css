@@ -156,7 +156,7 @@
 }
 
 .dash-kpi-row {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px;
 }
 .dash-kpi-card {
   background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -170,7 +170,6 @@
 .dash-kpi-card.accent-navy::before { background: var(--secondary); }
 .dash-kpi-card.accent-gold::before { background: var(--accent); }
 .dash-kpi-card.accent-green::before { background: var(--success); }
-.dash-kpi-card.accent-teal::before { background: var(--teal); }
 .dash-kpi-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .dash-kpi-label { font-size: 10px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px; }
 .dash-kpi-value {

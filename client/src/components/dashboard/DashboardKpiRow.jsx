@@ -10,8 +10,7 @@ const LINKS = [
   { to: '/inventory/items', accent: 'orange', label: 'Total Inventory Value', key: 'inventory' },
   { to: '/shipping', accent: 'navy', label: 'Items in Transit', key: 'transit' },
   { to: '/stores/pos', accent: 'gold', label: "Today's Sales", key: 'sales' },
-  { to: '/finance', accent: 'green', label: 'Net Profit', key: 'profit' },
-  { to: '/shipping', accent: 'teal', label: 'Active Shipments', key: 'shipments' }
+  { to: '/finance', accent: 'green', label: 'Net Profit', key: 'profit' }
 ];
 
 function resolveSalesDisplay(kpis, currency) {
@@ -33,7 +32,7 @@ export default function DashboardKpiRow({ kpis, loading, period = 'ytd' }) {
   if (loading || !kpis) {
     return (
       <div className="dash-kpi-row">
-        {[1, 2, 3, 4, 5].map((i) => (
+        {[1, 2, 3, 4].map((i) => (
           <div key={i} className="dash-kpi-card skeleton" />
         ))}
       </div>
@@ -65,17 +64,12 @@ export default function DashboardKpiRow({ kpis, loading, period = 'ytd' }) {
       label: t('Net Profit'),
       value: kpis.netProfitFmt || formatMoney(0, currency),
       accent: 'green'
-    },
-    {
-      label: t('Active Shipments'),
-      value: kpis.activeShipments ?? 0,
-      accent: 'teal'
     }
   ];
 
   const visible = cards
     .map((card, i) => ({ card, link: LINKS[i] }))
-    .filter(({ link }) => canViewShipments || (link.key !== 'transit' && link.key !== 'shipments'));
+    .filter(({ link }) => canViewShipments || link.key !== 'transit');
 
   return (
     <div className="dash-kpi-row">
