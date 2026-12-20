@@ -1550,44 +1550,57 @@
 }
 
 .review-page {
+  display: block;
   width: 100%;
   max-width: 760px;
-  min-width: 0;
   box-sizing: border-box;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .review-head {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px 20px;
+  width: 100%;
   margin: 0 0 18px;
 }
 
 .review-head-copy {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 320px;
+  width: auto;
+  min-width: min(100%, 320px);
+  max-width: 100%;
 }
 
 .review-title {
+  display: block;
   margin: 0;
+  width: auto;
+  max-width: 100%;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.2;
   color: var(--text-dark);
-  white-space: nowrap;
+  white-space: normal;
   overflow-wrap: normal;
   word-break: normal;
 }
 
 .review-lead {
+  display: block;
   margin: 8px 0 0;
+  width: auto;
   max-width: 36rem;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-light);
-  overflow-wrap: break-word;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .review-write {
@@ -1596,7 +1609,9 @@
   justify-content: center;
   gap: 8px;
   flex: 0 0 auto;
+  width: auto;
   min-height: 40px;
+  margin-left: auto;
   white-space: nowrap;
 }
 
@@ -1604,6 +1619,8 @@
 .review-card,
 .review-empty,
 .review-loading {
+  width: 100%;
+  max-width: 100%;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1655,10 +1672,14 @@
 }
 
 .review-empty p {
-  margin: 10px 0 0;
+  margin: 10px auto 0;
+  max-width: 28rem;
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-light);
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .review-list {
@@ -1689,8 +1710,9 @@
 }
 
 .review-card-top > div:first-child {
-  min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 180px;
+  min-width: min(100%, 180px);
+  max-width: 100%;
 }
 
 .review-card-meta {
@@ -1820,16 +1842,28 @@
   .review-head {
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+  }
+
+  .review-head-copy {
+    flex: none;
+    width: 100%;
+    min-width: 0;
   }
 
   .review-write {
     width: 100%;
+    margin-left: 0;
   }
 
   .review-card-top {
     flex-direction: column;
+    align-items: stretch;
     gap: 12px;
+  }
+
+  .review-card-top > div:first-child {
+    width: 100%;
+    min-width: 0;
   }
 
   .review-card-actions {
