@@ -217,7 +217,8 @@ export default function IndividualItemsPage() {
       setGroupsOpen(true);
       return;
     }
-    if (inventoryReadOnly && action !== 'view' && action !== 'bulk-view' && !(action === 'bulk-delete' && canDeleteItems)) return;
+    if (action === 'bulk-edit' || action === 'bulk-delete') return;
+    if (inventoryReadOnly && action !== 'view' && action !== 'bulk-view') return;
     if (action === 'view' && item) {
       openView(item);
       return;

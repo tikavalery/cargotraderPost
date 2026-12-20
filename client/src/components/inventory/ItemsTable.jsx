@@ -148,41 +148,16 @@ export default function ItemsTable({
               <span className="inv-chrome-label">Print Labels</span>
             </button>
             {!inventoryReadOnly && (
-              <>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={count !== 1}
-                  onClick={() => onRowClick('bulk-view')}
-                  title={count !== 1 ? 'Select exactly one item to view' : 'View selected item'}
-                  aria-label="View"
-                >
-                  <i className="fas fa-eye inv-chrome-icon-only" aria-hidden="true" />
-                  <span className="inv-chrome-label">View</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={count !== 1}
-                  onClick={() => onRowClick('bulk-edit')}
-                  title={count !== 1 ? 'Select exactly one item to edit' : 'Edit selected item'}
-                  aria-label="Edit"
-                >
-                  <i className="fas fa-pen" />
-                  <span className="inv-chrome-label">Edit</span>
-                </button>
-              </>
-            )}
-            {canDelete && (
               <button
                 type="button"
-                className="btn-bulk-delete"
-                onClick={() => onRowClick('bulk-delete')}
-                title="Delete Selected"
-                aria-label="Delete Selected"
+                className="btn-secondary"
+                disabled={count !== 1}
+                onClick={() => onRowClick('bulk-view')}
+                title={count !== 1 ? 'Select exactly one item to view' : 'View selected item'}
+                aria-label="View"
               >
-                <i className="fas fa-trash" />
-                <span className="inv-chrome-label">Delete Selected</span>
+                <i className="fas fa-eye inv-chrome-icon-only" aria-hidden="true" />
+                <span className="inv-chrome-label">View</span>
               </button>
             )}
           </div>
@@ -224,41 +199,16 @@ export default function ItemsTable({
             <span className="inv-mobile-bulk-label">Labels</span>
           </button>
           {!inventoryReadOnly && (
-            <>
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={count !== 1}
-                onClick={() => onRowClick('bulk-view')}
-                title="View"
-                aria-label="View"
-              >
-                <i className="fas fa-eye" aria-hidden="true" />
-                <span className="inv-mobile-bulk-label">View</span>
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={count !== 1}
-                onClick={() => onRowClick('bulk-edit')}
-                title="Edit"
-                aria-label="Edit"
-              >
-                <i className="fas fa-pen" aria-hidden="true" />
-                <span className="inv-mobile-bulk-label">Edit</span>
-              </button>
-            </>
-          )}
-          {canDelete && (
             <button
               type="button"
-              className="btn-bulk-delete"
-              onClick={() => onRowClick('bulk-delete')}
-              title="Delete"
-              aria-label="Delete"
+              className="btn-secondary"
+              disabled={count !== 1}
+              onClick={() => onRowClick('bulk-view')}
+              title="View"
+              aria-label="View"
             >
-              <i className="fas fa-trash" aria-hidden="true" />
-              <span className="inv-mobile-bulk-label">Delete</span>
+              <i className="fas fa-eye" aria-hidden="true" />
+              <span className="inv-mobile-bulk-label">View</span>
             </button>
           )}
         </div>
