@@ -17,6 +17,18 @@ function looseFilter(businessId) {
   return { business: toBusinessObjectId(businessId), status: { $nin: ['Sold', 'Returned'] } };
 }
 
+/** Cost of the units still on hand. A purchase delete removes this cost from the total. */
+function onHandInventoryValueXaf(item) {
+  const qty = Math.max(Number(item?.qty) || 0, 0);
+  if (!qty) return 0;
+  const unitCost = Number(item.purchasePrice) || 0;
+  if (unitCost > 0) return unitCost * qty;
+  const stored = Number(item.purchaseValue) || 0;
+  if (stored > 0) return stored;
+  const target = Number(item.targetPrice) || Number(item.priceXaf) || 0;
+  return target * qty;
+}
+
 function aggregateCategories(categoryGroups) {
   const merged = {};
   categoryGroups.forEach((g) => {
@@ -53,11 +65,11 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
   const bounds = rangeToDateBounds(financePeriod, start, end);
   const createdWindow = bounds ? { createdAt: bounds } : {};
   const dateWindow = bounds ? { date: bounds } : {};
-  const filter = { ...looseFilter(businessId), ...createdWindow };
 
   const [items, warehouses, shipments, activeList, allShipmentsForLanded, periodRevenue, periodPos, financeData] =
     await Promise.all([
-      Item.find(filter).lean(),
+      // Current stock on hand. The date filter does not drop units that are still in a warehouse.
+      Item.find(looseFilter(businessId)).lean(),
       Warehouse.find({ business: businessId }).lean(),
       Shipment.find({ business: businessId, ...createdWindow }).lean(),
       Shipment.find({
@@ -94,10 +106,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
   const itemStats = [
     {
       itemCount: items.length,
-      totalValueXaf: items.reduce((s, it) => {
-        const price = it.targetPrice ?? it.priceXaf ?? 0;
-        return s + price * (it.qty || 0);
-      }, 0)
+      totalValueXaf: items.reduce((s, it) => s + onHandInventoryValueXaf(it), 0)
     }
   ];
 
@@ -133,7 +142,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
     }
   ];
 
-  const stockByWh = await batchWarehouseStockCounts(businessId, warehouses, bounds);
+  const stockByWh = await batchWarehouseStockCounts(businessId, warehouses);
   const stats = itemStats[0] || { itemCount: 0, totalValueXaf: 0 };
   const totalValueXaf = stats.totalValueXaf || 0;
   const inventoryValueUsd = Math.round(fromXaf(totalValueXaf, 'USD'));

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { inventoryItemsApi } from '../api';
 import { onInventoryChanged } from '../utils/inventoryEvents';
 import Sidebar from './Sidebar';
@@ -32,6 +33,7 @@ export default function AppShell({
   className = ''
 }) {
   const t = useT();
+  const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
   const { currency } = useCurrency();
   const [stats, setStats] = useState({ itemCount: 0, totalRecords: 0 });
@@ -59,12 +61,13 @@ export default function AppShell({
     if (!isAuthenticated) return undefined;
     const refresh = () => {
       inventoryItemsApi.stats().then((res) => setStats(res.data)).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] });
     };
     const stopInventory = onInventoryChanged(refresh);
     return () => {
       stopInventory();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, queryClient]);
 
   const refreshStats = () => {
     inventoryItemsApi.stats().then((res) => setStats(res.data)).catch(() => {});

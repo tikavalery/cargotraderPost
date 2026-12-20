@@ -29,6 +29,6 @@ export function useDashboard(financePeriod = 'ytd', custom = {}) {
       return res.data?.data;
     },
     enabled: isAuthenticated,
-    staleTime: 60_000
+    staleTime: 0
   });
 }
