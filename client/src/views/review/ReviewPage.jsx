@@ -270,9 +270,9 @@ export default function ReviewPage() {
       <div className="content">
         <div className="review-page">
           <header className="review-head">
-            <div>
-              <h1 className="settings-panel-title">{t('Reviews')}</h1>
-              <p className="settings-panel-desc">
+            <div className="review-head-copy">
+              <h1 className="review-title">{t('Reviews')}</h1>
+              <p className="review-lead">
                 {t('See what other users think, and leave one review of your own.')}
               </p>
             </div>
@@ -294,7 +294,10 @@ export default function ReviewPage() {
           {loading ? (
             <p className="review-loading"><i className="fas fa-spinner fa-spin" /> {t('Loading…')}</p>
           ) : reviews.length === 0 ? (
-            <p className="review-empty">{t('No reviews yet. Be the first to write one.')}</p>
+            <div className="review-empty">
+              <i className="fas fa-star" aria-hidden="true" />
+              <p>{t('No reviews yet. Be the first to write one.')}</p>
+            </div>
           ) : (
             <ul className="review-list">
               {reviews.map((review) => (
