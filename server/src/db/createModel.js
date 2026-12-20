@@ -33,7 +33,8 @@ const PRISMA_DELEGATES = {
   Subscription: 'subscription',
   StripeWebhookEvent: 'stripeWebhookEvent',
   StaffInvitation: 'staffInvitation',
-  Notification: 'notification'
+  Notification: 'notification',
+  AppReview: 'appReview'
 };
 
 const POPULATE_MAP = {
@@ -176,7 +177,8 @@ const RELATION_UPDATE_MAP = {
   FinanceEntry: { businessId: 'business' },
   Subscription: { businessId: 'business' },
   StaffInvitation: { businessId: 'business' },
-  Notification: { businessId: 'business' }
+  Notification: { businessId: 'business' },
+  AppReview: { userId: 'user' }
 };
 
 /** Prisma update() rejects scalar FKs when a relation is defined — use connect/disconnect. */

@@ -21,6 +21,7 @@ import invitationRoutes from './invitation.routes.js';
 import subscriptionRoutes from './subscription.routes.js';
 import stripeRoutes from './stripe.routes.js';
 import legacyRoutes from './legacy.routes.js';
+import reviewRoutes from './review.routes.js';
 
 const router = Router();
 
@@ -39,6 +40,7 @@ router.use('/finance', financeRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/sales', saleRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/reviews', reviewRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/locations', locationsRoutes);
 router.use('/uploads', uploadRoutes);

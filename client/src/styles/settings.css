@@ -1548,3 +1548,68 @@
     max-width: 100%;
   }
 }
+
+.review-page {
+  max-width: 560px;
+}
+
+.review-loading {
+  margin: 0;
+  color: var(--text-light);
+  font-size: 13px;
+}
+
+.review-stars {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.review-star {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--border);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.review-star.is-on {
+  color: var(--accent);
+}
+
+.review-star:hover,
+.review-star:focus-visible {
+  color: var(--accent);
+  outline: none;
+  background: rgba(245, 166, 35, 0.12);
+}
+
+.review-rating-caption,
+.review-meta {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-light);
+}
+
+.review-comment {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.review-success {
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: rgba(22, 160, 133, 0.1);
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}

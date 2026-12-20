@@ -253,3 +253,8 @@ export const posApi = {
   sales: (params) => api.get('/pos/sales', { params }),
   createSale: (data) => api.post('/pos/sales', data)
 };
+
+export const reviewsApi = {
+  mine: () => api.get('/reviews/me'),
+  save: (data) => api.put('/reviews/me', data)
+};

@@ -53,6 +53,7 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
   const financeFilters = useOptionalFinanceFilters();
   const financeTo = (path) => financeScopedPath(path, financeFilters);
   const settingsActive = location.pathname.startsWith('/settings');
+  const reviewActive = location.pathname.startsWith('/review');
   const pricingActive = location.pathname.startsWith('/pricing');
   const [activeShipments, setActiveShipments] = useState(0);
   const { warehouses: warehouseNav } = useWarehouses({ enabled: Boolean(canAccessWarehouses) });
@@ -459,6 +460,15 @@ export default function Sidebar({ stats = {}, onClose, expanded = false, onToggl
             )}
           </>
         )}
+
+        <NavLink
+          to="/review"
+          className={() => `nav-item${reviewActive ? ' active' : ''}`}
+          title={t('Review')}
+        >
+          <i className="fas fa-star" />
+          <span className="nav-label">{t('Review')}</span>
+        </NavLink>
       </nav>
     </aside>
   );

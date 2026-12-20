@@ -218,6 +218,10 @@ export const MODEL_FIELD_MAPS = {
   Notification: {
     toPrisma: { _id: 'id', user: 'userId', business: 'businessId' },
     fromPrisma: { userId: 'user', businessId: 'business' }
+  },
+  AppReview: {
+    toPrisma: { _id: 'id', user: 'userId', business: 'businessId' },
+    fromPrisma: { userId: 'user', businessId: 'business' }
   }
 };
 
@@ -245,6 +249,7 @@ export const RELATION_KEYS = new Set([
   'ownedBusinesses',
   'subscription',
   'notifications',
+  'appReview',
   'fromWarehouse',
   'toWarehouse'
 ]);

@@ -32,6 +32,7 @@ model User {
   updatedAt              DateTime  @updatedAt
 
   ownedBusinesses Business[] @relation("BusinessOwner")
+  appReview       AppReview?
 
   @@map("users")
 }
@@ -846,6 +847,20 @@ model StaffInvitation {
   @@index([businessId, phone, status])
   @@index([status])
   @@map("staff_invitations")
+}
+
+model AppReview {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId String   @default("")
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId])
+  @@map("app_reviews")
 }
 
 model Notification {

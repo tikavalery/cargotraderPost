@@ -34,6 +34,7 @@ import SettingsLayout from './views/settings/SettingsLayout';
 import UsersStaffPage from './views/settings/UsersStaffPage';
 import ProfileSettingsPage from './views/settings/ProfileSettingsPage';
 import SettingsIndexRedirect from './views/settings/SettingsIndexRedirect';
+import ReviewPage from './views/review/ReviewPage';
 import AcceptInvitePage from './views/auth/AcceptInvitePage';
 import ForgotPasswordPage from './views/auth/ForgotPasswordPage';
 import ResetPasswordPage from './views/auth/ResetPasswordPage';
@@ -148,6 +149,7 @@ export default function App() {
             <Route path="profile" element={<ProfileSettingsPage />} />
           </Route>
         </Route>
+        <Route path="/review" element={<ReviewPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
