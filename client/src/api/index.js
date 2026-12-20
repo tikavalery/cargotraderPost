@@ -255,6 +255,7 @@ export const posApi = {
 };
 
 export const reviewsApi = {
-  mine: () => api.get('/reviews/me'),
-  save: (data) => api.put('/reviews/me', data)
+  list: () => api.get('/reviews'),
+  save: (data) => api.put('/reviews/me', data),
+  remove: () => api.delete('/reviews/me')
 };

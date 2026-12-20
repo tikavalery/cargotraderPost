@@ -5,7 +5,8 @@ import * as ctrl from '../controllers/reviewController.js';
 const router = Router();
 router.use(protect, attachUser, businessContext);
 
-router.get('/me', ctrl.mine);
+router.get('/', ctrl.list);
 router.put('/me', ctrl.save);
+router.delete('/me', ctrl.remove);
 
 export default router;

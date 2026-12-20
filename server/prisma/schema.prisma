@@ -853,9 +853,10 @@ model AppReview {
   id         String   @id @default(cuid())
   userId     String   @unique
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  businessId String   @default("")
-  rating     Int
-  comment    String   @default("")
+  businessId  String   @default("")
+  rating      Int
+  comment     String   @default("")
+  displayName String   @default("")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
