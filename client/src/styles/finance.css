@@ -1226,6 +1226,35 @@
     margin-bottom: 12px;
     gap: 8px;
   }
+
+  /* P&L phones: keep the full date range and sort control on screen */
+  .fin-profit-loss-page .pl-toolbar,
+  .fin-profit-loss-page .pl-toolbar-left {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    width: 100%;
+  }
+
+  .fin-profit-loss-page .pl-date-range {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+  }
+
+  .fin-profit-loss-page .pl-toolbar-left .fin-sort-control {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .fin-profit-loss-page .pl-toolbar-left .fin-sort-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+  }
 }
 
 /*
