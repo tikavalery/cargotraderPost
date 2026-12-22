@@ -966,6 +966,7 @@ const fr = {
   'Inventory Summary': 'Résumé inventaire',
   'View All →': 'Voir tout →',
   'Total Items': 'Articles totaux',
+  'Total Units': 'Unités totales',
   'Total Value': 'Valeur totale',
   'across {count} warehouses': 'sur {count} entrepôts',
   '{count} warehouses': '{count} entrepôts',

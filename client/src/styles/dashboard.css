@@ -249,6 +249,9 @@
   margin-top: auto;
 }
 .dash-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dash-inventory-stats { grid-template-columns: repeat(3, 1fr); align-items: start; }
+.dash-inventory-stats .dash-stat-units { text-align: center; }
+.dash-inventory-stats .dash-stat-value-col { text-align: right; }
 .dash-stat-label { font-size: 10px; font-weight: 700; color: var(--text-light); text-transform: uppercase; }
 .dash-stat-value { font-size: 20px; font-weight: 800; margin-top: 4px; }
 .dash-stat-green { color: var(--success); }
@@ -351,6 +354,7 @@
   .dash-fin-kpi-strip { grid-template-columns: repeat(2, 1fr); }
   .dash-fin-panels { grid-template-columns: 1fr; }
   .dash-stat-grid { grid-template-columns: 1fr; }
+  .dash-inventory-stats { grid-template-columns: repeat(3, 1fr); }
   .dash-summary-stack { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {

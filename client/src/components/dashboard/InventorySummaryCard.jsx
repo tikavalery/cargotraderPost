@@ -44,7 +44,7 @@ export default function InventorySummaryCard({ inventory, loading }) {
         <Link to="/inventory/items" className="dash-link">{t('View All →')}</Link>
       </div>
       <div className="dash-card-body">
-        <div className="dash-stat-grid">
+        <div className="dash-stat-grid dash-inventory-stats">
           <div className="dash-stat">
             <div className="dash-stat-label">{t('Total Items')}</div>
             <div className="dash-stat-value">{inv.uniqueItemCount ?? inv.totalRecords ?? 0}</div>
@@ -52,7 +52,11 @@ export default function InventorySummaryCard({ inventory, loading }) {
               {locationSubtitle(inv, t)}
             </div>
           </div>
-          <div className="dash-stat">
+          <div className="dash-stat dash-stat-units">
+            <div className="dash-stat-label">{t('Total Units')}</div>
+            <div className="dash-stat-value">{inv.totalUnits ?? 0}</div>
+          </div>
+          <div className="dash-stat dash-stat-value-col">
             <div className="dash-stat-label">{t('Total Value')}</div>
             <div className="dash-stat-value dash-stat-green">{inv.totalValueFmt || '—'}</div>
           </div>

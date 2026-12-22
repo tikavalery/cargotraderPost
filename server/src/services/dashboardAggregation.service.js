@@ -206,6 +206,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
     {
       itemCount: items.length,
       uniqueItemCount: uniqueItemKeys.size,
+      totalUnits: items.reduce((sum, item) => sum + Math.max(Number(item.qty) || 0, 0), 0),
       totalValueXaf: items.reduce((s, it) => s + onHandInventoryValueXaf(it), 0)
     }
   ];
@@ -244,12 +245,13 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
 
   const stockByWh = await batchWarehouseStockCounts(businessId, warehouses);
   const stockLocations = countStockLocations(stockItems, warehouses, stores);
-  const stats = itemStats[0] || { itemCount: 0, uniqueItemCount: 0, totalValueXaf: 0 };
+  const stats = itemStats[0] || { itemCount: 0, uniqueItemCount: 0, totalUnits: 0, totalValueXaf: 0 };
   const totalValueXaf = stats.totalValueXaf || 0;
   const inventoryValueUsd = Math.round(fromXaf(totalValueXaf, 'USD'));
   const inventoryValueFmt = fmtCurrency(currency, totalValueXaf);
   const itemCount = stats.itemCount || 0;
   const uniqueItemCount = stats.uniqueItemCount || 0;
+  const totalUnits = stats.totalUnits || 0;
 
   const warehouseRows = warehouses.map((w) => {
     const counts = stockByWh[String(w._id)] || { itemsCount: 0 };
@@ -330,6 +332,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
       totalItems: itemCount,
       totalRecords: itemCount,
       uniqueItemCount,
+      totalUnits,
       warehouseCount: warehouses.length,
       warehouseLocationCount: stockLocations.warehouseLocationCount,
       storeLocationCount: stockLocations.storeLocationCount,
