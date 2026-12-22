@@ -17,9 +17,10 @@ import { useT } from '../../i18n/LanguageContext';
 import LocationAddLinks from '../../components/purchasing/LocationAddLinks';
 import { displayFromUsd, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
+import { localCalendarDay } from '../../constants/timeFilters';
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return localCalendarDay();
 }
 
 function emptyLine() {

@@ -28,6 +28,7 @@ import {
 } from '../utils/inventoryActivityLog.js';
 import { getAssignedStoreId, filterItemsForClerk, clerkLocationNames, loadAssignedStore } from '../utils/clerkScope.js';
 import { itemBelongsToStore, matchesStoreLocation } from '../utils/posHelpers.js';
+import { calendarDay, currentTimeZone, todayCalendarDay } from '../utils/calendarDay.js';
 import { assertMinimumPrice } from '../utils/priceRange.js';
 import { isStoreScopedRole, isStoreStaffLead, PERMISSIONS } from '../constants/roles.js';
 import {
@@ -580,7 +581,7 @@ export const listActivityLog = asyncHandler(async (req, res) => {
         desc,
         date: p.purchaseDate
           ? new Date(p.purchaseDate).toISOString().slice(0, 10)
-          : new Date(p.createdAt || Date.now()).toISOString().slice(0, 10),
+          : calendarDay(p.createdAt || Date.now(), currentTimeZone()),
         user: 'System',
         source: 'Purchase',
         qty,
@@ -841,7 +842,7 @@ export const createLoose = asyncHandler(async (req, res) => {
   body.sku = await generateCategorySku(req.businessId, body.category);
   if (!body.itemId) body.itemId = await nextItemId(req.businessId);
   if (!body.status) body.status = 'Stored';
-  if (!body.purchaseDate) body.purchaseDate = new Date().toISOString().slice(0, 10);
+  if (!body.purchaseDate) body.purchaseDate = todayCalendarDay();
   if ('group' in body) body.group = normalizeGroup(body.group);
   applyCategoryDefaults(body);
   syncItemPricing(body);

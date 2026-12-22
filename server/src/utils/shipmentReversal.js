@@ -17,6 +17,7 @@ import {
   syncShipmentItemCount
 } from './inventoryLocationHelpers.js';
 import { findWarehouseByNameLocation } from './warehouseHelpers.js';
+import { todayCalendarDay } from './calendarDay.js';
 
 function trackingObject(shipment) {
   return { ...(shipment.tracking?.toObject?.() || shipment.tracking || {}) };
@@ -231,7 +232,7 @@ async function originLines(businessId, shipment, items) {
 
 async function writeReturnLog(businessId, line, moved, shipment, userName) {
   if (!moved) return;
-  const date = new Date().toISOString().slice(0, 10);
+  const date = todayCalendarDay();
   const label = line.name || line.sku || 'item';
   const desc = `Returned ${moved}× ${label} from ${shipment.shipmentId}`;
   if (line.originType === 'store' && line.storeId) {

@@ -22,6 +22,7 @@ import {
   printInventoryReport
 } from '../../utils/inventoryExport';
 import { useLocale, useT } from '../../i18n/LanguageContext';
+import { recordedCalendarDay } from '../../constants/timeFilters';
 import { categoryLabel } from '../../constants/categories';
 
 const TAB_DEFS = [
@@ -570,7 +571,7 @@ export default function WarehouseDetailPanel({
                         <div className="log-info">
                           <div className="log-desc">{log.desc}</div>
                           <div className="log-meta">
-                            <span>{log.date}</span>
+                            <span>{recordedCalendarDay(log.date, log.createdAt)}</span>
                             <span>{log.user}</span>
                             <span>{log.source}</span>
                           </div>

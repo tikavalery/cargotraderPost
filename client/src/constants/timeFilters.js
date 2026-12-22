@@ -26,11 +26,33 @@ function endOfDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
 }
 
-function localISO(date) {
+export function localCalendarDay(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function localISO(date) {
+  return localCalendarDay(date);
+}
+
+/**
+ * Day shown and filtered for an activity log.
+ * Stamps saved with the UTC date are read back on the viewer's calendar day.
+ * A date that does not match that UTC stamp is kept.
+ */
+export function recordedCalendarDay(dateValue, createdAt) {
+  const raw = String(dateValue ?? '').slice(0, 10);
+  const hasDay = /^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const created = createdAt ? new Date(createdAt) : null;
+  if (created && !Number.isNaN(created.getTime())) {
+    const utcDay = created.toISOString().slice(0, 10);
+    const localDay = localCalendarDay(created);
+    if (hasDay && raw === utcDay) return localDay;
+    if (!hasDay) return localDay;
+  }
+  return hasDay ? raw : '';
 }
 
 function parseDay(value, end) {

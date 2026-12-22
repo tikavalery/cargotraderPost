@@ -18,6 +18,7 @@ import { stripeWebhookHandler } from './controllers/subscriptionController.js';
 import { notFound, default as errorHandler } from './middleware/errorHandler.js';
 import { assertProductionSafety, logProductionReadiness } from './utils/productionChecks.js';
 import { apiRateLimiter } from './middleware/rateLimits.js';
+import { calendarDayContext } from './utils/calendarDay.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -82,6 +83,7 @@ app.post(
 );
 
 app.use(express.json({ limit: '15mb' }));
+app.use(calendarDayContext);
 
 // Health must be registered before the API rate limiter so Railway probes always reach it.
 app.get('/api/health', (req, res) => {

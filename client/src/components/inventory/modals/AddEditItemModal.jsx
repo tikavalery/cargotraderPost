@@ -9,6 +9,7 @@ import { useCurrency } from '../../../context/CurrencyContext';
 import { fromXaf, toXaf } from '../../../constants/financeConstants';
 import { useT } from '../../../i18n/LanguageContext';
 import { usePermissions } from '../../../hooks/usePermissions';
+import { localCalendarDay } from '../../../constants/timeFilters';
 
 const emptyForm = () => ({
   name: '',
@@ -21,7 +22,7 @@ const emptyForm = () => ({
   targetPrice: '',
   minimumPrice: '',
   supplierId: '',
-  purchaseDate: new Date().toISOString().slice(0, 10),
+  purchaseDate: localCalendarDay(),
   notes: '',
   photos: []
 });
@@ -63,7 +64,7 @@ export default function AddEditItemModal({
         targetPrice: targetXaf ? fromXaf(targetXaf, currency) : '',
         minimumPrice: Number(item.minimumPrice) > 0 ? fromXaf(item.minimumPrice, currency) : '',
         supplierId: item.supplierId || '',
-        purchaseDate: item.purchaseDate || new Date().toISOString().slice(0, 10),
+        purchaseDate: item.purchaseDate || localCalendarDay(),
         notes: item.notes || '',
         photos: item.photos || []
       });

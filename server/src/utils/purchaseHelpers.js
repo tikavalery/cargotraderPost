@@ -18,6 +18,7 @@ import Shipment from '../models/Shipment.js';
 import { generateCategorySku, normalizeSku } from './uniqueItemSku.js';
 import { assertMinimumPrice, roundMoney } from './priceRange.js';
 import { stampNameSnapshots } from './nameSnapshots.js';
+import { todayCalendarDay } from './calendarDay.js';
 import { purchaseExpenseDate } from './financeHelpers.js';
 
 const SHIP_LOCATIONS = new Set(['On Transit', 'Douala Port']);
@@ -418,7 +419,7 @@ export async function logPurchaseStockMovement(
   const pid = purchase.purchaseId ? ` (${purchase.purchaseId})` : '';
   const date = purchase.purchaseDate
     ? new Date(purchase.purchaseDate).toISOString().slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+    : todayCalendarDay();
 
   let desc;
   if (action === 'delete' || action === 'remove') {

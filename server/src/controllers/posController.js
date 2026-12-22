@@ -12,6 +12,7 @@ import PromoCode from '../models/PromoCode.js';
 import { Prisma } from '@prisma/client';
 import prisma from '../db/prisma.js';
 import ApiError, { asyncHandler } from '../utils/ApiError.js';
+import { todayCalendarDay } from '../utils/calendarDay.js';
 import {
   getStoreProducts,
   lookupProduct,
@@ -355,7 +356,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
   if (store?._id) {
     const cashier = req.userDoc.name || req.user.name || 'Cashier';
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayCalendarDay();
     const saleLogs = lines
       .map((line) => {
         const qty = Math.max(0, Number(line.qty) || 0);
@@ -601,7 +602,7 @@ export const processReturn = asyncHandler(async (req, res) => {
         storeId: txn.storeId
       }).lean();
       if (storeDoc?._id) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayCalendarDay();
         const userName = req.userDoc?.name || req.user?.name || 'Staff';
         const returnLogs = returnItems
           .map((row) => {
@@ -722,7 +723,7 @@ export const deleteSalesReturn = asyncHandler(async (req, res) => {
         storeId: salesReturn.storeId
       }).lean();
       if (storeDoc?._id) {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = todayCalendarDay();
         const userName = req.userDoc?.name || req.user?.name || 'Staff';
         const undoLogs = (salesReturn.items || [])
           .map((row) => {

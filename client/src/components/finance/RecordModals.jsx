@@ -9,9 +9,10 @@ import { applyAiToExpenseForm } from '../../utils/expenseAi';
 import { resolvePhotosForSave, mediaSrc } from '../../utils/cloudinaryUpload';
 import { useToast } from '../../context/ToastContext';
 import FinanceSourceSelect, { useFinanceSourceLabel } from './FinanceSourceSelect';
+import { localCalendarDay } from '../../constants/timeFilters';
 
 const EMPTY_REVENUE = {
-  date: new Date().toISOString().slice(0, 10),
+  date: localCalendarDay(),
   source: REVENUE_SOURCES[0],
   locationKey: '',
   description: '',
@@ -21,7 +22,7 @@ const EMPTY_REVENUE = {
 };
 
 function revenueToForm(record) {
-  if (!record) return { ...EMPTY_REVENUE, date: new Date().toISOString().slice(0, 10) };
+  if (!record) return { ...EMPTY_REVENUE, date: localCalendarDay() };
   return {
     date: record.date ? new Date(record.date).toISOString().slice(0, 10) : EMPTY_REVENUE.date,
     source: record.source || REVENUE_SOURCES[0],
@@ -83,7 +84,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
     }
     setForm({
       ...EMPTY_REVENUE,
-      date: new Date().toISOString().slice(0, 10),
+      date: localCalendarDay(),
       currency: preferredCurrency || 'USD'
     });
   }, [open, record, preferredCurrency]);
@@ -235,7 +236,7 @@ export function RecordRevenueModal({ open, onClose, onSubmit, saving = false, mo
 }
 
 const EMPTY_EXPENSE = {
-  date: new Date().toISOString().slice(0, 10),
+  date: localCalendarDay(),
   category: OPERATING_EXPENSE_CATEGORIES[0],
   locationKey: '',
   description: '',
@@ -247,7 +248,7 @@ const EMPTY_EXPENSE = {
 };
 
 function expenseToForm(record) {
-  if (!record) return { ...EMPTY_EXPENSE, date: new Date().toISOString().slice(0, 10), receipts: [] };
+  if (!record) return { ...EMPTY_EXPENSE, date: localCalendarDay(), receipts: [] };
   return {
     date: record.date ? new Date(record.date).toISOString().slice(0, 10) : EMPTY_EXPENSE.date,
     category: resolveExpenseCategory(record.category) || OPERATING_EXPENSE_CATEGORIES[0],
@@ -279,7 +280,7 @@ export function RecordExpenseModal({ open, onClose, onSubmit, saving = false, mo
     }
     setForm({
       ...EMPTY_EXPENSE,
-      date: new Date().toISOString().slice(0, 10),
+      date: localCalendarDay(),
       receipts: [],
       currency: preferredCurrency || 'USD'
     });

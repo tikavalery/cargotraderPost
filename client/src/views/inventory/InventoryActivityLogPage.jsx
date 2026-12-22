@@ -8,7 +8,7 @@ import { printActivityLogReport } from '../../utils/activityLogExport';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import AccountantReadOnlyNotice from '../../components/AccountantReadOnlyNotice';
 import TablePagination from '../../components/common/TablePagination';
-import { DEFAULT_TIME_FILTER, TIME_FILTERS, timeFilterDays } from '../../constants/timeFilters';
+import { DEFAULT_TIME_FILTER, TIME_FILTERS, recordedCalendarDay, timeFilterDays } from '../../constants/timeFilters';
 
 const TYPE_FILTERS = [
   { id: 'all', label: 'All' },
@@ -608,7 +608,7 @@ export default function InventoryActivityLogPage() {
                       />
                       {log.locationName}
                     </span>
-                    <span>{log.date}</span>
+                    <span>{recordedCalendarDay(log.date, log.createdAt)}</span>
                     <span>{log.user}</span>
                     <span>{t(actionLabel(log.action))}</span>
                   </div>

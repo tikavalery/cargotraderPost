@@ -38,6 +38,7 @@ import { applyPurchaseUnitCost, revalueItemsForPurchase } from '../utils/purchas
 import { generateCategorySku } from '../utils/uniqueItemSku.js';
 import { stampNameSnapshots } from '../utils/nameSnapshots.js';
 import { writeOffWarehouseStock as applyWarehouseWriteOff } from '../utils/warehouseWriteOff.js';
+import { observedCalendarDay, todayCalendarDay } from '../utils/calendarDay.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { resolveInventorySort } from '../utils/inventorySort.js';
@@ -424,6 +425,7 @@ export const getLogs = asyncHandler(async (req, res) => {
     ok: true,
     data: logs.map((l) => ({
       ...l.toObject(),
+      date: observedCalendarDay(l.date, l.createdAt) || l.date,
       ago: l.ago || timeAgo(l.createdAt)
     }))
   });
@@ -628,7 +630,7 @@ export const transferStock = asyncHandler(async (req, res) => {
               warehouse: fromWh._id,
               type: 'outbound',
               desc: `Transferred ${movedQty}× ${item.name} to ${destLabel}`,
-              date: new Date().toISOString().slice(0, 10),
+              date: todayCalendarDay(),
               user: userName,
               source: 'Transfer',
               qty: movedQty,
@@ -646,7 +648,7 @@ export const transferStock = asyncHandler(async (req, res) => {
               warehouse: toWh._id,
               type: 'inbound',
               desc: `Received ${movedQty}× ${item.name} from ${sourceLabel}`,
-              date: new Date().toISOString().slice(0, 10),
+              date: todayCalendarDay(),
               user: userName,
               source: fromStore ? 'Store Return' : fromShipment ? 'Shipment' : 'Transfer',
               qty: movedQty,
@@ -665,7 +667,7 @@ export const transferStock = asyncHandler(async (req, res) => {
               storeId: fromStore.storeId,
               type: 'outbound',
               desc: `Transferred ${movedQty}× ${item.name} to ${destLabel}`,
-              date: new Date().toISOString().slice(0, 10),
+              date: todayCalendarDay(),
               user: userName,
               source: toStore ? 'Store Transfer' : toShipment ? 'Shipment' : 'Transfer',
               qty: movedQty,
@@ -684,7 +686,7 @@ export const transferStock = asyncHandler(async (req, res) => {
               storeId: toStore.storeId,
               type: 'inbound',
               desc: `Received ${movedQty}× ${item.name} from ${sourceLabel}`,
-              date: new Date().toISOString().slice(0, 10),
+              date: todayCalendarDay(),
               user: userName,
               source: fromWh ? 'Warehouse Transfer' : fromStore ? 'Store Transfer' : fromShipment ? 'Shipment' : 'Transfer',
               qty: movedQty,

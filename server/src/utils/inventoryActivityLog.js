@@ -1,5 +1,6 @@
 import { Warehouse, WarehouseLog } from '../models/Warehouse.js';
 import Store, { StoreLog } from '../models/Store.js';
+import { observedCalendarDay, todayCalendarDay } from './calendarDay.js';
 import {
   findWarehouseByNameLocation,
   findWarehouseForLocation
@@ -116,7 +117,7 @@ export async function logInventoryActivity({
     business: businessId,
     type,
     desc,
-    date: date || new Date().toISOString().slice(0, 10),
+    date: date || todayCalendarDay(),
     user: userName || 'System',
     source,
     qty: amount,
@@ -191,8 +192,10 @@ export function classifyInventoryAction(entry) {
 
 export function decorateActivityRow(row) {
   const parsed = parseMovementFields(row?.desc);
+  const date = observedCalendarDay(row?.date, row?.createdAt) || row?.date;
   return {
     ...row,
+    date,
     itemName: row?.itemName || parsed.itemName,
     purchaseId: row?.purchaseId || parsed.purchaseId,
     refs: parsed.refs,
@@ -201,12 +204,7 @@ export function decorateActivityRow(row) {
 }
 
 export function activityDay(row) {
-  const raw = row?.date || row?.createdAt || '';
-  const match = String(raw).match(/^(\d{4}-\d{2}-\d{2})/);
-  if (match) return match[1];
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toISOString().slice(0, 10);
+  return observedCalendarDay(row?.date, row?.createdAt || row?.date);
 }
 
 export function filterActivityRows(rows, query = {}) {

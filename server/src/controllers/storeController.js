@@ -23,6 +23,7 @@ import { repairCanonicalCategories } from '../utils/categoryRepair.js';
 import { normalizeCategory } from '../constants/categories.js';
 import { reassignUserStoreIds } from '../utils/userBusinessQuery.js';
 import { writeOffStoreStock } from '../utils/storeWriteOff.js';
+import { observedCalendarDay } from '../utils/calendarDay.js';
 import { invalidateFinanceSync } from '../services/financeSync.service.js';
 
 export const listStores = asyncHandler(async (req, res) => {
@@ -148,6 +149,7 @@ export const getStoreLogs = asyncHandler(async (req, res) => {
     ok: true,
     data: logs.map((l) => ({
       ...l.toObject(),
+      date: observedCalendarDay(l.date, l.createdAt) || l.date,
       ago: l.ago || timeAgo(l.createdAt)
     }))
   });

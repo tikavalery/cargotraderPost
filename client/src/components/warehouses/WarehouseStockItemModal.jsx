@@ -8,6 +8,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useT } from '../../i18n/LanguageContext';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useToast } from '../../context/ToastContext';
+import { localCalendarDay } from '../../constants/timeFilters';
 
 const EMPTY = {
   name: '',
@@ -19,7 +20,7 @@ const EMPTY = {
   purchasePrice: '',
   targetPrice: '',
   minimumPrice: '',
-  purchaseDate: new Date().toISOString().slice(0, 10),
+  purchaseDate: localCalendarDay(),
   notes: ''
 };
 
@@ -59,11 +60,11 @@ export default function WarehouseStockItemModal({
           ? fromXaf(item.targetPrice, currency)
           : '',
         minimumPrice: Number(item.minimumPrice) > 0 ? fromXaf(item.minimumPrice, currency) : '',
-        purchaseDate: item.purchaseDate || new Date().toISOString().slice(0, 10),
+        purchaseDate: item.purchaseDate || localCalendarDay(),
         notes: item.notes || ''
       });
     } else {
-      setForm({ ...EMPTY, location: warehouseName || '' });
+      setForm({ ...EMPTY, location: warehouseName || '', purchaseDate: localCalendarDay() });
     }
     // Seed when the dialog opens for this item. Later stock refreshes must not wipe typed fields.
     // eslint-disable-next-line react-hooks/exhaustive-deps

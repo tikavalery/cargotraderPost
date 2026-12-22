@@ -1,4 +1,5 @@
 import ShippingActivity from '../models/ShippingActivity.js';
+import { calendarDay, currentTimeZone, zonedDayBoundary } from './calendarDay.js';
 import Shipment from '../models/Shipment.js';
 import ShipmentDocument from '../models/ShipmentDocument.js';
 
@@ -214,13 +215,11 @@ export async function backfillShippingActivity(businessId) {
 }
 
 function startOfDay(iso) {
-  const date = new Date(`${iso}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return zonedDayBoundary(iso, currentTimeZone(), false);
 }
 
 function endOfDay(iso) {
-  const date = new Date(`${iso}T23:59:59.999`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return zonedDayBoundary(iso, currentTimeZone(), true);
 }
 
 function rowTime(row) {
@@ -231,7 +230,7 @@ function rowTime(row) {
 export function formatShippingActivity(row) {
   const occurredAt = row.occurredAt || row.createdAt || null;
   const parsed = occurredAt ? new Date(occurredAt) : null;
-  const date = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : '';
+  const date = parsed && !Number.isNaN(parsed.getTime()) ? calendarDay(parsed, currentTimeZone()) : '';
   return {
     id: row._id || row.id,
     action: row.action,

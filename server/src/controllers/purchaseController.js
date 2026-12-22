@@ -22,6 +22,7 @@ import {
   formatSupplierRecord
 } from '../utils/purchaseHelpers.js';
 import { repairCanonicalCategories } from '../utils/categoryRepair.js';
+import { todayCalendarDay } from '../utils/calendarDay.js';
 import {
   normalizePurchaseDeleteNote,
   normalizePurchaseDeleteReason
@@ -811,7 +812,7 @@ export const createBulkPurchases = asyncHandler(async (req, res) => {
   if (items.length > 40) throw new ApiError(400, 'Bulk purchase is limited to 40 lines');
 
   const sharedLocation = String(body.location || '').trim();
-  const purchaseDate = body.purchaseDate || new Date().toISOString().slice(0, 10);
+  const purchaseDate = body.purchaseDate || todayCalendarDay();
   const supplier = await resolveSupplier(req.businessId, body.supplierId || body.supplier);
   if (!supplier) throw new ApiError(400, 'Please select a supplier');
 

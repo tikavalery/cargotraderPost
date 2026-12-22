@@ -4,6 +4,7 @@ import { itemBelongsToStore } from './posHelpers.js';
 import { normalizeWriteOffNote, normalizeWriteOffReason } from '../constants/storeWriteOff.js';
 import { bookWriteOffExpenses } from '../services/financeSync.service.js';
 import { itemIsOnShipment } from './inventoryLocationHelpers.js';
+import { todayCalendarDay } from './calendarDay.js';
 
 function lineId(raw) {
   return String(raw?.itemId || raw?.id || raw?._id || '').trim();
@@ -77,7 +78,7 @@ export async function writeOffStoreStock(businessId, store, lines, { reason, not
     throw err;
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayCalendarDay();
   const actor = String(userName || '').trim() || 'Staff';
   const records = [];
 

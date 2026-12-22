@@ -15,9 +15,10 @@ import { normalizeCategory } from '../../constants/categories';
 import { fromXaf, toXaf } from '../../constants/financeConstants';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useT } from '../../i18n/LanguageContext';
+import { localCalendarDay } from '../../constants/timeFilters';
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  return localCalendarDay();
 }
 
 const EMPTY_FORM = {

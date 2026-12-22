@@ -53,6 +53,12 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   const businessId = resolveBusinessId();
   if (businessId) config.headers['X-Business-Id'] = businessId;
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) config.headers['X-Timezone'] = zone;
+  } catch {
+    /* The request still runs; the server falls back to its own calendar day. */
+  }
   return config;
 });
 

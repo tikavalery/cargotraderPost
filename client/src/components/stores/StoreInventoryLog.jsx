@@ -3,7 +3,7 @@ import { useToast } from '../../context/ToastContext';
 import { useLocale, useT } from '../../i18n/LanguageContext';
 import { printActivityLogReport } from '../../utils/activityLogExport';
 import TablePagination from '../common/TablePagination';
-import { DEFAULT_TIME_FILTER, TIME_FILTERS, timeFilterDays } from '../../constants/timeFilters';
+import { DEFAULT_TIME_FILTER, TIME_FILTERS, localCalendarDay, recordedCalendarDay, timeFilterDays } from '../../constants/timeFilters';
 
 const TYPE_FILTERS = [
   { id: 'all', label: 'All' },
@@ -32,25 +32,12 @@ const SORTS = [
   { id: 'qty', label: 'Largest quantity change' }
 ];
 
-function localISO(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function rangeForPreset(preset, customFrom = '', customTo = '') {
   return timeFilterDays(preset, new Date(), { from: customFrom, to: customTo });
 }
 
 function logDay(log) {
-  const raw = String(log?.date || '').slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-  if (log?.createdAt) {
-    const parsed = new Date(log.createdAt);
-    if (!Number.isNaN(parsed.getTime())) return localISO(parsed);
-  }
-  return '';
+  return recordedCalendarDay(log?.date, log?.createdAt);
 }
 
 function logClock(log, locale) {
@@ -223,7 +210,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
       headers.map(csvEscape).join(','),
       ...filtered.map((row) =>
         [
-          row.date || '',
+          logDay(row),
           row.type || '',
           row.desc || '',
           row.source || '',
@@ -240,7 +227,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `store-log-${localISO(new Date())}.csv`;
+    a.download = `store-log-${localCalendarDay()}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -256,6 +243,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
     const ok = printActivityLogReport({
       rows: filtered.map((row) => ({
         ...row,
+        date: logDay(row),
         ago: logClock(row, locale),
         locationName: storeName || row.source || '',
         action: row.source || '',
@@ -440,7 +428,7 @@ export default function StoreInventoryLog({ logs, loading, storeName }) {
             <div className="log-info">
               <div className="log-desc">{log.desc}</div>
               <div className="log-meta">
-                <span>{log.date}</span>
+                <span>{logDay(log)}</span>
                 <span>{log.user}</span>
                 <span>{log.source}</span>
               </div>
