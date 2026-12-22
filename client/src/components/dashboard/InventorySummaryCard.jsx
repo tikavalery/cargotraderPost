@@ -47,7 +47,7 @@ export default function InventorySummaryCard({ inventory, loading }) {
         <div className="dash-stat-grid">
           <div className="dash-stat">
             <div className="dash-stat-label">{t('Total Items')}</div>
-            <div className="dash-stat-value">{inv.totalRecords ?? 0}</div>
+            <div className="dash-stat-value">{inv.uniqueItemCount ?? inv.totalRecords ?? 0}</div>
             <div className="dash-stat-sub">
               {locationSubtitle(inv, t)}
             </div>
