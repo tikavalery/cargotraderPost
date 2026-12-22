@@ -5,7 +5,6 @@ import { TIME_FILTERS } from '../../constants/timeFilters';
 const CHIPS = [
   { to: '/finance/revenue', label: 'Revenue' },
   { to: '/finance/expenses', label: 'Expenses' },
-  { to: '/finance/cash-flow', label: 'Cash Flow' },
   { to: '/finance/profit-loss', label: 'Profit & Loss' }
 ];
 
@@ -25,9 +24,6 @@ export default function FinanceSummaryCard({ finance, loading, period }) {
   if (loading) return <div className="dash-card accent-green skeleton" style={{ minHeight: 420 }} />;
 
   const fin = finance || {};
-  const inPct = fin.cashFlow?.inXaf + fin.cashFlow?.outXaf
-    ? Math.round((fin.cashFlow.inXaf / (fin.cashFlow.inXaf + fin.cashFlow.outXaf)) * 100)
-    : 50;
   const periodLabel = t(TIME_FILTERS.find((option) => option.value === period)?.label || 'Year to Date');
 
   return (
@@ -66,18 +62,6 @@ export default function FinanceSummaryCard({ finance, loading, period }) {
             </div>
             <div className="dash-stat-sub">{t('{pct}% margin', { pct: fin.marginPct ?? 0 })}</div>
           </div>
-          <div className="dash-fin-kpi">
-            <div className="dash-stat-label">{t('Cash Flow (Net)')}</div>
-            <div className={`dash-stat-value ${(fin.cashFlow?.netXaf ?? 0) >= 0 ? 'dash-stat-green' : 'dash-stat-red'}`}>
-              {fin.cashFlow?.netFmt || '—'}
-            </div>
-            <div className="dash-stat-sub">
-              {t('In {in} · Out {out}', {
-                in: fin.cashFlow?.inFmt || '—',
-                out: fin.cashFlow?.outFmt || '—'
-              })}
-            </div>
-          </div>
         </div>
 
         <div className="dash-fin-panels">
@@ -109,31 +93,6 @@ export default function FinanceSummaryCard({ finance, loading, period }) {
                 <span>{c.pct}%</span>
               </div>
             ))}
-          </div>
-
-          <div className="dash-fin-panel">
-            <div className="dash-panel-head">
-              {t('Cash Flow')} <Link to="/finance/cash-flow">{t('Full ledger →')}</Link>
-            </div>
-            <div className="dash-cf-legend">
-              <span>{t('In')} {fin.cashFlow?.inFmt}</span>
-              <span>{t('Out')} {fin.cashFlow?.outFmt}</span>
-              <span className={(fin.cashFlow?.netXaf ?? 0) >= 0 ? 'trend-up' : 'trend-down'}>
-                {t('Net')} {fin.cashFlow?.netFmt}
-              </span>
-            </div>
-            <div className="dash-cf-bar">
-              <div style={{ width: `${inPct}%` }} className="cf-in" />
-              <div style={{ width: `${100 - inPct}%` }} className="cf-out" />
-            </div>
-            {(fin.cashFlow?.transactions || []).length ? fin.cashFlow.transactions.map((txn) => (
-              <div key={txn.id} className="dash-txn-row">
-                <span>{new Date(txn.date).toISOString().slice(5, 10)} · {txn.description}</span>
-                <span className={txn.type === 'revenue' ? 'trend-up' : 'trend-down'}>
-                  {txn.type === 'revenue' ? '+' : '−'}{txn.amount}
-                </span>
-              </div>
-            )) : <p className="dash-empty">{t('No transactions in period')}</p>}
           </div>
 
           <div className="dash-fin-panel">
