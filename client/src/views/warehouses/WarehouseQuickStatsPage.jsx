@@ -104,6 +104,7 @@ export default function WarehouseQuickStatsPage() {
   const { user } = useAuth();
   const { warehouses, loading: listLoading } = useWarehouses();
   const [details, setDetails] = useState([]);
+  const [stockCounts, setStockCounts] = useState({});
   const [detailLoading, setDetailLoading] = useState(false);
   const [datePreset, setDatePreset] = useState('ytd');
   const [customFrom, setCustomFrom] = useState('');
@@ -120,6 +121,7 @@ export default function WarehouseQuickStatsPage() {
     (async () => {
       if (!warehouses.length) {
         setDetails([]);
+        setStockCounts({});
         return;
       }
       setDetailLoading(true);
@@ -131,7 +133,27 @@ export default function WarehouseQuickStatsPage() {
               .catch(() => w)
           )
         );
-        if (!cancelled) setDetails(rows);
+        const counts = await Promise.all(
+          warehouses.map((w) => {
+            const id = w.id || w._id || w.warehouseId;
+            return warehousesApi.stock(id)
+              .then((r) => {
+                const items = Array.isArray(r.data?.data) ? r.data.data : [];
+                return [
+                  warehouseKey(w),
+                  {
+                    itemCount: items.length,
+                    units: items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0)
+                  }
+                ];
+              })
+              .catch(() => [warehouseKey(w), null]);
+          })
+        );
+        if (!cancelled) {
+          setDetails(rows);
+          setStockCounts(Object.fromEntries(counts));
+        }
       } finally {
         if (!cancelled) setDetailLoading(false);
       }
@@ -187,6 +209,17 @@ export default function WarehouseQuickStatsPage() {
 
   const stats = useMemo(() => {
     const totalItems = filtered.reduce((sum, row) => sum + (Number(row.itemsCount) || 0), 0);
+    let distinctItems = 0;
+    let totalUnits = 0;
+    filtered.forEach((row) => {
+      const stock = stockCounts[warehouseKey(row)];
+      if (stock) {
+        distinctItems += stock.itemCount;
+        totalUnits += stock.units;
+        return;
+      }
+      totalUnits += Number(row.itemsCount) || 0;
+    });
     const totalValue = filtered.reduce((sum, row) => sum + (Number(row.value) || 0), 0);
     const critical = filtered.filter((row) => capacityBand(row) === 'critical').length;
     const avgUtil = filtered.length
@@ -196,6 +229,8 @@ export default function WarehouseQuickStatsPage() {
     const countries = new Set(filtered.map((row) => String(row.country || '').trim()).filter(Boolean));
     return {
       totalItems,
+      distinctItems,
+      totalUnits,
       totalValue,
       critical,
       avgUtil,
@@ -203,7 +238,7 @@ export default function WarehouseQuickStatsPage() {
       count: filtered.length,
       countryCount: countries.size
     };
-  }, [filtered]);
+  }, [filtered, stockCounts]);
 
   const dateOption = TXN_DATE_FILTERS.find((option) => option.value === datePreset);
   const statusOption = STATUS_FILTERS.find((option) => option.value === status);
@@ -301,8 +336,8 @@ export default function WarehouseQuickStatsPage() {
         },
         {
           label: 'Total Items',
-          value: stats.totalItems.toLocaleString('en-US'),
-          footer: filtersActive ? 'units in this view' : 'units across warehouses',
+          value: stats.distinctItems.toLocaleString('en-US'),
+          footer: `${stats.totalUnits.toLocaleString('en-US')} ${filtersActive ? 'units in this view' : 'units across warehouses'}`,
           accent: 'var(--success)',
           icon: 'fa-boxes',
           iconBg: 'rgba(46,204,113,0.12)'
