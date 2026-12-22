@@ -1,13 +1,14 @@
 import Item from '../models/Item.js';
 import { Warehouse } from '../models/Warehouse.js';
 import Shipment from '../models/Shipment.js';
+import Store from '../models/Store.js';
 import FinanceEntry from '../models/FinanceEntry.js';
 import PosTransaction from '../models/PosTransaction.js';
 import { ensureFinanceSynced, invalidateFinanceSync } from './financeSync.service.js';
 import { getDashboard } from './financeAggregation.service.js';
-import { batchWarehouseStockCounts, flagForCountry } from '../utils/warehouseHelpers.js';
-import { applyLiveItemCounts } from '../utils/inventoryLocationHelpers.js';
-import { netPosSaleAmount } from '../utils/posHelpers.js';
+import { batchWarehouseStockCounts, findWarehouseByNameLocation, findWarehouseForLocation, flagForCountry } from '../utils/warehouseHelpers.js';
+import { applyLiveItemCounts, isTransitLocation, itemIsOnShipment } from '../utils/inventoryLocationHelpers.js';
+import { locationLabelForStore, matchesStoreLocation, netPosSaleAmount } from '../utils/posHelpers.js';
 import { fromXaf, fmtCurrency, rangeToDateBounds, toBusinessObjectId } from '../utils/financeHelpers.js';
 
 const CATEGORY_COLORS = ['#E85D26', '#1A3C5E', '#F5A623', '#8A97A8'];
@@ -15,6 +16,95 @@ const EXPENSE_SEGMENT_COLORS = ['#E85D26', '#1A3C5E', '#F5A623', '#16A085', '#9B
 
 function looseFilter(businessId) {
   return { business: toBusinessObjectId(businessId), status: { $nin: ['Sold', 'Returned'] } };
+}
+
+function placementId(value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'object') return String(value._id || value.id || '');
+  return String(value);
+}
+
+/** Same stock rows the Individual Items page lists: on hand, not returned, not bale stock. */
+function individualItemsFilter(businessId) {
+  return {
+    business: toBusinessObjectId(businessId),
+    status: { $ne: 'Returned' },
+    qty: { $gt: 0 },
+    $or: [{ bale: null }, { bale: { $exists: false } }]
+  };
+}
+
+function matchStoreForItem(item, stores, warehouses) {
+  const storeId = String(item.storeId || '').trim();
+  if (storeId) {
+    const byId = stores.find((store) => String(store.storeId) === storeId);
+    if (byId) return byId;
+  }
+  const loc = String(item.location || '').trim();
+  if (!loc) return null;
+  const exact = stores.find(
+    (store) => loc === locationLabelForStore(store) || loc === String(store.name || '').trim()
+  );
+  if (exact) return exact;
+  if (findWarehouseByNameLocation(warehouses, loc)) return null;
+  return stores.find((store) => matchesStoreLocation(loc, store.storeId, store)) || null;
+}
+
+/** Distinct warehouses, stores, and shipments that currently hold Individual Items stock. */
+function countStockLocations(items, warehouses, stores) {
+  const warehouseIds = new Set();
+  const storeIds = new Set();
+  const shipmentIds = new Set();
+  const otherIds = new Set();
+
+  for (const item of items) {
+    if (!(Number(item.qty) > 0) || item.bale) continue;
+
+    if (itemIsOnShipment(item) || isTransitLocation(item.location)) {
+      const shipmentId = placementId(item.shipment);
+      shipmentIds.add(shipmentId || `loc:${String(item.location || 'On Transit').trim().toLowerCase()}`);
+      continue;
+    }
+
+    const warehouseId = placementId(item.warehouse);
+    const storeTagged = Boolean(String(item.storeId || '').trim()) || item.status === 'In Store';
+    if (storeTagged && !warehouseId) {
+      const store = matchStoreForItem(item, stores, warehouses);
+      const storeKey = store
+        ? String(store.storeId || store._id)
+        : String(item.storeId || '').trim() || `loc:${String(item.location || 'store').trim().toLowerCase()}`;
+      storeIds.add(storeKey);
+      continue;
+    }
+
+    if (warehouseId) {
+      warehouseIds.add(warehouseId);
+      continue;
+    }
+
+    const store = matchStoreForItem(item, stores, warehouses);
+    if (store) {
+      storeIds.add(String(store.storeId || store._id));
+      continue;
+    }
+
+    const loc = String(item.location || '').trim();
+    if (!loc) continue;
+    const warehouse = findWarehouseByNameLocation(warehouses, loc) || findWarehouseForLocation(warehouses, loc);
+    if (warehouse) {
+      warehouseIds.add(String(warehouse._id));
+      continue;
+    }
+    otherIds.add(loc.toLowerCase());
+  }
+
+  return {
+    warehouseLocationCount: warehouseIds.size,
+    storeLocationCount: storeIds.size,
+    shipmentLocationCount: shipmentIds.size,
+    otherLocationCount: otherIds.size,
+    locationCount: warehouseIds.size + storeIds.size + shipmentIds.size + otherIds.size
+  };
 }
 
 /** Cost of the units still on hand. A purchase delete removes this cost from the total. */
@@ -66,11 +156,13 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
   const createdWindow = bounds ? { createdAt: bounds } : {};
   const dateWindow = bounds ? { date: bounds } : {};
 
-  const [items, warehouses, shipments, activeList, allShipmentsForLanded, periodRevenue, periodPos, financeData] =
+  const [items, warehouses, stores, stockItems, shipments, activeList, allShipmentsForLanded, periodRevenue, periodPos, financeData] =
     await Promise.all([
       // Current stock on hand. The date filter does not drop units that are still in a warehouse.
       Item.find(looseFilter(businessId)).lean(),
       Warehouse.find({ business: businessId }).lean(),
+      Store.find({ business: businessId, active: { $ne: false } }).select('name city locationToken storeId').lean(),
+      Item.find(individualItemsFilter(businessId)).select('qty location status warehouse storeId shipment bale').lean(),
       Shipment.find({ business: businessId, ...createdWindow }).lean(),
       Shipment.find({
         business: businessId,
@@ -143,6 +235,7 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
   ];
 
   const stockByWh = await batchWarehouseStockCounts(businessId, warehouses);
+  const stockLocations = countStockLocations(stockItems, warehouses, stores);
   const stats = itemStats[0] || { itemCount: 0, totalValueXaf: 0 };
   const totalValueXaf = stats.totalValueXaf || 0;
   const inventoryValueUsd = Math.round(fromXaf(totalValueXaf, 'USD'));
@@ -228,6 +321,11 @@ export async function getDashboardSummary(businessId, { financePeriod = 'ytd', c
       totalItems: itemCount,
       totalRecords: itemCount,
       warehouseCount: warehouses.length,
+      warehouseLocationCount: stockLocations.warehouseLocationCount,
+      storeLocationCount: stockLocations.storeLocationCount,
+      shipmentLocationCount: stockLocations.shipmentLocationCount,
+      otherLocationCount: stockLocations.otherLocationCount,
+      locationCount: stockLocations.locationCount,
       totalValueUsd: inventoryValueUsd,
       totalValue: fromXaf(totalValueXaf, currency),
       totalValueFmt: inventoryValueFmt,
