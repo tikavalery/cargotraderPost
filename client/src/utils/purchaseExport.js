@@ -61,15 +61,6 @@ function openPrintWindow(title, bodyHtml) {
     .kpi div { background: #F4F7FA; border-radius: 8px; padding: 10px 14px; min-width: 120px; }
     .kpi strong { display: block; font-size: 18px; color: #1A3C5E; }
     .kpi span { font-size: 11px; color: #8A97A8; }
-    .slip {
-      border: 1.5px solid #1A3C5E; border-radius: 10px; padding: 18px 20px;
-      margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid;
-    }
-    .slip-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-    .slip-id { font-family: ui-monospace, monospace; font-weight: 700; color: #1A3C5E; }
-    .slip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 12px; }
-    .slip-grid span { color: #8A97A8; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; }
-    .slip-notes { margin-top: 12px; font-size: 12px; color: #5A6A7A; }
     @media print {
       body { margin: 12px; }
       .no-print { display: none !important; }
@@ -135,47 +126,67 @@ export function exportPurchasesCsv(purchases, { filename, includePriceRange = fa
   return true;
 }
 
-/** Print detail slips for selected purchases. */
+/** Print selected purchases as a table, in the same layout as the inventory report. */
 export function printSelectedPurchases(purchases = [], { includePriceRange = false } = {}) {
   if (!purchases.length) return false;
 
-  const slips = purchases
+  const totalQty = purchases.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+  const totalCost = purchases.reduce((sum, p) => sum + (Number(p.purchaseValue) || 0), 0);
+  const rows = purchases
     .map((p) => {
-      const id = p.purchaseId || p.id || '—';
-      return `<div class="slip">
-        <div class="slip-head">
-          <div>
-            <h1 style="font-size:16px;margin:0">Purchase Record</h1>
-            <div class="sub" style="margin:4px 0 0">CargoTrader</div>
-          </div>
-          <div class="slip-id">${escapeHtml(id)}</div>
-        </div>
-        <div class="slip-grid">
-          <div><span>Item</span>${escapeHtml(p.itemName || '—')}</div>
-          <div><span>SKU</span>${escapeHtml(p.sku || '—')}</div>
-          <div><span>Category</span>${escapeHtml(p.category || '—')}</div>
-          <div><span>Supplier</span>${escapeHtml(supplierName(p) || '—')}</div>
-          <div><span>Qty</span>${p.quantity ?? 0}</div>
-          <div><span>Location</span>${escapeHtml(p.location || '—')}</div>
-          <div><span>Purchase Price</span>${escapeHtml(formatXaf(p.purchasePrice || 0))}</div>
-          ${includePriceRange ? `<div><span>Minimum Price</span>${escapeHtml(Number(p.minimumPrice) > 0 ? formatXaf(p.minimumPrice) : '—')}</div>` : ''}
-          <div><span>Target Price</span>${escapeHtml(formatXaf(p.targetPrice || 0))}</div>
-          <div><span>Purchased</span>${escapeHtml(p.purchaseDate || '—')}</div>
-          <div><span>Status</span>${escapeHtml(statusLabel(p.status))}</div>
-        </div>
-        ${
-          p.notes
-            ? `<div class="slip-notes"><strong>Notes:</strong> ${escapeHtml(p.notes)}</div>`
-            : ''
-        }
-      </div>`;
+      const cells = [
+        escapeHtml(p.purchaseId || p.id || ''),
+        escapeHtml(p.itemName || ''),
+        escapeHtml(p.sku || ''),
+        escapeHtml(p.category || '—'),
+        escapeHtml(supplierName(p) || '—'),
+        p.quantity ?? 0,
+        escapeHtml(p.location || '—'),
+        escapeHtml(formatXaf(p.purchasePrice || 0)),
+        ...(includePriceRange
+          ? [escapeHtml(Number(p.minimumPrice) > 0 ? formatXaf(p.minimumPrice) : '—')]
+          : []),
+        escapeHtml(formatXaf(p.targetPrice || 0)),
+        escapeHtml(p.purchaseDate || '—'),
+        escapeHtml(statusLabel(p.status)),
+        escapeHtml(p.notes || '—')
+      ];
+      return `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
     })
     .join('');
 
+  const head = [
+    'ID',
+    'Item',
+    'SKU',
+    'Category',
+    'Supplier',
+    'Qty',
+    'Location',
+    'Purchase',
+    ...(includePriceRange ? ['Minimum'] : []),
+    'Target',
+    'Date',
+    'Status',
+    'Notes'
+  ]
+    .map((label) => `<th>${label}</th>`)
+    .join('');
+  const colCount = includePriceRange ? 13 : 12;
+
   return openPrintWindow(
     'Selected Purchases',
-    `<p class="sub">${purchases.length} purchase${purchases.length !== 1 ? 's' : ''} · Generated ${escapeHtml(new Date().toLocaleString())}</p>
-     ${slips}`
+    `<h1>Selected Purchases</h1>
+     <p class="sub">Generated ${escapeHtml(new Date().toLocaleString())} · CargoTrader</p>
+     <div class="kpi">
+       <div><strong>${purchases.length}</strong><span>Purchases</span></div>
+       <div><strong>${totalQty}</strong><span>Total units</span></div>
+       <div><strong>${escapeHtml(formatXaf(totalCost))}</strong><span>Purchase value</span></div>
+     </div>
+     <table>
+       <thead><tr>${head}</tr></thead>
+       <tbody>${rows || `<tr><td colspan="${colCount}">No purchases</td></tr>`}</tbody>
+     </table>`
   );
 }
 
